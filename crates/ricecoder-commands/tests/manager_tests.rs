@@ -104,3 +104,60 @@ mod tests {
         assert!(!manager.output_config().inject_stdout);
     }
 }
+
+#[cfg(all(test, unix))]
+mod injection_tests {
+    use super::*;
+
+    fn run_echo_with(payload_for: impl Fn(&str) -> String) {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join("pwned");
+        let marker_str = marker.to_string_lossy().to_string();
+        let payload = payload_for(&marker_str);
+
+        let mut registry = CommandRegistry::new();
+        registry
+            .register(
+                CommandDefinition::new("echo", "Echo", "echo {{message}}").with_argument(
+                    CommandArgument::new("message", ArgumentType::String).with_required(true),
+                ),
+            )
+            .unwrap();
+        let manager = CommandManager::new(registry);
+
+        let mut args = HashMap::new();
+        args.insert("message".to_string(), payload.clone());
+        let result = manager
+            .execute("echo", args, dir.path().to_string_lossy().to_string())
+            .unwrap();
+
+        assert!(!marker.exists(), "injected command ran for {payload:?}");
+        assert!(result.success);
+        assert_eq!(result.stdout.trim_end_matches('\n'), payload);
+    }
+
+    #[test]
+    fn semicolon_argument_is_passed_literally() {
+        run_echo_with(|m| format!("; touch {m}"));
+    }
+
+    #[test]
+    fn command_substitution_argument_is_passed_literally() {
+        run_echo_with(|m| format!("$(touch {m})"));
+    }
+
+    #[test]
+    fn backtick_argument_is_passed_literally() {
+        run_echo_with(|m| format!("`touch {m}`"));
+    }
+
+    #[test]
+    fn single_quote_argument_is_passed_literally() {
+        run_echo_with(|m| format!("it's' ; touch {m} ; echo '"));
+    }
+
+    #[test]
+    fn spaces_and_globs_are_preserved() {
+        run_echo_with(|_| "a   b * c".to_string());
+    }
+}

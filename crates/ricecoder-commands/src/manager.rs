@@ -263,7 +263,8 @@ impl CommandManager {
         let mut command_str = command.command.clone();
         for (key, value) in &context.arguments {
             let placeholder = format!("{{{{{}}}}}", key);
-            command_str = command_str.replace(&placeholder, value);
+            let quoted = quote_argument(value)?;
+            command_str = command_str.replace(&placeholder, &quoted);
         }
 
         // Execute the command
@@ -303,4 +304,21 @@ impl CommandManager {
             duration_ms: duration,
         })
     }
+}
+
+/// Quote an argument value so the shell treats it as a single literal word.
+#[cfg(not(target_os = "windows"))]
+fn quote_argument(value: &str) -> Result<String> {
+    Ok(format!("'{}'", value.replace('\'', "'\\''")))
+}
+
+/// cmd.exe has no reliable quoting; reject values containing metacharacters.
+#[cfg(target_os = "windows")]
+fn quote_argument(value: &str) -> Result<String> {
+    if value.chars().any(|c| "&|<>^%\"\r\n".contains(c)) {
+        return Err(CommandError::ExecutionError(
+            "Argument contains characters that cannot be passed safely to cmd".to_string(),
+        ));
+    }
+    Ok(format!("\"{}\"", value))
 }
