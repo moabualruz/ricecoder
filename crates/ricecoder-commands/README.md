@@ -67,7 +67,7 @@ let mut registry = CommandRegistry::new();
 let cmd = CommandDefinition::new(
     "greet",
     "Greet User",
-    "echo 'Hello {{name}}!'"
+    "echo Hello {{name}}"
 )
 .with_description("Greet a user by name")
 .with_argument(
@@ -103,6 +103,8 @@ injector.inject_output(&result.output, OutputFormat::Markdown)?;
 ```
 
 ### Command Definition with Templates
+
+Placeholders must be bare (write `echo Hello {{name}}`, not `echo 'Hello {{name}}'`). Each argument value is shell-quoted automatically before substitution, so values containing `;`, `$(...)`, backticks or quotes are passed as literal text and never executed. Wrapping a placeholder in your own quotes would double-quote it.
 
 ```rust
 use ricecoder_commands::{CommandDefinition, CommandArgument, ArgumentType};
