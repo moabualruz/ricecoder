@@ -267,6 +267,7 @@ impl VectorIndexer {
                     r#type: QuantizationType::Int8 as i32,
                     quantile: Some(0.95),
                     always_ram: Some(false),
+                    memory: None,
                 },
             )),
         };

@@ -282,7 +282,7 @@ ricecoder-tui = { path = "crates/ricecoder-tui", version = "0.1" }
 ricecoder-updates = { path = "crates/ricecoder-updates", version = "0.1" }
 ricecoder-vcs = { path = "crates/ricecoder-vcs", version = "0.1" }
 ricecoder-workflows = { path = "crates/ricecoder-workflows", version = "0.1" }
-rmcp = { version = "1.4.0" }
+rmcp = { version = "3.13.0" }
 schemars = "1.1"
 rustls = { git = "https://github.com/rustls/rustls", tag = "v/0.23.31", default-features = false, features = ["ring"] }
 rustls-webpki = { git = "https://github.com/rustls/webpki", tag = "v/0.103.4", default-features = false, features = ["ring"] }
@@ -337,8 +337,8 @@ unicode-width = "0.1"
 url = "2.5"
 urlencoding = "2.1"
 usvg = "0.37"
-utoipa = { version = "5.4.0" }
-utoipa-swagger-ui = { version = "9.0.2" }
+utoipa = { version = "6.0.0" }
+utoipa-swagger-ui = { version = "10.0.2" }
 uuid = { version = "1.0", features = ["v4", "serde"] }
 walkdir = "2.0"
 which = "6.0"

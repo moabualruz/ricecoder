@@ -3,7 +3,7 @@
 //! Functions for building tool metadata, schemas, and formatting responses.
 
 use ricegrep::api::models::SearchResponse;
-use rmcp::model::{CallToolResult, Content};
+use rmcp::model::{CallToolResult, ContentBlock};
 use std::collections::HashMap;
 
 /// Get human-readable title for a tool
@@ -122,12 +122,12 @@ fn search_output_schema() -> serde_json::Value {
 
 /// Create a simple text-based tool result
 pub fn tool_text_result(text: String) -> CallToolResult {
-    CallToolResult::success(vec![Content::text(text)])
+    CallToolResult::success(vec![ContentBlock::text(text)])
 }
 
 /// Create a tool result with both text and structured search response
 pub fn tool_result_with_response(text: String, response: &SearchResponse) -> CallToolResult {
-    let mut result = CallToolResult::success(vec![Content::text(text)]);
+    let mut result = CallToolResult::success(vec![ContentBlock::text(text)]);
     result.structured_content = serde_json::to_value(response).ok();
     result
 }
