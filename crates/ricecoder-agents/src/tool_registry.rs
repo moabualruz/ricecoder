@@ -5,6 +5,7 @@
 
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
+use ricecoder_tools::write::FileTimeTracker;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, info};
 
@@ -214,8 +215,15 @@ impl ToolRegistry {
         info!("Discovering built-in tools");
 
         // Register file operation tools
-        self.register(Arc::new(ReadToolInvoker));
-        self.register(Arc::new(WriteToolInvoker::new(workspace_root.clone())));
+        let read_tracker = FileTimeTracker::new();
+        self.register(Arc::new(ReadToolInvoker::new(
+            workspace_root.clone(),
+            read_tracker.clone(),
+        )));
+        self.register(Arc::new(WriteToolInvoker::new(
+            workspace_root.clone(),
+            read_tracker,
+        )));
         self.register(Arc::new(EditToolInvoker));
 
         // Register file system tools (list, glob, grep)

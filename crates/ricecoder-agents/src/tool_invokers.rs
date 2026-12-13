@@ -27,7 +27,7 @@ use ricecoder_tools::{
     search::{SearchInput, SearchTool, SearchType},
     todo::{Todo, TodoPriority, TodoStatus, TodoTools, TodoreadInput, TodowriteInput},
     webfetch::{OutputFormat, WebfetchInput, WebfetchTool},
-    write::{WriteInput, WriteTool},
+    write::{FileTimeTracker, WriteInput, WriteTool},
 };
 
 /// Webfetch tool invoker
@@ -552,7 +552,20 @@ impl ToolInvoker for WebsearchToolInvoker {
 /// Read tool invoker
 ///
 /// Invokes the read tool to read file contents.
-pub struct ReadToolInvoker;
+pub struct ReadToolInvoker {
+    workspace_root: PathBuf,
+    tracker: FileTimeTracker,
+}
+
+impl ReadToolInvoker {
+    /// Create a read invoker that records reads into `tracker`
+    pub fn new(workspace_root: PathBuf, tracker: FileTimeTracker) -> Self {
+        Self {
+            workspace_root,
+            tracker,
+        }
+    }
+}
 
 #[async_trait::async_trait]
 impl ToolInvoker for ReadToolInvoker {
@@ -591,7 +604,7 @@ impl ToolInvoker for ReadToolInvoker {
             content_filter: None,
             line_numbers,
             max_line_length: None,
-            working_dir: None,
+            working_dir: Some(self.workspace_root.display().to_string()),
             block_env_files: Some(true),
             return_attachments: Some(true),
         };
@@ -600,6 +613,12 @@ impl ToolInvoker for ReadToolInvoker {
         match FileReadTool::read_file(&read_input) {
             Ok(output) => {
                 if output.success {
+                    let path = std::path::Path::new(file_path);
+                    self.tracker.record_read(&if path.is_absolute() {
+                        path.to_path_buf()
+                    } else {
+                        self.workspace_root.join(path)
+                    });
                     Ok(json!({
                         "success": true,
                         "content": output.content,
@@ -673,12 +692,16 @@ impl ToolInvoker for ReadToolInvoker {
 /// Invokes the write tool to create or overwrite files.
 pub struct WriteToolInvoker {
     workspace_root: std::path::PathBuf,
+    tracker: FileTimeTracker,
 }
 
 impl WriteToolInvoker {
     /// Create a new write tool invoker with the given workspace root
-    pub fn new(workspace_root: std::path::PathBuf) -> Self {
-        Self { workspace_root }
+    pub fn new(workspace_root: std::path::PathBuf, tracker: FileTimeTracker) -> Self {
+        Self {
+            workspace_root,
+            tracker,
+        }
     }
 }
 
@@ -703,7 +726,8 @@ impl ToolInvoker for WriteToolInvoker {
         info!(file_path = %file_path, content_len = content.len(), "Writing file");
 
         // Create write tool and execute
-        let mut write_tool = WriteTool::new(self.workspace_root.clone());
+        let mut write_tool =
+            WriteTool::with_tracker(self.workspace_root.clone(), self.tracker.clone());
 
         let write_input = WriteInput {
             file_path: file_path.to_string(),
@@ -1281,4 +1305,94 @@ pub trait ToolBackend {
 
     /// Get backend-specific metadata
     fn backend_metadata(&self) -> serde_json::Value;
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::tool_registry::ToolRegistry;
+
+    fn registry(root: &std::path::Path) -> ToolRegistry {
+        let mut registry = ToolRegistry::new();
+        registry.discover_builtin_tools(root.to_path_buf()).unwrap();
+        registry
+    }
+
+    #[tokio::test]
+    async fn test_write_refuses_overwrite_without_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.txt");
+        std::fs::write(&path, "old").unwrap();
+        let registry = registry(dir.path());
+
+        let err = registry
+            .invoke_tool(
+                "write",
+                json!({"file_path": path.to_str().unwrap(), "content": "new"}),
+            )
+            .await
+            .unwrap_err();
+        assert!(err.contains("before overwriting"), "got: {err}");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "old");
+    }
+
+    #[tokio::test]
+    async fn test_write_overwrites_after_read_through_shared_tracker() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.txt");
+        std::fs::write(&path, "old").unwrap();
+        let registry = registry(dir.path());
+
+        registry
+            .invoke_tool("read", json!({"file_path": path.to_str().unwrap()}))
+            .await
+            .unwrap();
+        let out = registry
+            .invoke_tool(
+                "write",
+                json!({"file_path": path.to_str().unwrap(), "content": "new"}),
+            )
+            .await
+            .unwrap();
+        assert_eq!(out["existed"], json!(true));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "new");
+    }
+
+    #[tokio::test]
+    async fn test_relative_read_satisfies_guard_for_same_file() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("rel.txt"), "old").unwrap();
+        let registry = registry(dir.path());
+
+        registry
+            .invoke_tool("read", json!({"file_path": "rel.txt"}))
+            .await
+            .unwrap();
+        registry
+            .invoke_tool("write", json!({"file_path": "rel.txt", "content": "new"}))
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("rel.txt")).unwrap(),
+            "new"
+        );
+    }
+
+    #[tokio::test]
+    async fn test_failed_read_does_not_unlock_overwrite() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.txt");
+        std::fs::write(&path, "old").unwrap();
+        let registry = registry(dir.path());
+
+        let _ = registry
+            .invoke_tool("read", json!({"file_path": "missing.txt"}))
+            .await;
+        let err = registry
+            .invoke_tool("write", json!({"file_path": "a.txt", "content": "new"}))
+            .await
+            .unwrap_err();
+        assert!(err.contains("before overwriting"), "got: {err}");
+    }
 }
