@@ -66,7 +66,7 @@ struct Cli {
 
     /// Configuration root directory
     #[arg(long, global = true)]
-    config_root: Option<String>,
+    config_root: Option<PathBuf>,
 
     /// Legacy pattern without subcommand
     #[arg(value_name = "PATTERN")]
@@ -358,10 +358,6 @@ struct E2eArgs {
     /// Write JSON report to this path
     #[arg(long, value_name = "PATH")]
     output: Option<PathBuf>,
-
-    /// Override config root for install/uninstall tests
-    #[arg(long, value_name = "PATH")]
-    config_root: Option<PathBuf>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -412,7 +408,7 @@ impl RuntimeConfig {
         let config_root = cli
             .config_root
             .as_ref()
-            .map(|s| std::path::PathBuf::from(s))
+            .cloned()
             .unwrap_or(config.config_root);
 
         Self {
@@ -450,10 +446,12 @@ async fn run() -> Result<()> {
         Some(Command::Plugin) => unimplemented_command("plugin"),
         Some(Command::Mcp(args)) => mcp::run_mcp(&runtime, args).await,
         Some(Command::ExportSkills(args)) => run_export_skills(args),
-        Some(Command::Install(args)) => installer::run_install(args).await,
-        Some(Command::Uninstall(args)) => installer::run_uninstall(args).await,
+        Some(Command::Install(args)) => installer::run_install(args, cli.config_root.clone()).await,
+        Some(Command::Uninstall(args)) => {
+            installer::run_uninstall(args, cli.config_root.clone()).await
+        }
         Some(Command::Health) => run_health(&runtime).await,
-        Some(Command::E2e(args)) => run_e2e(args).await,
+        Some(Command::E2e(args)) => run_e2e(args, cli.config_root.clone()).await,
         Some(Command::Process) => unimplemented_command("process"),
         None => match cli.pattern {
             Some(pattern) => {
@@ -1163,7 +1161,7 @@ struct E2eReport {
     steps: Vec<E2eStepResult>,
 }
 
-async fn run_e2e(args: E2eArgs) -> Result<()> {
+async fn run_e2e(args: E2eArgs, config_root: Option<PathBuf>) -> Result<()> {
     if !args.source.exists() {
         return Err(anyhow::anyhow!(
             "E2E source workspace not found: {}",
@@ -1174,9 +1172,7 @@ async fn run_e2e(args: E2eArgs) -> Result<()> {
     let workspace_root = temp.path().join("ricecoder-e2e");
     copy_dir_recursive(&args.source, &workspace_root)?;
 
-    let config_root = args
-        .config_root
-        .unwrap_or_else(|| workspace_root.join(".e2e-config"));
+    let config_root = config_root.unwrap_or_else(|| workspace_root.join(".e2e-config"));
     std::fs::create_dir_all(&config_root)?;
 
     let fixture_root = workspace_root.join("e2e-fixtures");
@@ -1226,7 +1222,7 @@ async fn run_e2e(args: E2eArgs) -> Result<()> {
         &exe,
         &workspace_root,
         "files",
-        &["files", ".rs", fixture_root.to_string_lossy().as_ref()],
+        &["files", "*.rs", fixture_root.to_string_lossy().as_ref()],
         "non-empty output",
         |output| !output.stdout.trim().is_empty(),
     )?);

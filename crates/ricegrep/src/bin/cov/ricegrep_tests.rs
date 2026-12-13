@@ -1017,11 +1017,13 @@ fn recursive_copy_skips_git_and_target_directories() {
 
 #[tokio::test]
 async fn e2e_fails_fast_when_the_source_workspace_is_missing() {
-    let err = run_e2e(E2eArgs {
-        source: PathBuf::from("/definitely/not/here"),
-        output: None,
-        config_root: None,
-    })
+    let err = run_e2e(
+        E2eArgs {
+            source: PathBuf::from("/definitely/not/here"),
+            output: None,
+        },
+        None,
+    )
     .await
     .unwrap_err();
     assert!(err.to_string().contains("E2E source workspace not found"));

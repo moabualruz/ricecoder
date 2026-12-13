@@ -94,37 +94,51 @@ fn resolve_config_root_prefers_override() {
     );
 }
 
-fn install(assistant: &str, root: &Path, dry_run: bool, force: bool) -> InstallArgs {
-    InstallArgs {
-        assistant: assistant.into(),
-        dry_run,
-        force,
-        config_root: Some(root.to_path_buf()),
-    }
+fn install(
+    assistant: &str,
+    root: &Path,
+    dry_run: bool,
+    force: bool,
+) -> (InstallArgs, Option<PathBuf>) {
+    (
+        InstallArgs {
+            assistant: assistant.into(),
+            dry_run,
+            force,
+        },
+        Some(root.to_path_buf()),
+    )
 }
 
-fn uninstall(assistant: &str, root: &Path, dry_run: bool, force: bool) -> UninstallArgs {
-    UninstallArgs {
-        assistant: assistant.into(),
-        dry_run,
-        force,
-        config_root: Some(root.to_path_buf()),
-    }
+fn uninstall(
+    assistant: &str,
+    root: &Path,
+    dry_run: bool,
+    force: bool,
+) -> (UninstallArgs, Option<PathBuf>) {
+    (
+        UninstallArgs {
+            assistant: assistant.into(),
+            dry_run,
+            force,
+        },
+        Some(root.to_path_buf()),
+    )
 }
 
 #[tokio::test]
 async fn install_without_force_or_with_dry_run_touches_nothing() {
     let root = tempdir().unwrap();
-    run_install(install("opencode", root.path(), false, false))
+    run_install_with(install("opencode", root.path(), false, false))
         .await
         .unwrap();
-    run_install(install("opencode", root.path(), true, true))
+    run_install_with(install("opencode", root.path(), true, true))
         .await
         .unwrap();
-    run_uninstall(uninstall("opencode", root.path(), false, false))
+    run_uninstall_with(uninstall("opencode", root.path(), false, false))
         .await
         .unwrap();
-    run_uninstall(uninstall("opencode", root.path(), true, true))
+    run_uninstall_with(uninstall("opencode", root.path(), true, true))
         .await
         .unwrap();
     assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
@@ -133,10 +147,10 @@ async fn install_without_force_or_with_dry_run_touches_nothing() {
 #[tokio::test]
 async fn unknown_assistant_is_a_noop() {
     let root = tempdir().unwrap();
-    run_install(install("emacs", root.path(), false, true))
+    run_install_with(install("emacs", root.path(), false, true))
         .await
         .unwrap();
-    run_uninstall(uninstall("emacs", root.path(), false, true))
+    run_uninstall_with(uninstall("emacs", root.path(), false, true))
         .await
         .unwrap();
     assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
@@ -146,14 +160,14 @@ async fn unknown_assistant_is_a_noop() {
 async fn opencode_round_trip() {
     let root = tempdir().unwrap();
     let file = root.path().join(".config/opencode/opencode.json");
-    run_install(install("opencode", root.path(), false, true))
+    run_install_with(install("opencode", root.path(), false, true))
         .await
         .unwrap();
     assert_eq!(
         read_json(&file),
         json!({"mcp": {"ricegrep": {"type": "local", "command": ["ricegrep", "mcp"], "enabled": true}}})
     );
-    run_uninstall(uninstall("opencode", root.path(), false, true))
+    run_uninstall_with(uninstall("opencode", root.path(), false, true))
         .await
         .unwrap();
     assert_eq!(read_json(&file), json!({"mcp": {}}));
@@ -163,14 +177,14 @@ async fn opencode_round_trip() {
 async fn claude_round_trip_uses_wildcard_project_key() {
     let root = tempdir().unwrap();
     let file = root.path().join(".claude.json");
-    run_install(install("claude", root.path(), false, true))
+    run_install_with(install("claude", root.path(), false, true))
         .await
         .unwrap();
     assert_eq!(
         read_json(&file)["projects"]["*"]["mcpServers"]["ricegrep"],
         json!({"command": "ricegrep", "args": ["mcp"]})
     );
-    run_uninstall(uninstall("claude", root.path(), false, true))
+    run_uninstall_with(uninstall("claude", root.path(), false, true))
         .await
         .unwrap();
     assert!(read_json(&file)["projects"]["*"]["mcpServers"]
@@ -185,17 +199,17 @@ async fn codex_install_is_idempotent_and_uninstall_strips_entries() {
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(&file, "model = \"x\"\n").unwrap();
 
-    run_install(install("codex", root.path(), false, true))
+    run_install_with(install("codex", root.path(), false, true))
         .await
         .unwrap();
-    run_install(install("codex", root.path(), false, true))
+    run_install_with(install("codex", root.path(), false, true))
         .await
         .unwrap();
     let installed = std::fs::read_to_string(&file).unwrap();
     assert_eq!(installed.matches("[mcp.servers.ricegrep]").count(), 1);
     assert!(installed.starts_with("model = \"x\""));
 
-    run_uninstall(uninstall("codex", root.path(), false, true))
+    run_uninstall_with(uninstall("codex", root.path(), false, true))
         .await
         .unwrap();
     let after = std::fs::read_to_string(&file).unwrap();
@@ -206,7 +220,7 @@ async fn codex_install_is_idempotent_and_uninstall_strips_entries() {
 #[tokio::test]
 async fn codex_uninstall_without_config_succeeds() {
     let root = tempdir().unwrap();
-    run_uninstall(uninstall("codex", root.path(), false, true))
+    run_uninstall_with(uninstall("codex", root.path(), false, true))
         .await
         .unwrap();
     assert!(!root.path().join(".codex").exists());
@@ -217,10 +231,22 @@ async fn install_surfaces_invalid_existing_config() {
     let root = tempdir().unwrap();
     let file = root.path().join(".claude.json");
     std::fs::write(&file, "][").unwrap();
-    assert!(run_install(install("claude", root.path(), false, true))
-        .await
-        .is_err());
-    assert!(run_uninstall(uninstall("claude", root.path(), false, true))
-        .await
-        .is_err());
+    assert!(
+        run_install_with(install("claude", root.path(), false, true))
+            .await
+            .is_err()
+    );
+    assert!(
+        run_uninstall_with(uninstall("claude", root.path(), false, true))
+            .await
+            .is_err()
+    );
+}
+
+async fn run_install_with(args: (InstallArgs, Option<PathBuf>)) -> Result<()> {
+    run_install(args.0, args.1).await
+}
+
+async fn run_uninstall_with(args: (UninstallArgs, Option<PathBuf>)) -> Result<()> {
+    run_uninstall(args.0, args.1).await
 }
