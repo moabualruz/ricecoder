@@ -41,6 +41,12 @@ proptest! {
         // Apply edit
         let result = FileEditTool::edit_file(&input);
 
+        // Independently drawn strings can be equal; identical strings are rejected by contract.
+        if old_content == new_content {
+            prop_assert_eq!(result.unwrap_err().code, "IDENTICAL_STRINGS");
+            return Ok(());
+        }
+
         // The operation should not panic
         prop_assert!(result.is_ok());
 
@@ -186,6 +192,9 @@ proptest! {
         let unicode_content = format!("start{}end", unicode_old);
         fs::write(&temp_file2, &unicode_content).unwrap();
 
+        // The two strings are drawn independently, so they can be equal (CI minimal input: both
+        // "\u{202e}"); edit_file rejects identical strings by contract.
+        let identical = unicode_old == unicode_new;
         let input2 = FileEditInput {
             file_path: file_path2,
             old_string: unicode_old,
@@ -196,6 +205,10 @@ proptest! {
         };
 
         let result2 = FileEditTool::edit_file(&input2);
-        prop_assert!(result2.is_ok());
+        if identical {
+            prop_assert_eq!(result2.unwrap_err().code, "IDENTICAL_STRINGS");
+        } else {
+            prop_assert!(result2.is_ok());
+        }
     }
 }
