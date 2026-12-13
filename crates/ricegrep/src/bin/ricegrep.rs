@@ -645,8 +645,8 @@ fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -
     let lines: Vec<&str> = content.lines().collect();
     let total_lines = lines.len();
 
-    let start = offset;
-    let end = (start + limit).min(total_lines);
+    let start = offset.min(total_lines);
+    let end = start.saturating_add(limit).min(total_lines);
 
     let mut output = String::new();
     output.push_str("<file>\n");
@@ -1505,3 +1505,7 @@ fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
 #[cfg(test)]
 #[path = "cov/ricegrep_tests.rs"]
 mod coverage_tests;
+
+#[cfg(test)]
+#[path = "cov/ricegrep_regression_tests.rs"]
+mod regression_tests;
