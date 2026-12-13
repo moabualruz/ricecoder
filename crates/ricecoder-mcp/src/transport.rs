@@ -206,10 +206,7 @@ impl Drop for StdioTransport {
     fn drop(&mut self) {
         if let Ok(mut child_guard) = self.child.lock() {
             if let Some(mut child) = child_guard.take() {
-                let _ = futures::executor::block_on(async {
-                    let _ = child.kill().await;
-                    let _ = child.wait().await;
-                });
+                let _ = child.start_kill();
             }
         }
     }

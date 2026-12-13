@@ -28,6 +28,7 @@ pub struct ComplianceManager {
     session_store: SessionStore,
     /// Audit logger for compliance events
     audit_logger: Option<ricecoder_security::audit::AuditLogger>,
+    export_dir: Option<PathBuf>,
 }
 
 impl ComplianceManager {
@@ -54,6 +55,7 @@ impl ComplianceManager {
             },
             session_store,
             audit_logger: None,
+            export_dir: None,
         }
     }
 
@@ -63,6 +65,12 @@ impl ComplianceManager {
         audit_logger: ricecoder_security::audit::AuditLogger,
     ) -> Self {
         self.audit_logger = Some(audit_logger);
+        self
+    }
+
+    /// Write data exports below `dir` instead of `~/.ricecoder/exports`
+    pub fn with_export_dir(mut self, dir: PathBuf) -> Self {
+        self.export_dir = Some(dir);
         self
     }
 
@@ -80,6 +88,16 @@ impl ComplianceManager {
 
     /// Process data export request (GDPR Article 20)
     pub async fn process_data_export(&self, request: DataExportRequest) -> SessionResult<PathBuf> {
+        if request.user_id.is_empty()
+            || request.user_id.contains('/')
+            || request.user_id.contains('\\')
+            || request.user_id.contains("..")
+        {
+            return Err(SessionError::Invalid(format!(
+                "Invalid user id for export: {:?}",
+                request.user_id
+            )));
+        }
         let export_id = Uuid::new_v4().to_string();
         let export_dir = self.get_export_dir().await?;
         let export_path = export_dir.join(format!(
@@ -333,6 +351,10 @@ impl ComplianceManager {
     // Helper methods
 
     async fn get_export_dir(&self) -> SessionResult<PathBuf> {
+        if let Some(dir) = &self.export_dir {
+            fs::create_dir_all(dir).await?;
+            return Ok(dir.clone());
+        }
         let home = dirs::home_dir().ok_or_else(|| {
             SessionError::ConfigError("Could not determine home directory".to_string())
         })?;

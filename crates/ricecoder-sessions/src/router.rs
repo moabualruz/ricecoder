@@ -275,6 +275,7 @@ impl SessionRouter {
         self.message_session_map.retain(|_, sid| sid != session_id);
 
         self.sessions.remove(session_id);
+        self.token_trackers.remove(session_id);
 
         // If the deleted session was active, switch to another session
         if self.active_session_id.as_deref() == Some(session_id) {
