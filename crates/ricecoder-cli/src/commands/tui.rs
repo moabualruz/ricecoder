@@ -136,3 +136,32 @@ async fn launch_tui(config: TuiConfig) -> CliResult<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_mirrors_constructor_arguments() {
+        let cmd = TuiCommand::new(
+            Some("nord".into()),
+            true,
+            Some(PathBuf::from("/tmp/tui.toml")),
+            Some("openai".into()),
+            Some("gpt".into()),
+        );
+        let c = cmd.get_config();
+        assert_eq!(c.theme.as_deref(), Some("nord"));
+        assert!(c.vim_mode);
+        assert_eq!(c.config_file, Some(PathBuf::from("/tmp/tui.toml")));
+        assert_eq!(c.provider.as_deref(), Some("openai"));
+        assert_eq!(c.model.as_deref(), Some("gpt"));
+    }
+
+    #[test]
+    fn config_defaults_are_empty() {
+        let c = TuiCommand::new(None, false, None, None, None).get_config();
+        assert!(c.theme.is_none() && !c.vim_mode && c.config_file.is_none());
+        assert!(c.provider.is_none() && c.model.is_none());
+    }
+}

@@ -363,3 +363,117 @@ where
         Err("Lifecycle manager not initialized".into())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc,
+    };
+
+    use super::*;
+
+    type BoxErr = Box<dyn std::error::Error + Send + Sync>;
+
+    struct Probe {
+        name: &'static str,
+        fail_init: bool,
+        fail_health: bool,
+        events: Arc<std::sync::Mutex<Vec<String>>>,
+        starts: Arc<AtomicUsize>,
+    }
+
+    impl Probe {
+        fn new(name: &'static str, events: &Arc<std::sync::Mutex<Vec<String>>>) -> Self {
+            Self {
+                name,
+                fail_init: false,
+                fail_health: false,
+                events: events.clone(),
+                starts: Arc::new(AtomicUsize::new(0)),
+            }
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl LifecycleComponent for Probe {
+        fn name(&self) -> &'static str {
+            self.name
+        }
+
+        async fn initialize(&mut self) -> Result<(), BoxErr> {
+            self.events.lock().unwrap().push(format!("init:{}", self.name));
+            if self.fail_init {
+                Err("init failed".into())
+            } else {
+                Ok(())
+            }
+        }
+
+        async fn start(&mut self) -> Result<(), BoxErr> {
+            self.starts.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+
+        async fn stop(&mut self) -> Result<(), BoxErr> {
+            self.events.lock().unwrap().push(format!("stop:{}", self.name));
+            Ok(())
+        }
+
+        async fn health_check(&self) -> Result<(), BoxErr> {
+            if self.fail_health {
+                Err("unhealthy".into())
+            } else {
+                Ok(())
+            }
+        }
+    }
+
+    fn block_on<F: std::future::Future<Output = T>, T>(f: F) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    #[test]
+    fn registered_components_start_uninitialized() {
+        let events = Arc::default();
+        let m = LifecycleManager::new();
+        m.register_component(Probe::new("a", &events), vec![]).unwrap();
+        m.register_component(Probe::new("b", &events), vec!["a".into()])
+            .unwrap();
+        assert_eq!(m.get_component_state("a"), Some(LifecycleState::Uninitialized));
+        assert_eq!(m.get_component_state("missing"), None);
+        assert_eq!(
+            m.get_all_component_states(),
+            vec![
+                ("a".to_string(), LifecycleState::Uninitialized),
+                ("b".to_string(), LifecycleState::Uninitialized)
+            ]
+        );
+    }
+
+    #[test]
+    fn container_helpers_resolve_the_manager_service() {
+        let container = ricecoder_di::create_application_container().unwrap();
+        assert!(get_lifecycle_manager_from_container(&container).is_some());
+        let events = Arc::default();
+        register_component_with_container(&container, Probe::new("x", &events), vec![]).unwrap();
+        let m = get_lifecycle_manager_from_container(&container).unwrap();
+        assert_eq!(m.get_component_state("x"), Some(LifecycleState::Uninitialized));
+    }
+
+    #[test]
+    #[allow(deprecated)]
+    fn legacy_global_manager_round_trip() {
+        let events = Arc::default();
+        let m = initialize_lifecycle_manager();
+        assert!(get_lifecycle_manager().is_some());
+        register_component(Probe::new("legacy", &events), vec![]).unwrap();
+        assert_eq!(
+            m.get_component_state("legacy"),
+            Some(LifecycleState::Uninitialized)
+        );
+    }
+}

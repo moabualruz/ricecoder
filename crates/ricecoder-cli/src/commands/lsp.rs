@@ -154,3 +154,30 @@ fn init_lsp_logging(config: &LspConfig) -> CliResult<()> {
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_config() {
+        let c = LspConfig::default();
+        assert_eq!(c.log_level, "info");
+        assert_eq!(c.port, None);
+        assert!(!c.debug);
+    }
+
+    #[test]
+    fn explicit_log_level_wins() {
+        let c = LspCommand::new(Some("trace".into()), Some(9000), true).get_config();
+        assert_eq!(c.log_level, "trace");
+        assert_eq!(c.port, Some(9000));
+        assert!(c.debug);
+    }
+
+    #[test]
+    fn log_level_defaults_follow_debug_flag() {
+        assert_eq!(LspCommand::new(None, None, true).get_config().log_level, "debug");
+        assert_eq!(LspCommand::new(None, None, false).get_config().log_level, "info");
+    }
+}
