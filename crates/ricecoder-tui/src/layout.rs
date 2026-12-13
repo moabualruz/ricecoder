@@ -725,3 +725,337 @@ impl Layout {
             || rect2.bottom() <= rect1.y)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn areas_for(width: u16, height: u16) -> LayoutAreas {
+        Layout::new(width, height).calculate_areas(&LayoutConfig::default())
+    }
+
+    #[test]
+    fn constraint_constructors_clamp_values() {
+        assert_eq!(Constraint::percentage(150).value, 100);
+        assert_eq!(
+            Constraint::percentage(40).constraint_type,
+            ConstraintType::Percentage
+        );
+        assert_eq!(Constraint::fixed(7).constraint_type, ConstraintType::Fixed);
+        assert_eq!(Constraint::min(3).value, 3);
+        assert_eq!(Constraint::min(3).constraint_type, ConstraintType::Min);
+        assert_eq!(Constraint::max(9).constraint_type, ConstraintType::Max);
+        assert_eq!(Constraint::fill(0).value, 1);
+        assert_eq!(Constraint::fill(4).value, 4);
+        assert_eq!(Constraint::fill(4).constraint_type, ConstraintType::Fill);
+    }
+
+    #[test]
+    fn rect_edges_emptiness_and_ratatui_conversion() {
+        let r = Rect::new(2, 3, 10, 4);
+        assert_eq!(r.right(), 12);
+        assert_eq!(r.bottom(), 7);
+        assert!(!r.is_empty());
+        assert!(Rect::new(0, 0, 0, 5).is_empty());
+        assert!(Rect::new(0, 0, 5, 0).is_empty());
+        assert_eq!(
+            Rect::new(u16::MAX - 1, u16::MAX - 1, 5, 5).right(),
+            u16::MAX
+        );
+        assert_eq!(
+            Rect::new(u16::MAX - 1, u16::MAX - 1, 5, 5).bottom(),
+            u16::MAX
+        );
+        let rr = r.to_ratatui();
+        assert_eq!((rr.x, rr.y, rr.width, rr.height), (2, 3, 10, 4));
+    }
+
+    #[test]
+    fn layout_config_defaults() {
+        let c = LayoutConfig::default();
+        assert_eq!(c.banner_height, 7);
+        assert_eq!(c.sidebar_width, 25);
+        assert!(c.sidebar_enabled);
+        assert_eq!(c.input_height, 3);
+        assert_eq!((c.min_width, c.min_height, c.min_chat_width), (80, 24, 20));
+        assert!(c.auto_hide_sidebar && c.auto_reduce_banner);
+    }
+
+    #[test]
+    fn degradation_levels_by_size() {
+        let cfg = LayoutConfig::default();
+        let level = |w, h| Layout::new(w, h).degradation_level(&cfg);
+        assert_eq!(level(30, 50), DegradationLevel::TooSmall);
+        assert_eq!(level(100, 8), DegradationLevel::TooSmall);
+        assert_eq!(level(100, 15), DegradationLevel::Minimal);
+        assert_eq!(level(100, 25), DegradationLevel::ReduceBanner);
+        assert_eq!(level(60, 40), DegradationLevel::HideSidebar);
+        assert_eq!(level(100, 40), DegradationLevel::Full);
+    }
+
+    #[test]
+    fn size_predicates() {
+        let cfg = LayoutConfig::default();
+        let big = Layout::new(80, 24);
+        assert!(big.is_valid() && big.meets_minimum(&cfg) && big.is_usable());
+        let mid = Layout::new(79, 24);
+        assert!(!mid.is_valid() && !mid.meets_minimum(&cfg) && mid.is_usable());
+        let small = Layout::new(39, 10);
+        assert!(!small.is_usable());
+        assert!(Layout::new(40, 10).is_usable());
+    }
+
+    #[test]
+    fn degradation_warnings() {
+        let cfg = LayoutConfig::default();
+        assert_eq!(Layout::new(100, 40).get_degradation_warning(&cfg), None);
+        let w = Layout::new(30, 8).get_degradation_warning(&cfg).unwrap();
+        assert_eq!(w, "Terminal too small (30x8). Minimum: 40x10");
+        let w = Layout::new(100, 15).get_degradation_warning(&cfg).unwrap();
+        assert_eq!(w, "Minimal layout active (100x15). Recommended: 80x24+");
+        let w = Layout::new(100, 25).get_degradation_warning(&cfg).unwrap();
+        assert!(w.contains("Banner height reduced"));
+        let w = Layout::new(60, 40).get_degradation_warning(&cfg).unwrap();
+        assert!(w.contains("Sidebar hidden"));
+    }
+
+    #[test]
+    fn full_layout_areas_are_exact() {
+        let a = areas_for(100, 40);
+        assert_eq!(a.top_bar, Rect::new(0, 0, 100, 1));
+        assert_eq!(a.bottom_bar, Rect::new(0, 39, 100, 1));
+        assert_eq!(a.activity_bar, Rect::new(0, 1, 5, 38));
+        assert_eq!(a.side_panel, Some(Rect::new(5, 1, 25, 38)));
+        assert_eq!(a.content, Rect::new(30, 1, 70, 38));
+        assert_eq!(a.chat, Rect::new(30, 1, 70, 35));
+        assert_eq!(a.input, Rect::new(30, 36, 70, 3));
+        assert_eq!(a.banner, Some(a.top_bar));
+        assert_eq!(a.sidebar, a.side_panel);
+        assert_eq!(a.status, a.bottom_bar);
+        assert!(Layout::new(100, 40).validate_areas(&a).is_ok());
+    }
+
+    #[test]
+    fn degraded_layouts_drop_panels() {
+        let narrow = areas_for(60, 40);
+        assert_eq!(narrow.activity_bar.width, 5);
+        assert_eq!(narrow.side_panel, None);
+        assert_eq!(narrow.content, Rect::new(5, 1, 55, 38));
+
+        let minimal = areas_for(100, 15);
+        assert_eq!(minimal.activity_bar.width, 0);
+        assert_eq!(minimal.side_panel, None);
+        assert_eq!(minimal.content.x, 0);
+
+        let tiny = areas_for(30, 8);
+        assert_eq!(tiny.activity_bar.width, 0);
+        assert_eq!(tiny.side_panel, None);
+        assert!(Layout::new(30, 8).validate_areas(&tiny).is_ok());
+    }
+
+    #[test]
+    fn config_controls_side_panel_and_input() {
+        let layout = Layout::new(100, 40);
+        let cfg = LayoutConfig {
+            sidebar_enabled: false,
+            ..LayoutConfig::default()
+        };
+        assert_eq!(layout.calculate_areas(&cfg).side_panel, None);
+
+        let cfg = LayoutConfig {
+            sidebar_width: 80,
+            ..LayoutConfig::default()
+        };
+        assert_eq!(layout.calculate_areas(&cfg).side_panel, None);
+
+        let cfg = LayoutConfig {
+            input_height: 0,
+            ..LayoutConfig::default()
+        };
+        assert_eq!(layout.calculate_areas(&cfg).input.height, 1);
+
+        let cfg = LayoutConfig {
+            input_height: 100,
+            ..LayoutConfig::default()
+        };
+        let a = layout.calculate_areas(&cfg);
+        assert_eq!(a.input.height, 19);
+        assert_eq!(a.chat.height, 19);
+
+        let forced = layout.calculate_areas_with_degradation(
+            &LayoutConfig::default(),
+            DegradationLevel::HideSidebar,
+        );
+        assert_eq!(forced.side_panel, None);
+    }
+
+    #[test]
+    fn legacy_areas() {
+        let l = Layout::new(80, 24);
+        assert_eq!(l.content_area(), Rect::new(0, 0, 80, 21));
+        assert_eq!(l.input_area(), Rect::new(0, 21, 80, 3));
+        let l = Layout::new(80, 2);
+        assert_eq!(l.content_area(), Rect::new(0, 0, 80, 0));
+        assert_eq!(l.input_area(), Rect::new(0, 0, 80, 3));
+    }
+
+    #[test]
+    fn handle_resize_reports_scroll_adjustment() {
+        let cfg = LayoutConfig::default();
+        let mut l = Layout::new(100, 40);
+        assert!(l.get_resize_performance().is_none());
+        let (areas, adj) = l.handle_resize(100, 40, &cfg);
+        assert!(adj.is_none());
+        assert_eq!(l.previous_areas, Some(areas));
+        assert!(l.last_resize.is_some());
+        assert!(l.get_resize_performance().is_some());
+
+        let (areas, adj) = l.handle_resize(100, 50, &cfg);
+        assert_eq!(areas.chat.height, 45);
+        let adj = adj.unwrap();
+        assert_eq!(adj.height_delta, 10);
+        assert!(adj.preserve_bottom);
+
+        let (_, adj) = l.handle_resize(120, 50, &cfg);
+        assert!(adj.is_none());
+
+        let (_, adj) = l.handle_resize(120, 30, &cfg);
+        assert_eq!(adj.unwrap().height_delta, -20);
+    }
+
+    #[test]
+    fn resize_performance_requirement() {
+        let mut l = Layout::new(80, 24);
+        assert!(l.meets_resize_performance_requirement());
+        l.resize_duration_ms = Some(16);
+        assert!(l.meets_resize_performance_requirement());
+        l.resize_duration_ms = Some(17);
+        assert!(!l.meets_resize_performance_requirement());
+        l.resize(10, 12);
+        assert_eq!((l.width, l.height), (10, 12));
+    }
+
+    #[test]
+    fn split_vertical_handles_each_constraint() {
+        let l = Layout::new(10, 100);
+        let r = Rect::new(0, 0, 10, 100);
+        assert_eq!(l.split_vertical(r, &[]), vec![r]);
+
+        let parts = l.split_vertical(
+            r,
+            &[
+                Constraint::fixed(10),
+                Constraint::percentage(50),
+                Constraint::fill(1),
+            ],
+        );
+        assert_eq!(
+            parts,
+            vec![
+                Rect::new(0, 0, 10, 10),
+                Rect::new(0, 10, 10, 50),
+                Rect::new(0, 60, 10, 40)
+            ]
+        );
+
+        let parts = l.split_vertical(
+            Rect::new(0, 0, 10, 40),
+            &[Constraint::fill(1), Constraint::fill(3)],
+        );
+        assert_eq!(parts[0], Rect::new(0, 0, 10, 10));
+        assert_eq!(parts[1], Rect::new(0, 10, 10, 30));
+
+        let parts = l.split_vertical(
+            Rect::new(0, 0, 10, 20),
+            &[Constraint::fixed(30), Constraint::min(5)],
+        );
+        assert_eq!(parts[0].height, 20);
+        assert_eq!(parts[1].height, 0);
+
+        let parts = l.split_vertical(Rect::new(0, 0, 10, 40), &[Constraint::max(5)]);
+        assert_eq!(parts[0].height, 5);
+
+        let parts = l.split_vertical(Rect::new(0, 0, 10, 40), &[Constraint::min(8)]);
+        assert_eq!(parts[0], Rect::new(0, 0, 10, 8));
+    }
+
+    #[test]
+    fn split_horizontal_handles_each_constraint() {
+        let l = Layout::new(100, 10);
+        let r = Rect::new(0, 0, 100, 10);
+        assert_eq!(l.split_horizontal(r, &[]), vec![r]);
+
+        let parts = l.split_horizontal(
+            r,
+            &[
+                Constraint::fixed(10),
+                Constraint::percentage(50),
+                Constraint::fill(1),
+            ],
+        );
+        assert_eq!(
+            parts,
+            vec![
+                Rect::new(0, 0, 10, 10),
+                Rect::new(10, 0, 50, 10),
+                Rect::new(60, 0, 40, 10)
+            ]
+        );
+
+        let parts = l.split_horizontal(
+            Rect::new(0, 0, 40, 10),
+            &[Constraint::fill(1), Constraint::fill(3)],
+        );
+        assert_eq!(parts[0], Rect::new(0, 0, 10, 10));
+        assert_eq!(parts[1], Rect::new(10, 0, 30, 10));
+
+        let parts = l.split_horizontal(
+            Rect::new(5, 0, 20, 10),
+            &[Constraint::fixed(30), Constraint::min(5)],
+        );
+        assert_eq!(parts[0], Rect::new(5, 0, 20, 10));
+        assert_eq!(parts[1].width, 0);
+
+        let parts = l.split_horizontal(Rect::new(0, 0, 40, 10), &[Constraint::max(5)]);
+        assert_eq!(parts[0].width, 5);
+
+        let parts = l.split_horizontal(Rect::new(0, 0, 40, 10), &[Constraint::min(8)]);
+        assert_eq!(parts[0].width, 8);
+    }
+
+    #[test]
+    fn validate_areas_detects_overflow_and_overlap() {
+        let l = Layout::new(100, 40);
+        let good = l.calculate_areas(&LayoutConfig::default());
+
+        let mut a = good;
+        a.banner = Some(Rect::new(0, 0, 101, 1));
+        assert!(l.validate_areas(&a).unwrap_err().starts_with("Banner area"));
+
+        let mut a = good;
+        a.sidebar = Some(Rect::new(90, 0, 20, 5));
+        assert!(l
+            .validate_areas(&a)
+            .unwrap_err()
+            .starts_with("Sidebar area"));
+
+        let mut a = good;
+        a.chat = Rect::new(0, 0, 100, 41);
+        assert!(l.validate_areas(&a).unwrap_err().starts_with("Chat area"));
+
+        let mut a = good;
+        a.input = Rect::new(0, 38, 100, 5);
+        assert!(l.validate_areas(&a).unwrap_err().starts_with("Input area"));
+
+        let mut a = good;
+        a.status = Rect::new(0, 40, 100, 1);
+        assert!(l.validate_areas(&a).unwrap_err().starts_with("Status area"));
+
+        let mut a = good;
+        a.banner = None;
+        a.sidebar = None;
+        a.input = a.chat;
+        let err = l.validate_areas(&a).unwrap_err();
+        assert!(err.starts_with("Areas chat and input overlap"), "{err}");
+    }
+}

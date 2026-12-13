@@ -12,7 +12,7 @@ thiserror = { workspace = true }
 uuid = { workspace = true, features = ["v4", "serde"] }
 chrono = { workspace = true, features = ["serde"] }
 regex = { workspace = true }
-url = { workspace = true }
+url = { workspace = true, features = ["serde"] }
 mime_guess = { workspace = true }
 async-trait = { workspace = true }
 futures-core = { workspace = true }
