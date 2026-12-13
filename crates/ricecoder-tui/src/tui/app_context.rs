@@ -450,6 +450,17 @@ fn calculate_token_cost(model_id: &str, prompt_tokens: usize, completion_tokens:
 impl AppContext {
     /// Create a new application context
     pub fn new() -> Self {
+        let session_manager = SessionManager::new(100);
+        Self::with_session_manager(session_manager)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> Self {
+        Self::with_session_manager(SessionManager::with_store(100, None))
+    }
+
+    /// Create an application context around an existing session manager
+    pub fn with_session_manager(session_manager: SessionManager) -> Self {
         // Initialize keybind engine with defaults
         let mut keybind_engine = ricecoder_keybinds::KeybindEngine::new();
         // Load defaults - log warning if fails but continue
@@ -464,7 +475,7 @@ impl AppContext {
 
         Self {
             state: Arc::new(RwLock::new(AppState::default())),
-            session_manager: Arc::new(RwLock::new(SessionManager::new(100))),
+            session_manager: Arc::new(RwLock::new(session_manager)),
             provider_manager: Arc::new(RwLock::new(None)),
             mcp_manager: Arc::new(RwLock::new(Some(mcp_manager))),
             agent_registry: Arc::new(RwLock::new(None)),
@@ -1473,7 +1484,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_app_context_creation() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let state = ctx.state.read().await;
         assert_eq!(state.sync_status, SyncStatus::Loading);
         assert_eq!(state.current_agent, "build");
@@ -1481,7 +1492,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_agent_cycling() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         {
             let state = ctx.state.read().await;
             assert_eq!(state.current_agent, "build");
@@ -1504,7 +1515,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_session_creation() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let session_id = ctx.create_session().await.unwrap();
         assert!(!session_id.is_empty());
 
@@ -1514,7 +1525,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_message_flow() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.create_session().await.unwrap();
 
         ctx.send_message("Hello".to_string()).await.unwrap();
@@ -1758,7 +1769,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn session_lifecycle_create_switch_delete() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let a = ctx.create_session().await.unwrap();
         ctx.add_user_message("first".into()).await.unwrap();
         let b = ctx.create_session().await.unwrap();
@@ -1796,14 +1807,14 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn switch_and_delete_unknown_session_error() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         assert!(ctx.switch_session("nope").await.is_err());
         assert!(ctx.delete_session("nope").await.is_err());
     }
 
     #[tokio::test]
     async fn delete_non_current_session_keeps_current() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let a = ctx.create_session().await.unwrap();
         let b = ctx.create_session().await.unwrap();
         ctx.delete_session(&a).await.unwrap();
@@ -1818,7 +1829,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn create_session_uses_configured_provider_and_resets_messages() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.set_model("acme", "acme-1").await;
         ctx.add_user_message("stale".into()).await.unwrap();
         ctx.create_session().await.unwrap();
@@ -1834,7 +1845,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn messages_persist_to_session_history() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let id = ctx.create_session().await.unwrap();
         ctx.add_user_message("q".into()).await.unwrap();
         ctx.add_assistant_message("a".into()).await.unwrap();
@@ -1854,7 +1865,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn messages_without_session_stay_local() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.add_user_message("x".into()).await.unwrap();
         ctx.add_assistant_message("y".into()).await.unwrap();
         let st = ctx.state.read().await;
@@ -1864,7 +1875,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn send_message_without_provider_records_error_reply() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.create_session().await.unwrap();
         let sid = ctx
             .state
@@ -1888,7 +1899,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn streaming_without_provider_yields_error_words() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let (mut stream, usage) = ctx.send_message_streaming("hi".into()).await.unwrap();
         assert_eq!(usage.total_tokens, 0);
         let words = stream.collect_all().await;
@@ -1907,7 +1918,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn set_agent_known_and_unknown() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.set_agent("plan").await;
         assert_eq!(ctx.state.read().await.current_agent, "plan");
         ctx.set_agent("ghost").await;
@@ -1916,7 +1927,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn set_model_tracks_recent_models_deduped_and_capped() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.set_model("p", "m1").await;
         ctx.set_model("p", "m2").await;
         ctx.set_model("p", "m1").await;
@@ -1942,7 +1953,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn ui_toggles() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.toggle_command_palette().await;
         assert!(ctx.state.read().await.command_palette_visible);
         ctx.toggle_command_palette().await;
@@ -1958,7 +1969,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn mcp_unknown_server_errors_and_empty_status() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         assert!(ctx.list_mcp_tools("ghost").await.is_err());
         assert!(ctx
             .execute_mcp_tool("ghost", "t", serde_json::json!({}))
@@ -1970,7 +1981,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn mcp_without_manager_is_noop() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         *ctx.mcp_manager.write().await = None;
         assert!(ctx.toggle_mcp("any").await.is_ok());
         assert_eq!(
@@ -1989,14 +2000,14 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn toggle_unknown_mcp_server_fails_to_start() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         assert!(ctx.toggle_mcp("ghost").await.is_err());
     }
 
     #[tokio::test]
     async fn key_actions_resolve_through_keybind_engine() {
         use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let none = ctx
             .get_action_for_key(KeyEvent::new(KeyCode::F(24), KeyModifiers::ALT))
             .await;
@@ -2018,7 +2029,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn load_sessions_mirrors_manager() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let id = ctx.create_session().await.unwrap();
         ctx.state.write().await.sessions.clear();
         ctx.load_sessions().await.unwrap();
@@ -2033,7 +2044,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn detect_vcs_never_fails_and_branch_is_nonempty_when_set() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.detect_vcs().await.unwrap();
         let branch = ctx.state.read().await.vcs_branch.clone();
         if let Some(b) = &branch {
@@ -2044,7 +2055,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn load_agents_keeps_a_current_agent_from_list() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.load_agents().await.unwrap();
         let st = ctx.state.read().await;
         assert!(!st.agents.is_empty());
@@ -2054,7 +2065,7 @@ mod coverage_tests {
 
     #[tokio::test]
     async fn load_commands_sorted_by_name() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.load_commands().await.unwrap();
         let st = ctx.state.read().await;
         let names: Vec<_> = st.slash_commands.iter().map(|c| c.name.clone()).collect();

@@ -1028,7 +1028,7 @@ mod tests {
         TuiApp {
             terminal,
             state: TuiState::default(),
-            app_context: std::sync::Arc::new(AppContext::new()),
+            app_context: std::sync::Arc::new(AppContext::in_memory()),
             running: true,
             placeholder_idx: 0,
         }
