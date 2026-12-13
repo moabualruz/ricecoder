@@ -25,6 +25,9 @@ pub struct ProcessManager {
     restart_count: u32,
     /// Time of last restart attempt
     last_restart_attempt: Option<Instant>,
+    /// When the current process was spawned. Used to reset `restart_count`
+    /// only after the process has stayed up, not at spawn time.
+    running_since: Option<Instant>,
 }
 
 impl ProcessManager {
@@ -36,6 +39,7 @@ impl ProcessManager {
             state: ClientState::Stopped,
             restart_count: 0,
             last_restart_attempt: None,
+            running_since: None,
         }
     }
 
@@ -90,7 +94,7 @@ impl ProcessManager {
                 // Store the process handle
                 self.process = Some(child);
                 self.state = ClientState::Running;
-                self.restart_count = 0;
+                self.running_since = Some(Instant::now());
                 Ok(())
             }
             Err(e) => {
@@ -153,6 +157,7 @@ impl ProcessManager {
         }
 
         self.state = ClientState::Stopped;
+        self.running_since = None;
         Ok(())
     }
 
@@ -164,10 +169,13 @@ impl ProcessManager {
                     // Process has exited
                     self.process = None;
                     self.state = ClientState::Crashed;
+                    self.running_since = None;
                     false
                 }
                 Ok(None) => {
-                    // Process is still running
+                    // Process is still running. A crash loop resets nothing at
+                    // spawn; clear the counter only after this process stays up.
+                    self.reset_restart_count_if_stable();
                     true
                 }
                 Err(e) => {
@@ -223,6 +231,15 @@ impl ProcessManager {
         Ok(backoff)
     }
 
+    fn reset_restart_count_if_stable(&mut self) {
+        let Some(started) = self.running_since else {
+            return;
+        };
+        if started.elapsed() >= HEALTHY_RESET_AFTER {
+            self.restart_count = 0;
+        }
+    }
+
     /// Get the process stdin if available
     pub fn stdin(&mut self) -> Option<tokio::process::ChildStdin> {
         self.process.as_mut().and_then(|child| child.stdin.take())
@@ -256,6 +273,10 @@ impl Default for ProcessManager {
         })
     }
 }
+
+/// How long a process must stay up before `restart_count` returns to zero.
+/// Matches the default health-check interval. A crash loop dies before this.
+const HEALTHY_RESET_AFTER: Duration = Duration::from_secs(30);
 
 /// Calculate exponential backoff duration
 /// Formula: min(base * 2^attempt, max_backoff)
@@ -334,5 +355,54 @@ mod tests {
 
         let _ = manager.prepare_restart();
         assert!(!manager.can_restart());
+    }
+
+    fn sleep_config(max_restarts: u32) -> LspServerConfig {
+        LspServerConfig {
+            language: "rust".to_string(),
+            extensions: vec![".rs".to_string()],
+            executable: "sleep".to_string(),
+            args: vec!["30".to_string()],
+            env: Default::default(),
+            init_options: None,
+            enabled: true,
+            timeout_ms: 5000,
+            max_restarts,
+            idle_timeout_ms: 300000,
+            output_mapping: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_spawn_does_not_reset_restart_count() {
+        let mut manager = ProcessManager::new(sleep_config(2));
+        manager.prepare_restart().expect("first restart");
+        manager.spawn().await.expect("first spawn");
+        assert!(manager.is_running());
+        assert_eq!(manager.restart_count(), 1);
+        manager.shutdown().await.expect("first shutdown");
+
+        manager.prepare_restart().expect("second restart");
+        manager.spawn().await.expect("second spawn");
+        assert_eq!(manager.restart_count(), 2);
+        assert!(!manager.can_restart());
+        assert!(manager.prepare_restart().is_err());
+        manager.shutdown().await.expect("second shutdown");
+    }
+
+    #[tokio::test]
+    async fn test_restart_count_resets_after_stable_run() {
+        let mut manager = ProcessManager::new(sleep_config(3));
+        manager.prepare_restart().expect("restart 1");
+        manager.prepare_restart().expect("restart 2");
+        manager.spawn().await.expect("spawn");
+        assert_eq!(manager.restart_count(), 2);
+
+        manager.running_since =
+            Instant::now().checked_sub(HEALTHY_RESET_AFTER + Duration::from_secs(1));
+        assert!(manager.is_running());
+        assert_eq!(manager.restart_count(), 0);
+        assert!(manager.can_restart());
+        manager.shutdown().await.expect("shutdown");
     }
 }
