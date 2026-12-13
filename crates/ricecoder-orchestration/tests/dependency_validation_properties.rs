@@ -161,6 +161,8 @@ proptest! {
         version in version_strategy(),
         constraint in constraint_strategy(),
     ) {
+        // With equal names the 'to' project is the registered 'from' project, so it is not missing.
+        prop_assume!(from_name != to_name);
         let mut validator = DependencyValidator::new();
 
         // Register only the 'from' project, not the 'to' project
