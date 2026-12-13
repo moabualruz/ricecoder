@@ -259,12 +259,10 @@ impl CommandManager {
 
         let start_time = Instant::now();
 
-        // Substitute arguments in the command template
-        let mut command_str = command.command.clone();
-        for (key, value) in &context.arguments {
-            let placeholder = format!("{{{{{}}}}}", key);
-            command_str = command_str.replace(&placeholder, value);
-        }
+        // Placeholders become "$n" and the values are argv after the script.
+        // sh therefore cannot parse an argument as shell syntax.
+        let (command_str, argument_values) =
+            bind_command_arguments(&command.command, &context.arguments);
 
         // Execute the command
         let mut cmd = if cfg!(target_os = "windows") {
@@ -273,7 +271,10 @@ impl CommandManager {
             c
         } else {
             let mut c = Command::new("sh");
-            c.args(["-c", &command_str]);
+            c.arg("-c");
+            c.arg(&command_str);
+            c.arg("ricecoder-command");
+            c.args(&argument_values);
             c
         };
 
@@ -303,4 +304,80 @@ impl CommandManager {
             duration_ms: duration,
         })
     }
+}
+
+/// Replace `{{name}}` placeholders with quoted positional parameters.
+///
+/// The returned values are passed as argv, not interpolated. On Windows, cmd.exe
+/// has no separate argument vector for `/C`, so each value is quoted in the script
+/// and the vector is empty.
+fn bind_command_arguments(
+    template: &str,
+    arguments: &HashMap<String, String>,
+) -> (String, Vec<String>) {
+    let mut ordered: Vec<&str> = Vec::new();
+    let mut script = String::with_capacity(template.len());
+    let mut rest = template;
+
+    while let Some(start) = rest.find("{{") {
+        script.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        if let Some(end) = after.find("}}") {
+            let name = &after[..end];
+            if arguments.contains_key(name) {
+                let position = match ordered.iter().position(|existing| *existing == name) {
+                    Some(found) => found + 1,
+                    None => {
+                        ordered.push(name);
+                        ordered.len()
+                    }
+                };
+                append_argument(&mut script, position, &arguments[name]);
+                rest = &after[end + 2..];
+                continue;
+            }
+        }
+        script.push_str(&rest[start..start + 2]);
+        rest = &rest[start + 2..];
+    }
+    script.push_str(rest);
+    (script, argument_vector(&ordered, arguments))
+}
+
+#[cfg(not(target_os = "windows"))]
+fn append_argument(script: &mut String, position: usize, _value: &str) {
+    script.push_str(&format!("\"${position}\""));
+}
+
+#[cfg(target_os = "windows")]
+fn append_argument(script: &mut String, _position: usize, value: &str) {
+    script.push_str(&quote_cmd_argument(value));
+}
+
+#[cfg(not(target_os = "windows"))]
+fn argument_vector(ordered: &[&str], arguments: &HashMap<String, String>) -> Vec<String> {
+    ordered
+        .iter()
+        .map(|name| arguments[*name].clone())
+        .collect()
+}
+
+#[cfg(target_os = "windows")]
+fn argument_vector(_ordered: &[&str], _arguments: &HashMap<String, String>) -> Vec<String> {
+    Vec::new()
+}
+
+#[cfg(target_os = "windows")]
+fn quote_cmd_argument(value: &str) -> String {
+    let mut quoted = String::from("\"");
+    for ch in value.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '%' => quoted.push_str("%%"),
+            '\r' | '\n' => quoted.push(' '),
+            _ => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
 }

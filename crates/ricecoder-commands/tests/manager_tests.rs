@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use ricecoder_commands::*;
+use tempfile::tempdir;
 
 #[cfg(test)]
 mod tests {
@@ -75,6 +76,27 @@ mod tests {
         let result = manager.execute("test", args, ".".to_string()).unwrap();
         assert!(result.success);
         assert!(result.stdout.contains("Hello"));
+    }
+
+    #[test]
+    fn test_argument_injection_is_inert() {
+        let manager = create_test_manager();
+        let dir = tempdir().expect("temp dir");
+        let marker = dir.path().join("pwned");
+        let payload = format!("$(touch {})", marker.display());
+        let mut args = HashMap::new();
+        args.insert("message".to_string(), payload.clone());
+
+        let result = manager
+            .execute("test", args, dir.path().to_string_lossy().to_string())
+            .expect("command runs");
+
+        assert!(result.success, "stderr={}", result.stderr);
+        assert_eq!(result.stdout, format!("{payload}\n"));
+        assert!(
+            !marker.exists(),
+            "argument was executed as shell instead of being passed through"
+        );
     }
 
     #[test]
