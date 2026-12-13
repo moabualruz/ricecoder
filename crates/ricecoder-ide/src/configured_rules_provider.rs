@@ -3,7 +3,10 @@
 //! This module implements the IdeProvider trait for custom IDE rules loaded
 //! from YAML/JSON configuration files.
 
+use std::path::PathBuf;
+
 use async_trait::async_trait;
+use ricecoder_storage::PathResolver;
 use tracing::debug;
 
 use crate::{
@@ -407,6 +410,29 @@ impl ConfiguredRulesProvider {
     fn matches_pattern(&self, pattern: &str, context: &str) -> bool {
         context.contains(pattern)
     }
+
+    /// Read the source line at the cursor, or None when the file or line is unavailable
+    async fn read_line(file_path: &str, position: Position) -> Option<String> {
+        let path = PathResolver::expand_home(&PathBuf::from(file_path)).ok()?;
+        let content = tokio::fs::read_to_string(&path).await.ok()?;
+        content
+            .lines()
+            .nth(position.line as usize)
+            .map(str::to_string)
+    }
+
+    /// Check if an occurrence of the pattern in the line covers the cursor column
+    fn pattern_at_cursor(pattern: &str, line: &str, position: Position) -> bool {
+        if pattern.is_empty() {
+            return false;
+        }
+        let cursor = position.character as usize;
+        line.match_indices(pattern).any(|(byte_start, _)| {
+            let start = line[..byte_start].chars().count();
+            let end = start + pattern.chars().count();
+            (start..=end).contains(&cursor)
+        })
+    }
 }
 
 #[async_trait]
@@ -445,26 +471,38 @@ impl IdeProvider for ConfiguredRulesProvider {
         Ok(diagnostics)
     }
 
-    async fn get_hover(&self, _params: &HoverParams) -> IdeResult<Option<Hover>> {
+    async fn get_hover(&self, params: &HoverParams) -> IdeResult<Option<Hover>> {
         debug!(
             "Getting hover from configured rules for language: {}",
             self.language
         );
 
-        // For now, return None
-        // In a full implementation, this would match patterns and return hover info
-        Ok(None)
+        let Some(line) = Self::read_line(&params.file_path, params.position).await else {
+            return Ok(None);
+        };
+
+        Ok(self
+            .hover_rules
+            .iter()
+            .find(|rule| Self::pattern_at_cursor(&rule.pattern, &line, params.position))
+            .map(|rule| rule.hover.clone()))
     }
 
-    async fn get_definition(&self, _params: &DefinitionParams) -> IdeResult<Option<Location>> {
+    async fn get_definition(&self, params: &DefinitionParams) -> IdeResult<Option<Location>> {
         debug!(
             "Getting definition from configured rules for language: {}",
             self.language
         );
 
-        // For now, return None
-        // In a full implementation, this would match patterns and return definition location
-        Ok(None)
+        let Some(line) = Self::read_line(&params.file_path, params.position).await else {
+            return Ok(None);
+        };
+
+        Ok(self
+            .definition_rules
+            .iter()
+            .find(|rule| Self::pattern_at_cursor(&rule.pattern, &line, params.position))
+            .map(|rule| rule.location.clone()))
     }
 
     fn is_available(&self, language: &str) -> bool {
@@ -874,5 +912,77 @@ definitions:
         };
         assert!(p.get_definition(&def).await.unwrap().is_none());
         assert_eq!(p.name(), "configured-rules");
+    }
+
+    async fn source_file(content: &str) -> (tempfile::TempDir, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.rs");
+        tokio::fs::write(&path, content).await.unwrap();
+        let path = path.to_string_lossy().to_string();
+        (dir, path)
+    }
+
+    fn pos(line: u32, character: u32) -> Position {
+        Position { line, character }
+    }
+
+    async fn rules_provider() -> ConfiguredRulesProvider {
+        ConfiguredRulesProvider::load_from_yaml("rust".to_string(), RULES_YAML)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn test_get_hover_returns_rule_under_cursor() {
+        let p = rules_provider().await;
+        let (_dir, file_path) = source_file("let a = 1;\nlet v: Vec<u8> = foo();\n").await;
+        let hover = |position| HoverParams {
+            language: "rust".to_string(),
+            file_path: file_path.clone(),
+            position,
+        };
+
+        let found = p.get_hover(&hover(pos(1, 8))).await.unwrap().unwrap();
+        assert_eq!(found.contents, "A vector");
+
+        assert!(p.get_hover(&hover(pos(1, 0))).await.unwrap().is_none());
+        assert!(p.get_hover(&hover(pos(0, 8))).await.unwrap().is_none());
+        assert!(p.get_hover(&hover(pos(9, 0))).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn test_get_definition_returns_rule_location_under_cursor() {
+        let p = rules_provider().await;
+        let (_dir, file_path) = source_file("let a = 1;\nlet v: Vec<u8> = foo();\n").await;
+        let def = |position| DefinitionParams {
+            language: "rust".to_string(),
+            file_path: file_path.clone(),
+            position,
+        };
+
+        let loc = p.get_definition(&def(pos(1, 17))).await.unwrap().unwrap();
+        assert_eq!(loc.file_path, "src/foo.rs");
+        assert_eq!(loc.range.start, pos(7, 3));
+
+        assert!(p.get_definition(&def(pos(1, 4))).await.unwrap().is_none());
+        assert!(p.get_definition(&def(pos(0, 17))).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn test_get_hover_and_definition_missing_file_is_none() {
+        let p = rules_provider().await;
+        let missing = "/nonexistent/dir/a.rs".to_string();
+        let hover = HoverParams {
+            language: "rust".to_string(),
+            file_path: missing.clone(),
+            position: pos(0, 0),
+        };
+        let def = DefinitionParams {
+            language: "rust".to_string(),
+            file_path: missing,
+            position: pos(0, 0),
+        };
+        assert!(p.get_hover(&hover).await.unwrap().is_none());
+        assert!(p.get_definition(&def).await.unwrap().is_none());
     }
 }
