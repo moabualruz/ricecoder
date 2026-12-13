@@ -2,6 +2,7 @@ use std::{collections::HashMap, sync::Arc, time::Instant};
 
 use axum::http::HeaderMap;
 use serde::{Deserialize, Serialize};
+use thiserror::Error;
 use tokio::sync::Mutex;
 
 #[cfg(test)]
@@ -33,8 +34,45 @@ mod tests {
             .await
             .is_ok());
         let blocked = manager.authenticate("search", credentials).await;
-        assert!(blocked.is_err());
+        assert_eq!(
+            blocked.unwrap_err(),
+            AuthError::RateLimited {
+                endpoint: "search".into()
+            }
+        );
     }
+
+    #[tokio::test]
+    async fn invalid_and_missing_key_are_typed() {
+        let config = AuthConfig {
+            api_keys: vec!["key".into()],
+            oauth_providers: Vec::new(),
+            jwt_secret: None,
+            rate_limit: RateLimitConfig::default(),
+        };
+        let manager = AuthManager::new(config, AuthMethod::ApiKey);
+
+        let invalid = manager
+            .authenticate("search", AuthCredentials::with_api_key("nope"))
+            .await;
+        assert_eq!(invalid.unwrap_err(), AuthError::InvalidKey);
+
+        let missing = manager
+            .authenticate("search", AuthCredentials::from_headers(&HeaderMap::new()))
+            .await;
+        assert_eq!(missing.unwrap_err(), AuthError::MissingKey);
+    }
+}
+
+/// Reasons authentication can fail.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+pub enum AuthError {
+    #[error("missing API key")]
+    MissingKey,
+    #[error("invalid API key")]
+    InvalidKey,
+    #[error("rate limit exceeded for {endpoint}")]
+    RateLimited { endpoint: String },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -148,11 +186,11 @@ impl AuthManager {
         &self,
         endpoint: &str,
         credentials: AuthCredentials,
-    ) -> Result<AuthContext, String> {
+    ) -> Result<AuthContext, AuthError> {
         if let Some(api_key) = credentials.api_key {
             self.authenticate_api_key(endpoint, api_key).await
         } else {
-            Err("missing API key".to_string())
+            Err(AuthError::MissingKey)
         }
     }
 
@@ -160,9 +198,9 @@ impl AuthManager {
         &self,
         endpoint: &str,
         api_key: String,
-    ) -> Result<AuthContext, String> {
+    ) -> Result<AuthContext, AuthError> {
         if !self.config.api_keys.contains(&api_key) {
-            return Err("invalid API key".to_string());
+            return Err(AuthError::InvalidKey);
         }
 
         self.enforce_rate_limit(&api_key, endpoint).await?;
@@ -173,7 +211,7 @@ impl AuthManager {
         })
     }
 
-    async fn enforce_rate_limit(&self, client: &str, endpoint: &str) -> Result<(), String> {
+    async fn enforce_rate_limit(&self, client: &str, endpoint: &str) -> Result<(), AuthError> {
         let limit = self.config.rate_limit.limit_for(endpoint);
         let key = format!("{client}:{endpoint}");
         let mut guard = self.rate_limits.lock().await;
@@ -187,7 +225,9 @@ impl AuthManager {
 
         state.count += 1;
         if state.count > limit {
-            return Err(format!("rate limit exceeded for {endpoint}"));
+            return Err(AuthError::RateLimited {
+                endpoint: endpoint.to_string(),
+            });
         }
 
         Ok(())

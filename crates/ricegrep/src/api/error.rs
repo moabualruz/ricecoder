@@ -5,6 +5,8 @@ use axum::{
 use serde_json::json;
 use thiserror::Error;
 
+use crate::api::auth::AuthError;
+
 /// Errors emitted by the API gateway.
 #[derive(Debug, Error)]
 pub enum GatewayError {
@@ -43,6 +45,15 @@ impl GatewayError {
             GatewayError::Authentication(msg) => msg.clone(),
             GatewayError::RateLimit => "rate limit exceeded".to_string(),
             GatewayError::Internal(msg) => msg.clone(),
+        }
+    }
+}
+
+impl From<AuthError> for GatewayError {
+    fn from(err: AuthError) -> Self {
+        match err {
+            AuthError::RateLimited { .. } => GatewayError::RateLimit,
+            other => GatewayError::Authentication(other.to_string()),
         }
     }
 }
@@ -87,4 +98,28 @@ pub enum SDKError {
     Config(String),
     #[error("SDK execution error: {0}")]
     Execution(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::auth::AuthError;
+
+    #[test]
+    fn rate_limited_auth_error_maps_to_429() {
+        let err = GatewayError::from(AuthError::RateLimited {
+            endpoint: "search".into(),
+        });
+        assert!(matches!(err, GatewayError::RateLimit));
+        assert_eq!(err.status(), StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[test]
+    fn invalid_and_missing_key_map_to_401() {
+        for auth_err in [AuthError::InvalidKey, AuthError::MissingKey] {
+            let err = GatewayError::from(auth_err);
+            assert!(matches!(err, GatewayError::Authentication(_)));
+            assert_eq!(err.status(), StatusCode::UNAUTHORIZED);
+        }
+    }
 }
