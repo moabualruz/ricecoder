@@ -135,6 +135,8 @@ pub struct SessionProcessor {
     message_id: String,
     cancel: CancellationToken,
     tool_states: HashMap<String, ToolState>,
+    /// Tool names declared by `ToolCallStart`, keyed by call id
+    tool_names: HashMap<String, String>,
     recent_calls: VecDeque<ToolCallRecord>,
     /// Token usage tracking
     input_tokens: usize,
@@ -154,6 +156,7 @@ impl SessionProcessor {
             message_id,
             cancel,
             tool_states: HashMap::new(),
+            tool_names: HashMap::new(),
             recent_calls: VecDeque::with_capacity(DOOM_LOOP_WINDOW),
             input_tokens: 0,
             output_tokens: 0,
@@ -175,6 +178,7 @@ impl SessionProcessor {
             message_id,
             cancel,
             tool_states: HashMap::new(),
+            tool_names: HashMap::new(),
             recent_calls: VecDeque::with_capacity(DOOM_LOOP_WINDOW),
             input_tokens: 0,
             output_tokens: 0,
@@ -209,6 +213,7 @@ impl SessionProcessor {
             StreamEvent::ReasoningEnd => ProcessResult::Continue,
 
             StreamEvent::ToolCallStart { id, name } => {
+                self.tool_names.insert(id.clone(), name);
                 // Initialize tool state as pending
                 self.tool_states
                     .insert(id.clone(), ToolState::Pending { input: Value::Null });
@@ -237,7 +242,11 @@ impl SessionProcessor {
 
                             // Extract tool name - this is a simplification
                             // In production, track tool names separately
-                            let tool_name = "unknown".to_string();
+                            let tool_name = self
+                                .tool_names
+                                .get(&id)
+                                .cloned()
+                                .unwrap_or_else(|| "unknown".to_string());
 
                             // Check for doom loop
                             if self.is_doom_loop(&tool_name, &input_value) {
@@ -444,6 +453,7 @@ impl SessionProcessor {
     /// Reset processor state for retry
     pub fn reset_for_retry(&mut self) {
         self.tool_states.clear();
+        self.tool_names.clear();
         self.recent_calls.clear();
         // Keep token counts for total tracking
         // Keep snapshot_id for rollback capability
