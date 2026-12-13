@@ -1695,7 +1695,8 @@ impl MemoryProfiler {
         let mut leaks = Vec::new();
 
         // Simple heuristic: if live objects keep increasing over time
-        let recent_samples: Vec<_> = self.allocations.iter().rev().take(10).collect();
+        let mut recent_samples: Vec<_> = self.allocations.iter().rev().take(10).collect();
+        recent_samples.reverse();
 
         if recent_samples.len() >= 5 {
             let live_counts: Vec<_> = recent_samples.iter().map(|s| s.live_objects).collect();

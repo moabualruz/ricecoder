@@ -211,11 +211,11 @@ impl TuiLifecycleManager {
 
         // Stop in reverse order
         for info in components.iter().rev() {
-            let mut component = info.component.write().unwrap();
-            let name = component.name();
+            let name = info.component.read().unwrap().name();
 
             debug!("Stopping TUI component: {}", name);
             self.update_component_state(name, TuiLifecycleState::ShuttingDown);
+            let mut component = info.component.write().unwrap();
 
             match component.stop().await {
                 Ok(()) => {

@@ -192,7 +192,11 @@ impl TmuxClipboard {
         // TMUX 3.2+ supports OSC 52 passthrough
         let parts: Vec<&str> = version.split('.').collect();
         if parts.len() >= 2 {
-            if let (Ok(major), Ok(minor)) = (parts[0].parse::<u32>(), parts[1].parse::<u32>()) {
+            let minor_digits: String = parts[1]
+                .chars()
+                .take_while(|c| c.is_ascii_digit())
+                .collect();
+            if let (Ok(major), Ok(minor)) = (parts[0].parse::<u32>(), minor_digits.parse::<u32>()) {
                 return major > 3 || (major == 3 && minor >= 2);
             }
         }
@@ -520,5 +524,204 @@ impl CopyOperation {
         } else {
             self.feedback_frame as f32 / self.feedback_duration as f32
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn osc52() -> ClipboardManager {
+        ClipboardManager::with_backend(ClipboardBackend::Osc52)
+    }
+
+    #[test]
+    fn tmux_version_gate() {
+        assert!(TmuxClipboard::supports_osc52("3.2"));
+        assert!(TmuxClipboard::supports_osc52("3.4"));
+        assert!(TmuxClipboard::supports_osc52("3.3a"));
+        assert!(TmuxClipboard::supports_osc52("3.2a"));
+        assert!(!TmuxClipboard::supports_osc52("3.1a"));
+        assert!(TmuxClipboard::supports_osc52("4.0"));
+        assert!(TmuxClipboard::supports_osc52("10.1.2"));
+        assert!(!TmuxClipboard::supports_osc52("3.1"));
+        assert!(!TmuxClipboard::supports_osc52("2.9"));
+        assert!(!TmuxClipboard::supports_osc52("3"));
+        assert!(!TmuxClipboard::supports_osc52("next-3.4"));
+        assert!(!TmuxClipboard::supports_osc52(""));
+    }
+
+    #[test]
+    fn error_messages_are_descriptive() {
+        assert_eq!(
+            ClipboardError::ContentTooLarge(7).to_string(),
+            "Content is too large to copy: 7 bytes"
+        );
+        assert_eq!(
+            ClipboardError::TmuxVersionTooOld("2.9".into()).to_string(),
+            "TMUX version 2.9 does not support OSC 52 passthrough"
+        );
+        assert_eq!(
+            ClipboardError::AccessError("x".into()).to_string(),
+            "Failed to access clipboard: x"
+        );
+        assert_eq!(
+            ClipboardError::CopyError("y".into()).to_string(),
+            "Failed to copy content: y"
+        );
+        assert_eq!(
+            ClipboardError::ReadError("z".into()).to_string(),
+            "Failed to read from clipboard: z"
+        );
+        assert_eq!(
+            ClipboardError::Osc52NotSupported.to_string(),
+            "OSC 52 sequences not supported in this terminal"
+        );
+        assert_eq!(
+            ClipboardError::TerminalDetectionError("d".into()).to_string(),
+            "Failed to detect terminal capabilities: d"
+        );
+        assert_eq!(
+            ClipboardError::InvalidBase64("b".into()).to_string(),
+            "Invalid base64 encoding for OSC 52: b"
+        );
+    }
+
+    #[test]
+    fn with_backend_keeps_choice() {
+        for b in [
+            ClipboardBackend::System,
+            ClipboardBackend::Osc52,
+            ClipboardBackend::Tmux,
+        ] {
+            assert_eq!(ClipboardManager::with_backend(b).backend(), b);
+        }
+    }
+
+    #[test]
+    fn detect_backend_agrees_with_environment_probes() {
+        let detected = ClipboardManager::detect_backend();
+        assert_eq!(ClipboardManager::new().backend(), detected);
+        if detected == ClipboardBackend::Tmux {
+            assert!(TmuxClipboard::is_in_tmux());
+        }
+        if !TmuxClipboard::is_in_tmux() {
+            let expected = if Osc52Clipboard::is_supported() {
+                ClipboardBackend::Osc52
+            } else {
+                ClipboardBackend::System
+            };
+            assert_eq!(detected, expected);
+        }
+    }
+
+    #[test]
+    fn supports_operation_by_backend() {
+        assert!(ClipboardManager::with_backend(ClipboardBackend::System).supports_operation());
+        assert_eq!(osc52().supports_operation(), Osc52Clipboard::is_supported());
+        let tmux = ClipboardManager::with_backend(ClipboardBackend::Tmux);
+        if !TmuxClipboard::is_in_tmux() {
+            assert!(!tmux.supports_operation());
+        }
+    }
+
+    #[test]
+    fn oversized_content_is_rejected_by_every_entry_point() {
+        let big = "a".repeat(MAX_CLIPBOARD_SIZE + 1);
+        for backend in [
+            ClipboardBackend::System,
+            ClipboardBackend::Osc52,
+            ClipboardBackend::Tmux,
+        ] {
+            match ClipboardManager::with_backend(backend).copy_text(&big) {
+                Err(ClipboardError::ContentTooLarge(n)) => assert_eq!(n, big.len()),
+                other => panic!("{backend:?}: {other:?}"),
+            }
+        }
+        assert!(matches!(
+            Osc52Clipboard::copy_text(&big),
+            Err(ClipboardError::ContentTooLarge(_))
+        ));
+        assert!(matches!(
+            osc52().copy_command_text(&big),
+            Err(ClipboardError::ContentTooLarge(_))
+        ));
+    }
+
+    #[test]
+    fn osc52_backend_copy_helpers_succeed() {
+        let m = osc52();
+        assert!(m.copy_text("hello").is_ok());
+        assert!(Osc52Clipboard::copy_text("").is_ok());
+        assert!(m.copy_command_block("ls", "out", "0").is_ok());
+        assert!(m.copy_command_output("out").is_ok());
+        assert!(m.copy_command_text("ls").is_ok());
+        assert!(m.copy_code_block("fn x() {}", Some("rust")).is_ok());
+        assert!(m.copy_code_block("x", None).is_ok());
+        assert!(m.copy_chat_message("user", "hi", Some("10:00")).is_ok());
+        assert!(m.copy_chat_message("user", "hi", None).is_ok());
+        assert!(m
+            .copy_conversation_transcript(&[("a", "1"), ("b", "2")])
+            .is_ok());
+        for f in [
+            CopyFormat::Plain,
+            CopyFormat::Markdown,
+            CopyFormat::Json,
+            CopyFormat::Yaml,
+            CopyFormat::Csv,
+        ] {
+            assert!(m.copy_formatted_data("{\"a\":1}", f).is_ok(), "{f:?}");
+            assert!(m.copy_formatted_data("not json", f).is_ok(), "{f:?}");
+        }
+    }
+
+    #[test]
+    fn copy_feedback_text() {
+        assert_eq!(
+            CopyFeedback::Success.display_text(),
+            "✓ Copied to clipboard"
+        );
+        assert_eq!(CopyFeedback::Failed.display_text(), "✗ Failed to copy");
+        assert_eq!(CopyFeedback::Cancelled.display_text(), "⊘ Copy cancelled");
+    }
+
+    #[test]
+    fn copy_operation_feedback_animation() {
+        let mut op = CopyOperation::new("text");
+        assert_eq!(op.content, "text");
+        assert!(!op.is_feedback_visible());
+        assert_eq!(op.get_feedback(), None);
+        op.update_feedback();
+        assert_eq!(op.feedback_frame, 0);
+
+        op.feedback = Some(CopyFeedback::Success);
+        assert!(op.is_feedback_visible());
+        assert_eq!(op.get_feedback(), Some(CopyFeedback::Success));
+        op.feedback_duration = 4;
+        op.update_feedback();
+        op.update_feedback();
+        assert!((op.feedback_progress() - 0.5).abs() < f32::EPSILON);
+        op.update_feedback();
+        op.update_feedback();
+        assert_eq!(op.get_feedback(), None);
+        assert_eq!(op.feedback_frame, 0);
+    }
+
+    #[test]
+    fn feedback_progress_with_zero_duration_is_complete() {
+        let mut op = CopyOperation::new(String::from("x"));
+        op.feedback_duration = 0;
+        assert_eq!(op.feedback_progress(), 1.0);
+    }
+
+    #[test]
+    fn execute_sets_feedback_matching_result() {
+        let mut op = CopyOperation::new("payload");
+        let result = op.execute();
+        match result {
+            Ok(()) => assert_eq!(op.get_feedback(), Some(CopyFeedback::Success)),
+            Err(_) => assert_eq!(op.get_feedback(), Some(CopyFeedback::Failed)),
+        }
+        assert_eq!(op.feedback_frame, 0);
     }
 }

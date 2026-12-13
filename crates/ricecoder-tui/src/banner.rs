@@ -347,11 +347,7 @@ impl Widget for &mut BannerComponent {
             .take(area.height as usize)
             .map(|line| {
                 // Truncate line if it's too long
-                let truncated = if line.len() > area.width as usize {
-                    &line[..area.width as usize]
-                } else {
-                    line
-                };
+                let truncated: String = line.chars().take(area.width as usize).collect();
                 Line::from(Span::styled(truncated, Style::default().fg(Color::Cyan)))
             })
             .collect();

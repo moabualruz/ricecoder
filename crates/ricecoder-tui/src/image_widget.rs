@@ -149,6 +149,9 @@ impl ImageWidget {
             .decode()
             .map_err(|e| format!("Failed to decode image: {}", e))?;
 
+        self.width = dyn_img.width();
+        self.height = dyn_img.height();
+
         // Create stateful protocol with automatic protocol detection
         let protocol = self.picker.as_ref().unwrap().new_resize_protocol(dyn_img);
 
@@ -172,6 +175,9 @@ impl ImageWidget {
         // Load image from memory using ratatui-image
         let dyn_img = image::load_from_memory(&data)
             .map_err(|e| format!("Failed to decode image data: {}", e))?;
+
+        self.width = dyn_img.width();
+        self.height = dyn_img.height();
 
         // Create stateful protocol with automatic protocol detection
         let protocol = self.picker.as_ref().unwrap().new_resize_protocol(dyn_img);

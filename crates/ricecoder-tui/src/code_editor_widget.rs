@@ -143,10 +143,11 @@ impl CodeEditorWidget {
 
     /// Get the code content
     pub fn get_content(&self) -> String {
-        // Convert Lines back to String
-        // Note: edtui doesn't expose this directly, so we store content separately
-        // For now, return empty string - full implementation would track content separately
-        String::new()
+        self.editor_state
+            .lines
+            .flatten(&Some('\n'))
+            .into_iter()
+            .collect()
     }
 
     /// Handle key event for vim keybindings

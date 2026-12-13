@@ -516,7 +516,7 @@ fn render_home_footer(frame: &mut Frame, area: Rect, state: &TuiState) {
             Constraint::Percentage(30),
             Constraint::Percentage(30),
         ])
-        .margin(1)
+        .horizontal_margin(1)
         .split(area);
 
     // Directory (left)
@@ -981,5 +981,483 @@ impl Drop for TuiApp {
             DisableMouseCapture
         );
         let _ = self.terminal.show_cursor();
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::field_reassign_with_default)]
+mod tests {
+    use super::*;
+    use crossterm::event::KeyModifiers;
+    use ratatui::backend::TestBackend;
+    use ratatui::layout::Position;
+    use ratatui::TerminalOptions;
+    use ratatui::Viewport;
+
+    fn render_text(
+        width: u16,
+        height: u16,
+        f: impl FnOnce(&mut Frame),
+    ) -> (Vec<String>, ratatui::buffer::Buffer) {
+        let mut terminal = ratatui::Terminal::new(TestBackend::new(width, height)).unwrap();
+        terminal.draw(f).unwrap();
+        let buf = terminal.backend().buffer().clone();
+        let lines = (0..height)
+            .map(|y| {
+                (0..width)
+                    .map(|x| buf[Position::new(x, y)].symbol().to_string())
+                    .collect::<String>()
+            })
+            .collect();
+        (lines, buf)
+    }
+
+    fn joined(lines: &[String]) -> String {
+        lines.join("\n")
+    }
+
+    fn test_app() -> TuiApp {
+        let backend = CrosstermBackend::new(io::stdout());
+        let terminal = Terminal::with_options(
+            backend,
+            TerminalOptions {
+                viewport: Viewport::Fixed(Rect::new(0, 0, 80, 24)),
+            },
+        )
+        .unwrap();
+        TuiApp {
+            terminal,
+            state: TuiState::default(),
+            app_context: std::sync::Arc::new(AppContext::new()),
+            running: true,
+            placeholder_idx: 0,
+        }
+    }
+
+    #[test]
+    fn route_defaults_to_home() {
+        assert_eq!(Route::default(), Route::Home);
+        assert_ne!(
+            Route::Session {
+                session_id: "a".into()
+            },
+            Route::Home
+        );
+    }
+
+    #[test]
+    fn session_status_defaults_to_idle() {
+        assert_eq!(SessionStatus::default(), SessionStatus::Idle);
+    }
+
+    #[test]
+    fn tui_state_default_values() {
+        let s = TuiState::default();
+        assert_eq!(s.route, Route::Home);
+        assert!(s.prompt_input.is_empty());
+        assert!(!s.command_palette_visible);
+        assert_eq!(s.current_agent, "build");
+        assert!(s.current_model.is_none());
+        assert!(s.current_provider.is_none());
+        assert!(s.messages.is_empty());
+        assert!(s.token_display.is_empty());
+        assert_eq!(s.session_status, SessionStatus::Idle);
+    }
+
+    #[test]
+    fn home_render_shows_logo_placeholder_and_footer() {
+        let mut state = TuiState::default();
+        state.home.directory = "/work/dir".into();
+        state.home.version = "9.9.9".into();
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 2));
+        let text = joined(&lines);
+        assert!(text.contains("█▀▀█ ▀█▀ █▀▀█ █▀▀▀"));
+        assert!(text.contains("Ask anything... \"Fix broken tests\""));
+        assert!(text.contains("(no model)"));
+        assert!(text.contains("build"));
+        assert!(text.contains("/work/dir"));
+        assert!(text.contains("v9.9.9"));
+        assert!(!text.contains("mcp server"));
+    }
+
+    #[test]
+    fn home_render_shows_typed_input_instead_of_placeholder() {
+        let mut state = TuiState::default();
+        state.prompt_input = "refactor everything".into();
+        state.current_model = Some("gpt-x".into());
+        state.current_provider = Some("acme".into());
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        let text = joined(&lines);
+        assert!(text.contains("refactor everything"));
+        assert!(!text.contains("Ask anything"));
+        assert!(text.contains("gpt-x"));
+        assert!(text.contains("acme"));
+    }
+
+    #[test]
+    fn home_render_shows_mcp_hint_and_footer_status() {
+        let mut state = TuiState::default();
+        state.mcp_status = McpStatus {
+            total: 3,
+            connected: 2,
+            has_errors: false,
+        };
+        let (lines, buf) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        let text = joined(&lines);
+        assert!(text.contains("2 mcp servers"));
+        assert!(text.contains("2 MCP"));
+        assert!(text.contains("/status"));
+        let dot = (0..30)
+            .flat_map(|y| (0..100).map(move |x| (x, y)))
+            .find(|&(x, y)| buf[Position::new(x, y)].symbol() == "•")
+            .expect("bullet rendered");
+        assert_eq!(buf[Position::new(dot.0, dot.1)].fg, state.theme.success);
+    }
+
+    #[test]
+    fn home_render_error_mcp_uses_error_color() {
+        let mut state = TuiState::default();
+        state.mcp_status = McpStatus {
+            total: 1,
+            connected: 1,
+            has_errors: true,
+        };
+        let (lines, buf) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        assert!(joined(&lines).contains("1 mcp server"));
+        let dot = (0..30)
+            .flat_map(|y| (0..100).map(move |x| (x, y)))
+            .find(|&(x, y)| buf[Position::new(x, y)].symbol() == "•")
+            .expect("bullet rendered");
+        assert_eq!(buf[Position::new(dot.0, dot.1)].fg, state.theme.error);
+    }
+
+    #[test]
+    fn home_render_in_short_area_does_not_panic_and_keeps_logo_top() {
+        let state = TuiState::default();
+        let (lines, _) = render_text(60, 12, |f| render_ui(f, &state, 0));
+        assert!(joined(&lines).contains("█▀▀█ ▀█▀ █▀▀█ █▀▀▀"));
+    }
+
+    #[test]
+    fn session_render_empty_shows_hint_header_and_footer() {
+        let mut state = TuiState::default();
+        state.route = Route::Session {
+            session_id: "abcdefghijkl".into(),
+        };
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        let text = joined(&lines);
+        assert!(text.contains("Session: abcdefgh"));
+        assert!(!text.contains("abcdefghi"));
+        assert!(text.contains("Start a conversation by typing a message below..."));
+        assert!(text.contains("Tab switch agent"));
+        assert!(text.contains("Ctrl+K commands"));
+        assert!(text.contains("Ready"));
+    }
+
+    #[test]
+    fn session_header_short_id_model_and_tokens() {
+        let mut state = TuiState::default();
+        state.route = Route::Session {
+            session_id: "abc".into(),
+        };
+        state.current_model = Some("model-7".into());
+        state.token_display = "12.5K tokens | $0.03".into();
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        let first = &lines[0];
+        assert!(first.contains("Session: abc"));
+        assert!(first.contains("|  model-7"));
+        assert!(first.contains("12.5K tokens | $0.03"));
+    }
+
+    #[test]
+    fn session_render_messages_with_roles() {
+        let mut state = TuiState::default();
+        state.route = Route::Session {
+            session_id: "s1".into(),
+        };
+        state.messages = vec![
+            ChatMessage {
+                role: MessageRole::User,
+                content: "hello there".into(),
+                timestamp: std::time::Instant::now(),
+                is_streaming: false,
+            },
+            ChatMessage {
+                role: MessageRole::Assistant,
+                content: "general kenobi".into(),
+                timestamp: std::time::Instant::now(),
+                is_streaming: true,
+            },
+        ];
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        let text = joined(&lines);
+        assert!(text.contains("You:"));
+        assert!(text.contains("hello there"));
+        assert!(text.contains("Assistant:"));
+        assert!(text.contains("general kenobi"));
+        assert!(!text.contains("Start a conversation"));
+    }
+
+    #[test]
+    fn session_footer_status_variants() {
+        let mut state = TuiState::default();
+        state.route = Route::Session {
+            session_id: "s1".into(),
+        };
+        state.session_status = SessionStatus::Running;
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        assert!(lines[29].contains("Running..."));
+
+        state.session_status = SessionStatus::Retry {
+            attempt: 3,
+            message: "rate limited".into(),
+        };
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        assert!(lines[29].contains("Retry #3: rate limited"));
+    }
+
+    #[test]
+    fn command_palette_overlay_lists_commands() {
+        let mut state = TuiState::default();
+        state.command_palette_visible = true;
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        let text = joined(&lines);
+        assert!(text.contains("Commands"));
+        assert!(text.contains("/new - Create new session"));
+        assert!(text.contains("/sessions - List sessions"));
+        assert!(text.contains("/model - Switch model"));
+        assert!(text.contains("/exit - Exit app"));
+    }
+
+    #[test]
+    fn command_palette_hidden_by_default() {
+        let state = TuiState::default();
+        let (lines, _) = render_text(100, 30, |f| render_ui(f, &state, 0));
+        assert!(!joined(&lines).contains("/sessions - List sessions"));
+    }
+
+    #[tokio::test]
+    async fn ctrl_c_stops_app() {
+        let mut app = test_app();
+        app.handle_key(KeyCode::Char('c'), KeyModifiers::CONTROL)
+            .await;
+        assert!(!app.running);
+        assert!(app.state.prompt_input.is_empty());
+    }
+
+    #[tokio::test]
+    async fn ctrl_k_and_ctrl_p_toggle_palette() {
+        let mut app = test_app();
+        app.handle_key(KeyCode::Char('k'), KeyModifiers::CONTROL)
+            .await;
+        assert!(app.state.command_palette_visible);
+        app.handle_key(KeyCode::Char('k'), KeyModifiers::CONTROL)
+            .await;
+        assert!(!app.state.command_palette_visible);
+        app.handle_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+            .await;
+        assert!(app.state.command_palette_visible);
+        app.handle_key(KeyCode::Char('p'), KeyModifiers::CONTROL)
+            .await;
+        assert!(!app.state.command_palette_visible);
+        assert!(app.running);
+    }
+
+    #[tokio::test]
+    async fn escape_closes_palette_then_goes_home_then_quits() {
+        let mut app = test_app();
+        app.state.command_palette_visible = true;
+        app.state.route = Route::Session {
+            session_id: "x".into(),
+        };
+        app.handle_key(KeyCode::Esc, KeyModifiers::NONE).await;
+        assert!(!app.state.command_palette_visible);
+        assert!(matches!(app.state.route, Route::Session { .. }));
+        app.handle_key(KeyCode::Esc, KeyModifiers::NONE).await;
+        assert_eq!(app.state.route, Route::Home);
+        assert!(app.running);
+        app.handle_key(KeyCode::Esc, KeyModifiers::NONE).await;
+        assert!(!app.running);
+    }
+
+    #[tokio::test]
+    async fn palette_swallows_typing_and_q_closes_it() {
+        let mut app = test_app();
+        app.state.command_palette_visible = true;
+        app.handle_key(KeyCode::Char('a'), KeyModifiers::NONE).await;
+        assert!(app.state.prompt_input.is_empty());
+        assert!(app.state.command_palette_visible);
+        app.handle_key(KeyCode::Char('q'), KeyModifiers::NONE).await;
+        assert!(!app.state.command_palette_visible);
+        assert!(app.state.prompt_input.is_empty());
+    }
+
+    #[tokio::test]
+    async fn home_typing_backspace_and_ignored_keys() {
+        let mut app = test_app();
+        for c in "hey".chars() {
+            app.handle_key(KeyCode::Char(c), KeyModifiers::NONE).await;
+        }
+        assert_eq!(app.state.prompt_input, "hey");
+        app.handle_key(KeyCode::Backspace, KeyModifiers::NONE).await;
+        assert_eq!(app.state.prompt_input, "he");
+        app.handle_key(KeyCode::Left, KeyModifiers::NONE).await;
+        assert_eq!(app.state.prompt_input, "he");
+    }
+
+    #[tokio::test]
+    async fn home_enter_with_empty_input_does_nothing() {
+        let mut app = test_app();
+        app.handle_key(KeyCode::Enter, KeyModifiers::NONE).await;
+        assert_eq!(app.state.route, Route::Home);
+        assert!(app.state.messages.is_empty());
+    }
+
+    #[tokio::test]
+    async fn home_tab_cycles_agent() {
+        let mut app = test_app();
+        assert_eq!(app.state.current_agent, "build");
+        app.handle_key(KeyCode::Tab, KeyModifiers::NONE).await;
+        assert_eq!(app.state.current_agent, "plan");
+        app.handle_key(KeyCode::Tab, KeyModifiers::NONE).await;
+        assert_eq!(app.state.current_agent, "build");
+    }
+
+    #[tokio::test]
+    async fn home_enter_creates_session_and_reports_missing_provider() {
+        let mut app = test_app();
+        app.state.prompt_input = "do the thing".into();
+        app.handle_key(KeyCode::Enter, KeyModifiers::NONE).await;
+        assert!(app.state.prompt_input.is_empty());
+        assert!(matches!(app.state.route, Route::Session { .. }));
+        assert_eq!(app.state.messages.len(), 2);
+        assert_eq!(app.state.messages[0].role, MessageRole::User);
+        assert_eq!(app.state.messages[0].content, "do the thing");
+        assert_eq!(app.state.messages[1].role, MessageRole::Assistant);
+        assert!(app.state.messages[1]
+            .content
+            .contains("No AI provider configured"));
+        assert!(!app.state.messages[1].is_streaming);
+        assert_eq!(app.state.session_status, SessionStatus::Idle);
+        if let Route::Session { session_id } = app.state.route.clone() {
+            app.app_context.delete_session(&session_id).await.unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn session_keys_type_send_and_cycle() {
+        let mut app = test_app();
+        app.state.route = Route::Session {
+            session_id: "s".into(),
+        };
+        app.handle_key(KeyCode::Enter, KeyModifiers::NONE).await;
+        assert!(app.state.messages.is_empty());
+        app.handle_key(KeyCode::Char('h'), KeyModifiers::NONE).await;
+        app.handle_key(KeyCode::Char('i'), KeyModifiers::NONE).await;
+        app.handle_key(KeyCode::Char('!'), KeyModifiers::NONE).await;
+        app.handle_key(KeyCode::Backspace, KeyModifiers::NONE).await;
+        assert_eq!(app.state.prompt_input, "hi");
+        app.handle_key(KeyCode::Tab, KeyModifiers::NONE).await;
+        assert_eq!(app.state.current_agent, "plan");
+        app.handle_key(KeyCode::Up, KeyModifiers::NONE).await;
+        app.handle_key(KeyCode::Enter, KeyModifiers::NONE).await;
+        assert!(app.state.prompt_input.is_empty());
+        assert_eq!(app.state.messages.len(), 2);
+        assert_eq!(app.state.messages[0].content, "hi");
+        assert!(app.state.messages[1].content.contains("No AI provider"));
+        assert!(matches!(app.state.route, Route::Session { .. }));
+    }
+
+    #[tokio::test]
+    async fn sync_state_from_context_copies_backend_state() {
+        let mut app = test_app();
+        {
+            let mut st = app.app_context.state.write().await;
+            st.current_provider_id = Some("prov".into());
+            st.current_model_id = Some("mod".into());
+            st.current_agent = "plan".into();
+            st.directory = "/some/dir".into();
+            st.version = "1.2.3".into();
+            st.session_tokens.total_tokens = 1500;
+            st.session_tokens.estimated_cost = 0.5;
+            st.mcp_servers.insert(
+                "a".into(),
+                crate::tui::app_context::McpServerStatus {
+                    name: "a".into(),
+                    status: McpConnectionStatus::Connected,
+                    error: None,
+                    tool_count: 1,
+                },
+            );
+            st.mcp_servers.insert(
+                "b".into(),
+                crate::tui::app_context::McpServerStatus {
+                    name: "b".into(),
+                    status: McpConnectionStatus::Error,
+                    error: Some("boom".into()),
+                    tool_count: 0,
+                },
+            );
+        }
+        app.sync_state_from_context().await;
+        assert_eq!(app.state.current_provider.as_deref(), Some("prov"));
+        assert_eq!(app.state.current_model.as_deref(), Some("mod"));
+        assert_eq!(app.state.current_agent, "plan");
+        assert_eq!(app.state.mcp_status.connected, 1);
+        assert_eq!(app.state.mcp_status.total, 2);
+        assert!(app.state.mcp_status.has_errors);
+        assert_eq!(app.state.home.directory, "/some/dir");
+        assert_eq!(app.state.home.version, "1.2.3");
+        assert_eq!(app.state.token_display, "1.5K tokens | $0.500");
+    }
+
+    #[tokio::test]
+    async fn sync_messages_maps_roles_and_content() {
+        let mut app = test_app();
+        {
+            let mut st = app.app_context.state.write().await;
+            st.messages = vec![
+                ricecoder_sessions::Message::new(ricecoder_sessions::MessageRole::User, "u".into()),
+                ricecoder_sessions::Message::new(
+                    ricecoder_sessions::MessageRole::Assistant,
+                    "a".into(),
+                ),
+                ricecoder_sessions::Message::new(
+                    ricecoder_sessions::MessageRole::System,
+                    "s".into(),
+                ),
+            ];
+        }
+        app.sync_messages_from_context().await;
+        let roles: Vec<_> = app.state.messages.iter().map(|m| m.role.clone()).collect();
+        assert_eq!(
+            roles,
+            vec![
+                MessageRole::User,
+                MessageRole::Assistant,
+                MessageRole::Assistant
+            ]
+        );
+        let contents: Vec<_> = app
+            .state
+            .messages
+            .iter()
+            .map(|m| m.content.as_str())
+            .collect();
+        assert_eq!(contents, vec!["u", "a", "s"]);
+        assert!(app.state.messages.iter().all(|m| !m.is_streaming));
+    }
+
+    #[tokio::test]
+    async fn mouse_events_are_ignored() {
+        let mut app = test_app();
+        app.handle_mouse(event::MouseEvent {
+            kind: event::MouseEventKind::Moved,
+            column: 1,
+            row: 1,
+            modifiers: KeyModifiers::NONE,
+        });
+        assert!(app.running);
+        assert_eq!(app.state.route, Route::Home);
     }
 }
