@@ -88,6 +88,16 @@ impl ComplianceManager {
 
     /// Process data export request (GDPR Article 20)
     pub async fn process_data_export(&self, request: DataExportRequest) -> SessionResult<PathBuf> {
+        if request.user_id.is_empty()
+            || request.user_id.contains('/')
+            || request.user_id.contains('\\')
+            || request.user_id.contains("..")
+        {
+            return Err(SessionError::Invalid(format!(
+                "Invalid user id for export: {:?}",
+                request.user_id
+            )));
+        }
         let export_id = Uuid::new_v4().to_string();
         let export_dir = self.get_export_dir().await?;
         let export_path = export_dir.join(format!(
