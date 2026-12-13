@@ -26,7 +26,7 @@ impl MCPProtocolValidator {
     /// Create a new protocol validator
     pub fn new() -> Result<Self> {
         Ok(Self {
-            method_name_pattern: Regex::new(r"^[a-zA-Z][a-zA-Z0-9._-]*$")
+            method_name_pattern: Regex::new(r"^[a-zA-Z][a-zA-Z0-9._/-]*$")
                 .map_err(|e| Error::ValidationError(format!("Invalid regex: {}", e)))?,
             id_pattern: Regex::new(r"^[a-zA-Z0-9._-]+$")
                 .map_err(|e| Error::ValidationError(format!("Invalid regex: {}", e)))?,
@@ -38,7 +38,7 @@ impl MCPProtocolValidator {
     /// Create a new protocol validator with audit logging
     pub fn with_audit_logger(audit_logger: Arc<crate::audit::MCPAuditLogger>) -> Result<Self> {
         Ok(Self {
-            method_name_pattern: Regex::new(r"^[a-zA-Z][a-zA-Z0-9._-]*$")
+            method_name_pattern: Regex::new(r"^[a-zA-Z][a-zA-Z0-9._/-]*$")
                 .map_err(|e| Error::ValidationError(format!("Invalid regex: {}", e)))?,
             id_pattern: Regex::new(r"^[a-zA-Z0-9._-]+$")
                 .map_err(|e| Error::ValidationError(format!("Invalid regex: {}", e)))?,
