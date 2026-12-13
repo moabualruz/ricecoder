@@ -9,18 +9,34 @@ use ricecoder_monitoring::{
     compliance::{AuditLogger, ComplianceEngine},
     types::{ComplianceConfig, ComplianceStatus},
 };
-use ricecoder_updates::{checker::UpdateChecker, policy::UpdatePolicy};
+use ricecoder_updates::{
+    checker::UpdateChecker, error::UpdateError, models::UpdateCheckResult, policy::UpdatePolicy,
+};
 use semver::Version;
 use tokio::{sync::mpsc, time};
 
 use super::types::*;
+
+/// Source of update information, injectable so the pipeline can be tested offline
+#[async_trait::async_trait]
+pub trait UpdateSource: Send + Sync {
+    /// Check whether an update is available
+    async fn check(&self) -> Result<UpdateCheckResult, UpdateError>;
+}
+
+#[async_trait::async_trait]
+impl UpdateSource for UpdateChecker {
+    async fn check(&self) -> Result<UpdateCheckResult, UpdateError> {
+        self.check_for_updates().await
+    }
+}
 
 /// Security monitoring pipeline for continuous security monitoring and compliance
 pub struct SecurityMonitoringPipeline {
     config: SecurityMonitoringConfig,
     compliance_engine: Arc<Mutex<ComplianceEngine>>,
     audit_logger: Arc<Mutex<AuditLogger>>,
-    update_checker: Arc<Mutex<UpdateChecker>>,
+    update_checker: Arc<dyn UpdateSource>,
     shutdown_tx: Option<mpsc::Sender<()>>,
     monitoring_task: Option<tokio::task::JoinHandle<()>>,
 }
@@ -28,6 +44,19 @@ pub struct SecurityMonitoringPipeline {
 impl SecurityMonitoringPipeline {
     /// Create a new security monitoring pipeline
     pub fn new(config: SecurityMonitoringConfig) -> Self {
+        let update_checker = UpdateChecker::new(
+            UpdatePolicy::default(),
+            "https://updates.ricecoder.com".to_string(),
+            Version::parse("0.1.0").unwrap(),
+        );
+        Self::with_update_source(config, Arc::new(update_checker))
+    }
+
+    /// Create a pipeline that uses the given update source
+    pub fn with_update_source(
+        config: SecurityMonitoringConfig,
+        update_checker: Arc<dyn UpdateSource>,
+    ) -> Self {
         let compliance_config = ComplianceConfig {
             enabled: config.enabled,
             standards: config.standards.clone(),
@@ -35,21 +64,13 @@ impl SecurityMonitoringPipeline {
             audit_log_retention: chrono::TimeDelta::seconds(86400 * 2555), // 7 years
         };
 
-        let update_policy = UpdatePolicy::default();
-        let update_server_url = "https://updates.ricecoder.com".to_string();
-        let current_version = Version::parse("0.1.0").unwrap();
-
         Self {
             config,
             compliance_engine: Arc::new(Mutex::new(ComplianceEngine::new(compliance_config))),
             audit_logger: Arc::new(Mutex::new(AuditLogger::new(chrono::TimeDelta::seconds(
                 86400 * 2555,
             )))),
-            update_checker: Arc::new(Mutex::new(UpdateChecker::new(
-                update_policy,
-                update_server_url,
-                current_version,
-            ))),
+            update_checker,
             shutdown_tx: None,
             monitoring_task: None,
         }
@@ -101,7 +122,7 @@ impl SecurityMonitoringPipeline {
                         }
                     }
                     _ = update_interval_timer.tick() => {
-                        if let Err(e) = Self::check_security_updates(&update_checker).await {
+                        if let Err(e) = Self::check_security_updates(update_checker.as_ref()).await {
                             tracing::error!("Security update check failed: {}", e);
                         }
                     }
@@ -280,13 +301,22 @@ impl SecurityMonitoringPipeline {
 
     /// Check for security updates
     async fn check_security_updates(
-        update_checker: &Mutex<UpdateChecker>,
+        update_checker: &dyn UpdateSource,
     ) -> Result<(), ContinuousImprovementError> {
         tracing::info!("Checking for security updates");
 
-        // In real implementation, this would check for security updates
-        // and potentially trigger automated updates or alerts
-        let _ = update_checker.lock().unwrap().check_for_updates();
+        let result = update_checker
+            .check()
+            .await
+            .map_err(|e| ContinuousImprovementError::SecurityMonitoringError(e.to_string()))?;
+
+        if result.update_available {
+            tracing::warn!(
+                "Update available: {:?} (current {})",
+                result.latest_version,
+                result.current_version
+            );
+        }
 
         tracing::info!("Security update check complete");
         Ok(())
@@ -297,5 +327,64 @@ impl SecurityMonitoringPipeline {
         // In real implementation, this would analyze logs for suspicious patterns
         // For now, return empty
         vec![]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use super::*;
+
+    struct CountingSource {
+        calls: AtomicUsize,
+        fail: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl UpdateSource for CountingSource {
+        async fn check(&self) -> Result<UpdateCheckResult, UpdateError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            if self.fail {
+                return Err(UpdateError::Config {
+                    message: "offline".to_string(),
+                });
+            }
+            Ok(UpdateCheckResult {
+                update_available: false,
+                latest_version: None,
+                current_version: Version::new(0, 1, 0),
+                release_info: None,
+                checked_at: chrono::Utc::now(),
+                next_check: chrono::Utc::now(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn check_security_updates_runs_the_check() {
+        let source = CountingSource {
+            calls: AtomicUsize::new(0),
+            fail: false,
+        };
+        SecurityMonitoringPipeline::check_security_updates(&source)
+            .await
+            .unwrap();
+        assert_eq!(source.calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn check_security_updates_propagates_check_errors() {
+        let source = CountingSource {
+            calls: AtomicUsize::new(0),
+            fail: true,
+        };
+        let err = SecurityMonitoringPipeline::check_security_updates(&source)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            ContinuousImprovementError::SecurityMonitoringError(_)
+        ));
     }
 }
