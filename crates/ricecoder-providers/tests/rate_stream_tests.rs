@@ -116,3 +116,18 @@ async fn word_stream_splits_on_whitespace_with_trailing_space() {
     let mut empty = WordStream::new("   ".to_string(), 1);
     assert!(empty.collect_all().await.is_empty());
 }
+
+#[test]
+fn registry_hands_out_the_registered_limiter() {
+    let r = RateLimiterRegistry::new();
+    r.register("p", TokenBucketLimiter::new(0.001, 2.0));
+    let handle = r.get_or_create("p");
+    assert!(handle.lock().unwrap().try_acquire(2.0));
+    assert!(!r.try_acquire("p", 1.0), "the handle shares state with the registry");
+
+    let a = r.get_or_create("fresh");
+    let b = r.get_or_create("fresh");
+    assert!(std::sync::Arc::ptr_eq(&a, &b));
+    assert!(a.lock().unwrap().try_acquire(100.0), "default limiter has a burst of 100");
+    assert!(!r.try_acquire("fresh", 1.0));
+}
