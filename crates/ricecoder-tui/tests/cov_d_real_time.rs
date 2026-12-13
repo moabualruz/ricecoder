@@ -233,3 +233,19 @@ async fn progress_indicator_status_text_covers_all_states() {
         assert_eq!(p.status_text().await, text);
     }
 }
+
+#[tokio::test]
+async fn progress_broadcast_is_clamped() {
+    let s = stream("op", StreamType::BackgroundTask);
+    let mut rx = s.subscribe();
+    s.update_progress(7.0).await;
+    s.update_progress(-3.0).await;
+    match rx.recv().await.unwrap() {
+        StreamData::ProgressUpdate(p) => assert_eq!(p, 1.0),
+        other => panic!("unexpected {other:?}"),
+    }
+    match rx.recv().await.unwrap() {
+        StreamData::ProgressUpdate(p) => assert_eq!(p, 0.0),
+        other => panic!("unexpected {other:?}"),
+    }
+}
