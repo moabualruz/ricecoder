@@ -306,4 +306,131 @@ mod tests {
             FileCategory::Unknown
         );
     }
+
+    #[test]
+    fn test_mime_table_covers_all_groups() {
+        let table: &[(&str, &str)] = &[
+            ("a.txt", "text/plain"),
+            ("a.md", "text/markdown"),
+            ("a.markdown", "text/markdown"),
+            ("a.html", "text/html"),
+            ("a.htm", "text/html"),
+            ("a.css", "text/css"),
+            ("a.csv", "text/csv"),
+            ("a.xml", "application/xml"),
+            ("a.py", "text/x-python"),
+            ("a.js", "application/javascript"),
+            ("a.ts", "application/typescript"),
+            ("a.tsx", "application/typescript-jsx"),
+            ("a.jsx", "application/javascript-jsx"),
+            ("a.go", "text/x-go"),
+            ("a.java", "text/x-java"),
+            ("a.c", "text/x-c"),
+            ("a.cpp", "text/x-c++"),
+            ("a.cc", "text/x-c++"),
+            ("a.cxx", "text/x-c++"),
+            ("a.h", "text/x-c-header"),
+            ("a.hpp", "text/x-c-header"),
+            ("a.rb", "text/x-ruby"),
+            ("a.php", "application/x-php"),
+            ("a.swift", "text/x-swift"),
+            ("a.kt", "text/x-kotlin"),
+            ("a.kts", "text/x-kotlin"),
+            ("a.scala", "text/x-scala"),
+            ("a.cs", "text/x-csharp"),
+            ("a.sh", "application/x-sh"),
+            ("a.bash", "application/x-sh"),
+            ("a.ps1", "application/x-powershell"),
+            ("a.yaml", "application/x-yaml"),
+            ("a.yml", "application/x-yaml"),
+            ("a.toml", "application/toml"),
+            ("a.jpg", "image/jpeg"),
+            ("a.jpeg", "image/jpeg"),
+            ("a.gif", "image/gif"),
+            ("a.webp", "image/webp"),
+            ("a.svg", "image/svg+xml"),
+            ("a.ico", "image/x-icon"),
+            ("a.bmp", "image/bmp"),
+            ("a.pdf", "application/pdf"),
+            ("a.doc", "application/msword"),
+            (
+                "a.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
+            ("a.xls", "application/vnd.ms-excel"),
+            (
+                "a.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ),
+            ("a.zip", "application/zip"),
+            ("a.tar", "application/x-tar"),
+            ("a.gz", "application/gzip"),
+            ("a.gzip", "application/gzip"),
+            ("a.7z", "application/x-7z-compressed"),
+            ("a.rar", "application/vnd.rar"),
+            ("a.mp3", "audio/mpeg"),
+            ("a.wav", "audio/wav"),
+            ("a.ogg", "audio/ogg"),
+            ("a.mp4", "video/mp4"),
+            ("a.avi", "video/x-msvideo"),
+            ("a.mkv", "video/x-matroska"),
+            ("a.exe", "application/x-msdownload"),
+            ("a.dll", "application/x-msdownload"),
+            ("a.wasm", "application/wasm"),
+            ("A.PNG", "image/png"),
+        ];
+        for (name, mime) in table {
+            assert_eq!(
+                mime_from_extension(Path::new(name)).as_deref(),
+                Some(*mime),
+                "{name}"
+            );
+        }
+        assert_eq!(mime_from_extension(Path::new("noext")), None);
+    }
+
+    #[test]
+    fn test_categorize_table() {
+        let table: &[(&str, FileCategory)] = &[
+            ("a.py", FileCategory::Code),
+            ("a.ps1", FileCategory::Code),
+            ("a.bat", FileCategory::Code),
+            ("a.yaml", FileCategory::Data),
+            ("a.toml", FileCategory::Data),
+            ("a.cfg", FileCategory::Data),
+            ("a.markdown", FileCategory::Documentation),
+            ("a.rst", FileCategory::Documentation),
+            ("a.org", FileCategory::Documentation),
+            ("a.svg", FileCategory::Image),
+            ("a.tiff", FileCategory::Image),
+            ("a.flac", FileCategory::Media),
+            ("a.mov", FileCategory::Media),
+            ("a.bz2", FileCategory::Archive),
+            ("a.7z", FileCategory::Archive),
+            ("a.so", FileCategory::Executable),
+            ("a.wasm", FileCategory::Executable),
+            ("a.pdf", FileCategory::Document),
+            ("a.pptx", FileCategory::Document),
+            ("a.txt", FileCategory::Text),
+            ("a.scss", FileCategory::Text),
+            ("A.HTML", FileCategory::Text),
+        ];
+        for (name, cat) in table {
+            assert_eq!(categorize_file(Path::new(name)), *cat, "{name}");
+        }
+        assert_eq!(
+            categorize_file(Path::new("Makefile")),
+            FileCategory::Unknown
+        );
+    }
+
+    #[test]
+    fn test_binary_content_only_checks_first_8kb() {
+        let mut data = vec![b'a'; 9000];
+        data[8500] = 0;
+        assert!(!is_binary_content(&data));
+        data[8191] = 0;
+        assert!(is_binary_content(&data));
+        assert!(!is_binary_content(&[]));
+    }
 }
