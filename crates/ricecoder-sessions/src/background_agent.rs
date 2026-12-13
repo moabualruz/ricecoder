@@ -64,9 +64,12 @@ impl BackgroundAgentManager {
             // Update agent status to completed
             {
                 let mut agents_lock = agents.write().await;
-                if let Some(agent) = agents_lock.get_mut(&agent_id_clone) {
-                    agent.status = AgentStatus::Completed;
-                    agent.completed_at = Some(chrono::Utc::now());
+                match agents_lock.get_mut(&agent_id_clone) {
+                    Some(agent) if agent.status == AgentStatus::Running => {
+                        agent.status = AgentStatus::Completed;
+                        agent.completed_at = Some(chrono::Utc::now());
+                    }
+                    _ => return,
                 }
             }
 

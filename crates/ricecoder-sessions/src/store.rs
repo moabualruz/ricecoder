@@ -542,7 +542,11 @@ impl SessionStore {
     pub async fn create_enterprise_backup(&self, backup_id: &str) -> SessionResult<PathBuf> {
         use tokio::fs;
 
-        let backup_path = self.backup_dir.join(format!("{}.tar.gz.enc", backup_id));
+        let backup_path = if self.key_manager.is_some() {
+            self.backup_dir.join(format!("{}.tar.gz.enc", backup_id))
+        } else {
+            self.backup_dir.join(format!("{}.tar.gz", backup_id))
+        };
         let temp_dir = tempfile::tempdir()?;
 
         // Create backup directory structure
@@ -742,7 +746,7 @@ impl SessionStore {
             if path.is_file() && path.extension().and_then(|s| s.to_str()) == Some("enc") {
                 if let Some(file_name) = path.file_stem().and_then(|s| s.to_str()) {
                     backups.push(EnterpriseBackupInfo {
-                        id: file_name.to_string(),
+                        id: file_name.trim_end_matches(".tar.gz").to_string(),
                         path: path.clone(),
                         created_at: entry
                             .metadata()?
@@ -762,7 +766,7 @@ impl SessionStore {
             } else if path.extension().and_then(|s| s.to_str()) == Some("gz") {
                 if let Some(file_name) = path.file_stem().and_then(|s| s.to_str()) {
                     backups.push(EnterpriseBackupInfo {
-                        id: file_name.to_string(),
+                        id: file_name.trim_end_matches(".tar").to_string(),
                         path: path.clone(),
                         created_at: entry
                             .metadata()?

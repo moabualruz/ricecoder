@@ -68,6 +68,7 @@ impl ModelsDevCache {
 pub struct ModelsFetcher {
     cache_path: PathBuf,
     http_client: reqwest::Client,
+    api_url: String,
 }
 
 impl ModelsFetcher {
@@ -88,6 +89,7 @@ impl ModelsFetcher {
         Ok(Self {
             cache_path,
             http_client,
+            api_url: MODELS_DEV_API.to_string(),
         })
     }
 
@@ -103,7 +105,14 @@ impl ModelsFetcher {
         Ok(Self {
             cache_path,
             http_client,
+            api_url: MODELS_DEV_API.to_string(),
         })
+    }
+
+    /// Point the fetcher at a different API endpoint (proxies and loopback test servers)
+    pub fn with_api_url(mut self, api_url: impl Into<String>) -> Self {
+        self.api_url = api_url.into();
+        self
     }
 
     /// Get the default cache directory (~/.ricecoder/cache)
@@ -126,11 +135,11 @@ impl ModelsFetcher {
 
     /// Fetch models from models.dev API
     pub async fn fetch(&self) -> Result<Vec<ModelInfo>, ProviderError> {
-        tracing::info!("Fetching models from {}", MODELS_DEV_API);
+        tracing::info!("Fetching models from {}", self.api_url);
 
         let response = self
             .http_client
-            .get(MODELS_DEV_API)
+            .get(&self.api_url)
             .header("User-Agent", "ricecoder/0.1")
             .send()
             .await

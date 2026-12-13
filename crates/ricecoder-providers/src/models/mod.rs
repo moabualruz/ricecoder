@@ -111,13 +111,16 @@ pub struct ChatResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProviderConfig {
     /// Default provider and model settings
+    #[serde(default)]
     pub defaults: DefaultsConfig,
     /// Per-provider settings
+    #[serde(default)]
     pub providers: HashMap<String, ProviderSettings>,
 }
 
 /// Default provider and model configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DefaultsConfig {
     /// Default provider ID
     pub provider: String,

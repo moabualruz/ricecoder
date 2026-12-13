@@ -562,7 +562,7 @@ impl ServerManager {
                 // Audit logging
                 if let Some(ref audit_logger) = self.audit_logger {
                     let _ = audit_logger
-                        .log_server_connection(server_id, false, None, None, None)
+                        .log_server_disconnection(server_id, "stopped", None, None)
                         .await;
                 }
             }
@@ -704,12 +704,24 @@ impl HealthMonitor {
     }
 
     async fn check_single_server(&self, server_id: &str) -> Result<()> {
-        let mut servers = self.servers.write().await;
-        if let Some(registration) = servers.get_mut(server_id) {
-            let is_connected = if let Some(ref transport) = registration.transport {
-                transport.as_ref().is_connected().await
-            } else {
-                false
+        let (transport, config) = {
+            let servers = self.servers.read().await;
+            match servers.get(server_id) {
+                Some(registration) => (registration.transport.clone(), registration.config.clone()),
+                None => return Ok(()),
+            }
+        };
+
+        let is_connected = match transport {
+            Some(ref transport) => transport.as_ref().is_connected().await,
+            None => false,
+        };
+
+        let mut reconnect = false;
+        {
+            let mut servers = self.servers.write().await;
+            let Some(registration) = servers.get_mut(server_id) else {
+                return Ok(());
             };
 
             if is_connected {
@@ -725,29 +737,14 @@ impl HealthMonitor {
                 registration.health.state = ServerState::Disconnected;
                 registration.health.last_error = Some("Connection lost".to_string());
 
-                // Implement reconnection logic
-                if registration.health.connection_attempts
-                    < registration.config.max_reconnect_attempts
-                {
+                if registration.health.connection_attempts < config.max_reconnect_attempts {
                     warn!(
                         "Server {} disconnected, attempting reconnection (attempt {}/{})",
                         server_id,
                         registration.health.connection_attempts + 1,
-                        registration.config.max_reconnect_attempts
+                        config.max_reconnect_attempts
                     );
-
-                    // Try to reconnect
-                    if let Err(reconnect_err) = self
-                        .attempt_reconnection(server_id, &registration.config)
-                        .await
-                    {
-                        error!(
-                            "Reconnection failed for server {}: {}",
-                            server_id, reconnect_err
-                        );
-                        registration.health.last_error =
-                            Some(format!("Reconnection failed: {}", reconnect_err));
-                    }
+                    reconnect = true;
                 } else {
                     error!("Max reconnection attempts reached for server {}", server_id);
                     registration.health.state = ServerState::Error;
@@ -755,6 +752,21 @@ impl HealthMonitor {
             }
 
             registration.health.tools_available = registration.tools.len();
+        }
+
+        // Reconnection takes the registry write lock itself, so it must run unlocked.
+        if reconnect {
+            if let Err(reconnect_err) = self.attempt_reconnection(server_id, &config).await {
+                error!(
+                    "Reconnection failed for server {}: {}",
+                    server_id, reconnect_err
+                );
+                let mut servers = self.servers.write().await;
+                if let Some(registration) = servers.get_mut(server_id) {
+                    registration.health.last_error =
+                        Some(format!("Reconnection failed: {}", reconnect_err));
+                }
+            }
         }
 
         Ok(())

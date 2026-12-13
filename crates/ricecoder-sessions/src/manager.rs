@@ -485,8 +485,8 @@ impl SessionManager {
         } else {
             // Fallback: use first message content
             let first_content = session.history[0].content();
-            if first_content.len() > 50 {
-                format!("{}...", &first_content[..47])
+            if first_content.chars().count() > 50 {
+                format!("{}...", first_content.chars().take(47).collect::<String>())
             } else {
                 first_content
             }
@@ -656,6 +656,8 @@ impl SessionManager {
         self.sessions
             .insert(forked_session.id.clone(), forked_session.clone());
 
+        self.persist_session(&forked_session);
+
         // Create token tracker for forked session
         let tracker = self
             .token_estimator
@@ -803,7 +805,7 @@ mod tests {
     use crate::models::SessionMode;
 
     fn manager_with_session() -> (SessionManager, String) {
-        let mut manager = SessionManager::new(usize::MAX);
+        let mut manager = SessionManager::with_store(usize::MAX, None);
         manager.store = None;
         manager.sessions.clear();
         let context = SessionContext::new("openai".into(), "gpt-4".into(), SessionMode::Chat);

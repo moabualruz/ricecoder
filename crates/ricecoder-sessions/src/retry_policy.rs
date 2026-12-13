@@ -61,8 +61,12 @@ impl RetryPolicy {
                 // Check retry-after header (seconds or HTTP date)
                 if let Some(retry_after) = headers.get("retry-after") {
                     // Try parsing as seconds
-                    if let Ok(seconds) = retry_after.parse::<f64>() {
-                        return Duration::from_secs_f64(seconds);
+                    if let Ok(delay) = retry_after
+                        .parse::<f64>()
+                        .map_err(|_| ())
+                        .and_then(|seconds| Duration::try_from_secs_f64(seconds).map_err(|_| ()))
+                    {
+                        return delay;
                     }
 
                     // Try parsing as HTTP date format
@@ -75,15 +79,17 @@ impl RetryPolicy {
                 }
 
                 // Headers present but unusable: use exponential backoff
-                let delay_ms =
-                    self.initial_delay_ms * self.backoff_factor.powi((attempt - 1) as i32) as u64;
+                let delay_ms = self.initial_delay_ms.saturating_mul(
+                    self.backoff_factor.powi(attempt.saturating_sub(1) as i32) as u64,
+                );
                 return Duration::from_millis(delay_ms);
             }
         }
 
         // No headers: exponential backoff with max cap
-        let delay_ms =
-            self.initial_delay_ms * self.backoff_factor.powi((attempt - 1) as i32) as u64;
+        let delay_ms = self
+            .initial_delay_ms
+            .saturating_mul(self.backoff_factor.powi(attempt.saturating_sub(1) as i32) as u64);
         let capped_ms = delay_ms.min(self.max_delay_no_headers_ms);
         Duration::from_millis(capped_ms)
     }
@@ -129,12 +135,16 @@ impl RetryPolicy {
         };
 
         let delay = self.calculate_delay(attempt, error);
-        let next_time = Utc::now() + chrono::Duration::from_std(delay).unwrap();
+        let next_millis = chrono::Duration::from_std(delay)
+            .ok()
+            .and_then(|d| Utc::now().checked_add_signed(d))
+            .map(|t| t.timestamp_millis())
+            .unwrap_or(i64::MAX);
 
         Ok(RuntimeStatus::Retry {
             attempt,
             message: user_message,
-            next: next_time.timestamp_millis(),
+            next: next_millis,
         })
     }
 

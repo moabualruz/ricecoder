@@ -191,9 +191,12 @@ impl MCPComplianceMonitor {
         start_date: DateTime<Utc>,
         end_date: DateTime<Utc>,
     ) -> Result<ComplianceReport> {
-        let violations = self
+        let violations: Vec<_> = self
             .get_violations(Some(report_type.clone()), Some(start_date), None)
-            .await?;
+            .await?
+            .into_iter()
+            .filter(|v| v.timestamp <= end_date)
+            .collect();
 
         let total_violations = violations.len();
         let unresolved_violations = violations.iter().filter(|v| !v.resolved).count();

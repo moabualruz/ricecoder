@@ -275,11 +275,14 @@ impl ToolExecutor for MCPToolExecutor {
         }
 
         // Check permissions (MCP permission manager)
-        let has_mcp_permission = self
+        let mcp_permission = self
             .permission_manager
             .check_permission(&context.tool_name, context.user_id.as_deref());
 
-        if has_mcp_permission.is_ok() {
+        if !matches!(
+            mcp_permission,
+            Ok(ricecoder_permissions::PermissionLevel::Allow)
+        ) {
             let result = ToolExecutionResult {
                 tool_name: context.tool_name.clone(),
                 success: false,
