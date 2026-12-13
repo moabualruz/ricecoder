@@ -84,6 +84,7 @@ impl ProjectBootstrap {
             .initialize_integrations(&project_type, &primary_language)
             .await?;
 
+        self.project_config = configurations.clone();
         self.bootstrapped = true;
 
         Ok(BootstrapResult {

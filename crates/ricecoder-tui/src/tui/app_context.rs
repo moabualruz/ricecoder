@@ -450,6 +450,17 @@ fn calculate_token_cost(model_id: &str, prompt_tokens: usize, completion_tokens:
 impl AppContext {
     /// Create a new application context
     pub fn new() -> Self {
+        let session_manager = SessionManager::new(100);
+        Self::with_session_manager(session_manager)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn in_memory() -> Self {
+        Self::with_session_manager(SessionManager::with_store(100, None))
+    }
+
+    /// Create an application context around an existing session manager
+    pub fn with_session_manager(session_manager: SessionManager) -> Self {
         // Initialize keybind engine with defaults
         let mut keybind_engine = ricecoder_keybinds::KeybindEngine::new();
         // Load defaults - log warning if fails but continue
@@ -464,7 +475,7 @@ impl AppContext {
 
         Self {
             state: Arc::new(RwLock::new(AppState::default())),
-            session_manager: Arc::new(RwLock::new(SessionManager::new(100))),
+            session_manager: Arc::new(RwLock::new(session_manager)),
             provider_manager: Arc::new(RwLock::new(None)),
             mcp_manager: Arc::new(RwLock::new(Some(mcp_manager))),
             agent_registry: Arc::new(RwLock::new(None)),
@@ -1473,7 +1484,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_app_context_creation() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let state = ctx.state.read().await;
         assert_eq!(state.sync_status, SyncStatus::Loading);
         assert_eq!(state.current_agent, "build");
@@ -1481,7 +1492,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_agent_cycling() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         {
             let state = ctx.state.read().await;
             assert_eq!(state.current_agent, "build");
@@ -1504,7 +1515,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_session_creation() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         let session_id = ctx.create_session().await.unwrap();
         assert!(!session_id.is_empty());
 
@@ -1514,12 +1525,552 @@ mod tests {
 
     #[tokio::test]
     async fn test_message_flow() {
-        let ctx = AppContext::new();
+        let ctx = AppContext::in_memory();
         ctx.create_session().await.unwrap();
 
         ctx.send_message("Hello".to_string()).await.unwrap();
 
         let state = ctx.state.read().await;
         assert_eq!(state.messages.len(), 2); // User + Assistant
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::field_reassign_with_default)]
+mod coverage_tests {
+    use super::*;
+
+    fn summary_state() -> AppState {
+        AppState::default()
+    }
+
+    fn provider(id: &str, name: &str, models: &[(&str, &str)]) -> ProviderInfo {
+        ProviderInfo {
+            id: id.into(),
+            name: name.into(),
+            connected: true,
+            models: models
+                .iter()
+                .map(|(i, n)| ModelDisplayInfo {
+                    id: (*i).into(),
+                    name: (*n).into(),
+                    description: None,
+                })
+                .collect(),
+            default_model: models.first().map(|(i, _)| (*i).to_string()),
+        }
+    }
+
+    fn cmd(name: &str) -> SlashCommandInfo {
+        SlashCommandInfo {
+            name: name.into(),
+            description: format!("{name} desc"),
+            argument_hint: None,
+            is_subtask: false,
+        }
+    }
+
+    fn server(status: McpConnectionStatus) -> McpServerStatus {
+        McpServerStatus {
+            name: "s".into(),
+            status,
+            error: None,
+            tool_count: 0,
+        }
+    }
+
+    #[test]
+    fn token_usage_percentage() {
+        let mut u = SessionTokenUsage::default();
+        assert_eq!(u.usage_percentage(), 0.0);
+        u.total_tokens = 500;
+        u.context_limit = 2000;
+        assert!((u.usage_percentage() - 25.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn token_format_tokens_ranges() {
+        let mut u = SessionTokenUsage::default();
+        u.total_tokens = 999;
+        assert_eq!(u.format_tokens(), "999");
+        u.total_tokens = 1_000;
+        assert_eq!(u.format_tokens(), "1.0K");
+        u.total_tokens = 12_500;
+        assert_eq!(u.format_tokens(), "12.5K");
+        u.total_tokens = 2_500_000;
+        assert_eq!(u.format_tokens(), "2.5M");
+    }
+
+    #[test]
+    fn token_format_cost_ranges() {
+        let mut u = SessionTokenUsage::default();
+        assert_eq!(u.format_cost(), "$0.00");
+        u.estimated_cost = 0.0012;
+        assert_eq!(u.format_cost(), "$0.0012");
+        u.estimated_cost = 0.05;
+        assert_eq!(u.format_cost(), "$0.050");
+        u.estimated_cost = 2.756;
+        assert_eq!(u.format_cost(), "$2.76");
+    }
+
+    #[test]
+    fn app_state_defaults() {
+        let s = summary_state();
+        assert_eq!(s.sync_status, SyncStatus::Loading);
+        assert_eq!(s.agents.len(), 2);
+        assert!(s.agents[0].is_default);
+        assert!(!s.agents[1].is_default);
+        assert!(!s.directory.is_empty());
+        assert_eq!(s.version, env!("CARGO_PKG_VERSION"));
+        assert!(s.terminal_title_enabled);
+        assert!(s.is_first_time_user());
+        assert_eq!(s.token_display(), "");
+    }
+
+    #[test]
+    fn mcp_counts_and_errors() {
+        let mut s = summary_state();
+        assert_eq!(s.connected_mcp_count(), 0);
+        assert!(!s.has_mcp_errors());
+        s.mcp_servers
+            .insert("a".into(), server(McpConnectionStatus::Connected));
+        s.mcp_servers
+            .insert("b".into(), server(McpConnectionStatus::Connected));
+        s.mcp_servers
+            .insert("c".into(), server(McpConnectionStatus::Loading));
+        assert_eq!(s.connected_mcp_count(), 2);
+        assert!(!s.has_mcp_errors());
+        s.mcp_servers
+            .insert("d".into(), server(McpConnectionStatus::Error));
+        assert!(s.has_mcp_errors());
+        assert_eq!(
+            McpConnectionStatus::default(),
+            McpConnectionStatus::Disconnected
+        );
+    }
+
+    #[test]
+    fn provider_and_model_names() {
+        let mut s = summary_state();
+        assert_eq!(s.current_provider_name(), "No provider");
+        assert_eq!(s.current_model_name(), "(no model)");
+        s.providers = vec![provider("p1", "Provider One", &[("m1", "Model One")])];
+        s.current_provider_id = Some("p1".into());
+        assert_eq!(s.current_provider_name(), "Provider One");
+        assert_eq!(s.current_model_name(), "(no model)");
+        s.current_model_id = Some("m1".into());
+        assert_eq!(s.current_model_name(), "Model One");
+        s.current_model_id = Some("unlisted".into());
+        assert_eq!(s.current_model_name(), "unlisted");
+        s.current_provider_id = Some("missing".into());
+        assert_eq!(s.current_provider_name(), "No provider");
+        assert_eq!(s.current_model_name(), "unlisted");
+    }
+
+    #[test]
+    fn agent_color_and_cycle() {
+        let mut s = summary_state();
+        assert_eq!(s.current_agent_color(), (0, 255, 255));
+        s.cycle_agent();
+        assert_eq!(s.current_agent, "plan");
+        assert_eq!(s.current_agent_color(), (255, 200, 100));
+        s.current_agent = "ghost".into();
+        assert_eq!(s.current_agent_color(), (0, 255, 255));
+        s.cycle_agent();
+        assert_eq!(s.current_agent, "plan");
+    }
+
+    #[test]
+    fn token_display_and_reset() {
+        let mut s = summary_state();
+        s.session_tokens.total_tokens = 2_000;
+        s.session_tokens.estimated_cost = 1.5;
+        assert_eq!(s.token_display(), "2.0K tokens | $1.50");
+        s.reset_token_tracking();
+        assert_eq!(s.session_tokens.total_tokens, 0);
+        assert_eq!(s.token_display(), "");
+    }
+
+    #[test]
+    fn command_lookup_and_prefix_filter() {
+        let mut s = summary_state();
+        s.slash_commands = vec![cmd("review"), cmd("Rebase"), cmd("deploy")];
+        assert_eq!(s.get_command("deploy").unwrap().description, "deploy desc");
+        assert!(s.get_command("nope").is_none());
+        let names: Vec<_> = s
+            .filter_commands("re")
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        assert_eq!(names, vec!["review", "Rebase"]);
+        assert_eq!(s.filter_commands("").len(), 3);
+        assert!(s.filter_commands("zzz").is_empty());
+    }
+
+    #[test]
+    fn server_state_conversion() {
+        assert_eq!(
+            convert_server_state(&ServerState::Connected),
+            McpConnectionStatus::Connected
+        );
+        assert_eq!(
+            convert_server_state(&ServerState::Connecting),
+            McpConnectionStatus::Loading
+        );
+        assert_eq!(
+            convert_server_state(&ServerState::Starting),
+            McpConnectionStatus::Loading
+        );
+        assert_eq!(
+            convert_server_state(&ServerState::Error),
+            McpConnectionStatus::Error
+        );
+        for st in [
+            ServerState::Disconnected,
+            ServerState::Disabled,
+            ServerState::Stopped,
+        ] {
+            assert_eq!(convert_server_state(&st), McpConnectionStatus::Disconnected);
+        }
+    }
+
+    #[test]
+    fn token_cost_per_model_family() {
+        let m = 1_000_000;
+        let c = |model: &str| calculate_token_cost(model, m, m);
+        assert!((c("claude-3-5-sonnet-20241022") - 18.0).abs() < 1e-9);
+        assert!((c("claude-sonnet-4-20250514") - 18.0).abs() < 1e-9);
+        assert!((c("claude-3-5-haiku") - 4.8).abs() < 1e-9);
+        assert!((c("claude-3-opus") - 90.0).abs() < 1e-9);
+        assert!((c("claude-3-sonnet") - 18.0).abs() < 1e-9);
+        assert!((c("claude-3-haiku") - 1.5).abs() < 1e-9);
+        assert!((c("gpt-4o") - 12.5).abs() < 1e-9);
+        assert!((c("gpt-4-turbo") - 40.0).abs() < 1e-9);
+        assert!((c("gpt-4") - 90.0).abs() < 1e-9);
+        assert!((c("gpt-3.5-turbo") - 2.0).abs() < 1e-9);
+        assert!((c("o1-preview") - 75.0).abs() < 1e-9);
+        assert!((c("o1-mini") - 15.0).abs() < 1e-9);
+        assert!((c("o3-mini") - 5.5).abs() < 1e-9);
+        for free in ["llama3", "mistral-7b", "phi3", "gemma2", "qwen2"] {
+            assert_eq!(c(free), 0.0, "{free}");
+        }
+        assert!((c("totally-unknown") - 4.0).abs() < 1e-9);
+        assert_eq!(calculate_token_cost("gpt-4o", 0, 0), 0.0);
+        assert!((calculate_token_cost("unknown", 500_000, 0) - 0.5).abs() < 1e-9);
+    }
+
+    #[tokio::test]
+    async fn default_context_equals_new() {
+        let ctx = AppContext::default();
+        let st = ctx.state.read().await;
+        assert_eq!(st.sync_status, SyncStatus::Loading);
+        assert!(st.sessions.is_empty());
+    }
+
+    #[tokio::test]
+    async fn session_lifecycle_create_switch_delete() {
+        let ctx = AppContext::in_memory();
+        let a = ctx.create_session().await.unwrap();
+        ctx.add_user_message("first".into()).await.unwrap();
+        let b = ctx.create_session().await.unwrap();
+        assert_ne!(a, b);
+
+        let list = ctx.get_session_list().await;
+        assert!(list.iter().any(|s| s.id == b));
+        assert!(list.iter().any(|s| s.id == a && s.title == "New Session"));
+        assert_eq!(
+            ctx.state.read().await.current_session.as_ref().unwrap().id,
+            b
+        );
+        assert!(ctx.state.read().await.messages.is_empty());
+
+        ctx.switch_session(&a).await.unwrap();
+        {
+            let st = ctx.state.read().await;
+            assert_eq!(st.current_session.as_ref().unwrap().id, a);
+            assert_eq!(st.messages.len(), 1);
+            assert_eq!(st.messages[0].content(), "first");
+        }
+
+        ctx.delete_session(&a).await.unwrap();
+        {
+            let st = ctx.state.read().await;
+            assert!(st.current_session.is_none());
+            assert!(st.messages.is_empty());
+            assert!(st.sessions.iter().all(|s| s.id != a));
+            assert!(st.sessions.iter().any(|s| s.id == b));
+        }
+
+        ctx.delete_session(&b).await.unwrap();
+        assert!(ctx.get_session_list().await.iter().all(|s| s.id != b));
+    }
+
+    #[tokio::test]
+    async fn switch_and_delete_unknown_session_error() {
+        let ctx = AppContext::in_memory();
+        assert!(ctx.switch_session("nope").await.is_err());
+        assert!(ctx.delete_session("nope").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn delete_non_current_session_keeps_current() {
+        let ctx = AppContext::in_memory();
+        let a = ctx.create_session().await.unwrap();
+        let b = ctx.create_session().await.unwrap();
+        ctx.delete_session(&a).await.unwrap();
+        {
+            let st = ctx.state.read().await;
+            assert_eq!(st.current_session.as_ref().unwrap().id, b);
+            assert!(st.sessions.iter().all(|s| s.id != a));
+            assert!(st.sessions.iter().any(|s| s.id == b));
+        }
+        ctx.delete_session(&b).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn create_session_uses_configured_provider_and_resets_messages() {
+        let ctx = AppContext::in_memory();
+        ctx.set_model("acme", "acme-1").await;
+        ctx.add_user_message("stale".into()).await.unwrap();
+        ctx.create_session().await.unwrap();
+        let st = ctx.state.read().await;
+        assert!(st.messages.is_empty());
+        let session = st.current_session.as_ref().unwrap();
+        assert_eq!(session.context.provider, "acme");
+        assert_eq!(session.context.model, "acme-1");
+        let id = session.id.clone();
+        drop(st);
+        ctx.delete_session(&id).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn messages_persist_to_session_history() {
+        let ctx = AppContext::in_memory();
+        let id = ctx.create_session().await.unwrap();
+        ctx.add_user_message("q".into()).await.unwrap();
+        ctx.add_assistant_message("a".into()).await.unwrap();
+        {
+            let st = ctx.state.read().await;
+            assert_eq!(st.messages.len(), 2);
+            assert_eq!(st.messages[0].role, MessageRole::User);
+            assert_eq!(st.messages[1].role, MessageRole::Assistant);
+        }
+        ctx.switch_session(&id).await.unwrap();
+        let st = ctx.state.read().await;
+        let contents: Vec<_> = st.messages.iter().map(|m| m.content()).collect();
+        assert_eq!(contents, vec!["q", "a"]);
+        drop(st);
+        ctx.delete_session(&id).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn messages_without_session_stay_local() {
+        let ctx = AppContext::in_memory();
+        ctx.add_user_message("x".into()).await.unwrap();
+        ctx.add_assistant_message("y".into()).await.unwrap();
+        let st = ctx.state.read().await;
+        assert_eq!(st.messages.len(), 2);
+        assert!(st.current_session.is_none());
+    }
+
+    #[tokio::test]
+    async fn send_message_without_provider_records_error_reply() {
+        let ctx = AppContext::in_memory();
+        ctx.create_session().await.unwrap();
+        let sid = ctx
+            .state
+            .read()
+            .await
+            .current_session
+            .as_ref()
+            .unwrap()
+            .id
+            .clone();
+        ctx.send_message("hi".into()).await.unwrap();
+        let st = ctx.state.read().await;
+        assert_eq!(st.messages.len(), 2);
+        let reply = st.messages[1].content();
+        assert!(reply.contains("No AI provider configured"));
+        assert!(reply.contains("Please check your API key configuration."));
+        assert_eq!(st.session_tokens.total_tokens, 0);
+        drop(st);
+        ctx.delete_session(&sid).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn streaming_without_provider_yields_error_words() {
+        let ctx = AppContext::in_memory();
+        let (mut stream, usage) = ctx.send_message_streaming("hi".into()).await.unwrap();
+        assert_eq!(usage.total_tokens, 0);
+        let words = stream.collect_all().await;
+        assert_eq!(
+            words
+                .concat()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+            "No AI provider configured. Set ANTHROPIC_API_KEY, OPENAI_API_KEY, or start Ollama."
+        );
+        let st = ctx.state.read().await;
+        assert_eq!(st.messages.len(), 1);
+        assert_eq!(st.messages[0].content(), "hi");
+    }
+
+    #[tokio::test]
+    async fn set_agent_known_and_unknown() {
+        let ctx = AppContext::in_memory();
+        ctx.set_agent("plan").await;
+        assert_eq!(ctx.state.read().await.current_agent, "plan");
+        ctx.set_agent("ghost").await;
+        assert_eq!(ctx.state.read().await.current_agent, "plan");
+    }
+
+    #[tokio::test]
+    async fn set_model_tracks_recent_models_deduped_and_capped() {
+        let ctx = AppContext::in_memory();
+        ctx.set_model("p", "m1").await;
+        ctx.set_model("p", "m2").await;
+        ctx.set_model("p", "m1").await;
+        {
+            let st = ctx.state.read().await;
+            assert_eq!(st.current_provider_id.as_deref(), Some("p"));
+            assert_eq!(st.current_model_id.as_deref(), Some("m1"));
+            assert_eq!(
+                st.recent_models,
+                vec![
+                    ("p".to_string(), "m1".to_string()),
+                    ("p".to_string(), "m2".to_string())
+                ]
+            );
+        }
+        for i in 0..15 {
+            ctx.set_model("q", &format!("n{i}")).await;
+        }
+        let st = ctx.state.read().await;
+        assert_eq!(st.recent_models.len(), 10);
+        assert_eq!(st.recent_models[0], ("q".to_string(), "n14".to_string()));
+    }
+
+    #[tokio::test]
+    async fn ui_toggles() {
+        let ctx = AppContext::in_memory();
+        ctx.toggle_command_palette().await;
+        assert!(ctx.state.read().await.command_palette_visible);
+        ctx.toggle_command_palette().await;
+        assert!(!ctx.state.read().await.command_palette_visible);
+        ctx.toggle_command_palette().await;
+        ctx.close_command_palette().await;
+        assert!(!ctx.state.read().await.command_palette_visible);
+        ctx.toggle_tips().await;
+        assert!(ctx.state.read().await.tips_hidden);
+        ctx.toggle_tips().await;
+        assert!(!ctx.state.read().await.tips_hidden);
+    }
+
+    #[tokio::test]
+    async fn mcp_unknown_server_errors_and_empty_status() {
+        let ctx = AppContext::in_memory();
+        assert!(ctx.list_mcp_tools("ghost").await.is_err());
+        assert!(ctx
+            .execute_mcp_tool("ghost", "t", serde_json::json!({}))
+            .await
+            .is_err());
+        ctx.load_mcp_status().await.unwrap();
+        assert!(ctx.state.read().await.mcp_servers.is_empty());
+    }
+
+    #[tokio::test]
+    async fn mcp_without_manager_is_noop() {
+        let ctx = AppContext::in_memory();
+        *ctx.mcp_manager.write().await = None;
+        assert!(ctx.toggle_mcp("any").await.is_ok());
+        assert_eq!(
+            ctx.list_mcp_tools("any").await.unwrap(),
+            Vec::<String>::new()
+        );
+        let err = ctx
+            .execute_mcp_tool("any", "t", serde_json::Value::Null)
+            .await
+            .unwrap_err();
+        assert!(err
+            .to_string()
+            .contains("MCP server or transport not available"));
+        ctx.load_mcp_status().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn toggle_unknown_mcp_server_fails_to_start() {
+        let ctx = AppContext::in_memory();
+        assert!(ctx.toggle_mcp("ghost").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn key_actions_resolve_through_keybind_engine() {
+        use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+        let ctx = AppContext::in_memory();
+        let none = ctx
+            .get_action_for_key(KeyEvent::new(KeyCode::F(24), KeyModifiers::ALT))
+            .await;
+        assert!(none.is_none());
+        let engine_action = {
+            let engine = ctx.keybind_engine.read().await;
+            let combo = crate::tui::keybind_bridge::to_key_combo(KeyEvent::new(
+                KeyCode::Char('c'),
+                KeyModifiers::CONTROL,
+            ))
+            .unwrap();
+            engine.get_action(&combo).map(|s| s.to_string())
+        };
+        let via_ctx = ctx
+            .get_action_for_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL))
+            .await;
+        assert_eq!(via_ctx, engine_action);
+    }
+
+    #[tokio::test]
+    async fn load_sessions_mirrors_manager() {
+        let ctx = AppContext::in_memory();
+        let id = ctx.create_session().await.unwrap();
+        ctx.state.write().await.sessions.clear();
+        ctx.load_sessions().await.unwrap();
+        {
+            let st = ctx.state.read().await;
+            let s = st.sessions.iter().find(|s| s.id == id).unwrap();
+            assert_eq!(s.message_count, 0);
+            assert_eq!(s.title, "New Session");
+        }
+        ctx.delete_session(&id).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn detect_vcs_never_fails_and_branch_is_nonempty_when_set() {
+        let ctx = AppContext::in_memory();
+        ctx.detect_vcs().await.unwrap();
+        let branch = ctx.state.read().await.vcs_branch.clone();
+        if let Some(b) = &branch {
+            assert!(!b.is_empty());
+            assert_eq!(b.trim(), b);
+        }
+    }
+
+    #[tokio::test]
+    async fn load_agents_keeps_a_current_agent_from_list() {
+        let ctx = AppContext::in_memory();
+        ctx.load_agents().await.unwrap();
+        let st = ctx.state.read().await;
+        assert!(!st.agents.is_empty());
+        assert!(st.agents.iter().any(|a| a.name == st.current_agent));
+        assert!(st.agents[0].is_default);
+    }
+
+    #[tokio::test]
+    async fn load_commands_sorted_by_name() {
+        let ctx = AppContext::in_memory();
+        ctx.load_commands().await.unwrap();
+        let st = ctx.state.read().await;
+        let names: Vec<_> = st.slash_commands.iter().map(|c| c.name.clone()).collect();
+        let mut sorted = names.clone();
+        sorted.sort();
+        assert_eq!(names, sorted);
     }
 }

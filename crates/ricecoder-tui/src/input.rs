@@ -116,15 +116,15 @@ impl ChatInputWidget {
     /// Insert character at cursor
     pub fn insert_char(&mut self, ch: char) {
         self.text.insert(self.cursor, ch);
-        self.cursor += 1;
+        self.cursor += ch.len_utf8();
         self.update_intent();
     }
 
     /// Delete character before cursor
     pub fn backspace(&mut self) {
-        if self.cursor > 0 {
-            self.text.remove(self.cursor - 1);
-            self.cursor -= 1;
+        if let Some(prev) = self.prev_boundary() {
+            self.text.remove(prev);
+            self.cursor = prev;
             self.update_intent();
         }
     }
@@ -139,16 +139,23 @@ impl ChatInputWidget {
 
     /// Move cursor left
     pub fn move_left(&mut self) {
-        if self.cursor > 0 {
-            self.cursor -= 1;
+        if let Some(prev) = self.prev_boundary() {
+            self.cursor = prev;
         }
     }
 
     /// Move cursor right
     pub fn move_right(&mut self) {
-        if self.cursor < self.text.len() {
-            self.cursor += 1;
+        if let Some(ch) = self.text[self.cursor..].chars().next() {
+            self.cursor += ch.len_utf8();
         }
+    }
+
+    fn prev_boundary(&self) -> Option<usize> {
+        self.text[..self.cursor]
+            .char_indices()
+            .next_back()
+            .map(|(i, _)| i)
     }
 
     /// Move cursor to start

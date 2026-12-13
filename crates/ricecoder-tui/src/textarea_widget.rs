@@ -285,14 +285,17 @@ impl TextAreaWidget {
 
     /// Delete selected text
     pub fn delete_selection(&mut self) -> bool {
-        if let Some(text) = self.selected_text() {
-            // Note: This is a simplified implementation
-            // A full implementation would use ratatui-textarea's selection API
-            self.clear_selection();
-            true
-        } else {
-            false
+        let Some(text) = self.selected_text() else {
+            return false;
+        };
+        if let Some(sel) = self.selection {
+            let (row, col) = sel.range().0;
+            self.textarea
+                .move_cursor(tui_textarea::CursorMove::Jump(row as u16, col as u16));
         }
+        self.textarea.delete_str(text.chars().count());
+        self.clear_selection();
+        true
     }
 
     // ========================================================================

@@ -303,3 +303,144 @@ mod tests {
         assert!(widget.tip_index < super::get_tips().len());
     }
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+    use ratatui::layout::Position;
+
+    fn rows(buf: &Buffer) -> Vec<String> {
+        (0..buf.area.height)
+            .map(|y| {
+                (0..buf.area.width)
+                    .map(|x| buf[Position::new(x, y)].symbol().to_string())
+                    .collect::<String>()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn parse_tip_plain_text_is_single_unhighlighted_part() {
+        let parts = parse_tip("just text");
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].text, "just text");
+        assert!(!parts[0].highlight);
+    }
+
+    #[test]
+    fn parse_tip_empty_yields_no_parts() {
+        assert!(parse_tip("").is_empty());
+    }
+
+    #[test]
+    fn parse_tip_leading_and_adjacent_highlights() {
+        let parts = parse_tip("{highlight}A{/highlight}{highlight}B{/highlight}!");
+        let got: Vec<_> = parts
+            .iter()
+            .map(|p| (p.text.as_str(), p.highlight))
+            .collect();
+        assert_eq!(got, vec![("A", true), ("B", true), ("!", false)]);
+    }
+
+    #[test]
+    fn parse_tip_unclosed_highlight_stays_highlighted() {
+        let parts = parse_tip("go {highlight}fast");
+        let got: Vec<_> = parts
+            .iter()
+            .map(|p| (p.text.as_str(), p.highlight))
+            .collect();
+        assert_eq!(got, vec![("go ", false), ("fast", true)]);
+    }
+
+    #[test]
+    fn parse_tip_unknown_brace_is_literal() {
+        let parts = parse_tip("a {other} b");
+        assert_eq!(parts.len(), 1);
+        assert_eq!(parts[0].text, "a {other} b");
+    }
+
+    #[test]
+    fn default_tips_all_parse_with_balanced_markers() {
+        let tips = default_tips();
+        assert_eq!(tips.len(), 14);
+        for tip in &tips {
+            assert_eq!(
+                tip.matches("{highlight}").count(),
+                tip.matches("{/highlight}").count(),
+                "{tip}"
+            );
+            let rebuilt: String = parse_tip(tip).iter().map(|p| p.text.as_str()).collect();
+            assert!(!rebuilt.contains("{highlight}"));
+            assert!(!rebuilt.contains("{/highlight}"));
+        }
+    }
+
+    #[test]
+    fn builder_sets_colors_and_tip_spans_use_them() {
+        let mut w = DidYouKnow::new()
+            .text_color(Color::Red)
+            .muted_color(Color::Blue)
+            .border_color(Color::Yellow);
+        assert_eq!(w.text_color, Color::Red);
+        assert_eq!(w.muted_color, Color::Blue);
+        assert_eq!(w.border_color, Color::Yellow);
+        w.tip_index = usize::MAX;
+        assert!(w.tip_spans().is_empty());
+        w.tip_index = 0;
+        let spans = w.tip_spans();
+        assert!(!spans.is_empty());
+        assert!(spans
+            .iter()
+            .all(|s| s.style.fg == Some(Color::Red) || s.style.fg == Some(Color::Blue)));
+    }
+
+    #[test]
+    fn title_line_has_box_width_and_corners() {
+        let w = DidYouKnow::new();
+        let line = w.title_line();
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.starts_with("╭─"));
+        assert!(text.contains("Did you know?"));
+        assert!(text.ends_with('╮'));
+        let dashes = BOX_WIDTH.saturating_sub(TITLE.len() as u16 + 3) as usize;
+        assert!(text.ends_with(&format!("{}╮", "─".repeat(dashes))));
+    }
+
+    #[test]
+    fn render_draws_title_border_tip_and_footer() {
+        let mut w = DidYouKnow::new().border_color(Color::Green);
+        w.tip_index = usize::MAX;
+        let area = Rect::new(0, 0, 44, 6);
+        let mut buf = Buffer::empty(area);
+        w.render(area, &mut buf);
+        let text = rows(&buf);
+        assert!(text[0].starts_with("╭─"));
+        assert!(text[0].contains("Did you know?"));
+        assert!(text[1].starts_with('│'));
+        assert!(text[1].trim_end().ends_with('│'));
+        assert!(text[4].starts_with('└'));
+        assert!(text[5].trim_end().ends_with("Ctrl+X T hide tips"));
+        assert_eq!(buf[Position::new(0, 1)].fg, Color::Green);
+    }
+
+    #[test]
+    fn render_shows_first_default_tip_text_when_selected() {
+        let tips = get_tips();
+        let w = DidYouKnow::new();
+        let expected: String = parse_tip(&tips[w.tip_index])
+            .iter()
+            .map(|p| p.text.as_str())
+            .collect();
+        let first_word = expected.split_whitespace().next().unwrap().to_string();
+        let area = Rect::new(0, 0, 60, 8);
+        let mut buf = Buffer::empty(area);
+        w.render(area, &mut buf);
+        assert!(rows(&buf).join("\n").contains(&first_word));
+    }
+
+    #[test]
+    fn default_matches_new_validity() {
+        let w = DidYouKnow::default();
+        assert!(w.tip_index < get_tips().len().max(1));
+    }
+}

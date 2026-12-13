@@ -43,7 +43,6 @@ pub struct SessionManager {
 impl SessionManager {
     /// Create a new session manager with a session limit
     pub fn new(session_limit: usize) -> Self {
-        // Try to create session store for disk persistence
         let store = match SessionStore::new() {
             Ok(s) => {
                 debug!("SessionStore initialized for disk persistence");
@@ -57,7 +56,11 @@ impl SessionManager {
                 None
             }
         };
+        Self::with_store(session_limit, store)
+    }
 
+    /// Create a session manager with an explicit store, or in-memory only when `None`
+    pub fn with_store(session_limit: usize, store: Option<SessionStore>) -> Self {
         let mut manager = Self {
             sessions: HashMap::new(),
             active_session_id: None,

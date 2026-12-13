@@ -1236,7 +1236,7 @@ impl MonitoringReport {
         if let Some(avg_time) = self.performance.average_render_time {
             output.push_str(&format!(
                 "- Average Render Time: {:.2}ms\n",
-                avg_time.as_millis()
+                avg_time.as_secs_f64() * 1000.0
             ));
         }
         if let Some(peak_mem) = self.performance.peak_memory_usage {
@@ -1281,7 +1281,7 @@ impl MonitoringReport {
             output.push_str(&format!(
                 "- {} response time: {:.2}ms\n",
                 operation,
-                time.as_millis()
+                time.as_secs_f64() * 1000.0
             ));
         }
         for (operation, rate) in &self.ux_metrics.error_rates {
