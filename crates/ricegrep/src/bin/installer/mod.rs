@@ -254,3 +254,7 @@ pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
 #[cfg(test)]
 #[path = "../cov/installer_regression_tests.rs"]
 mod regression_tests;
+
+#[cfg(test)]
+#[path = "../cov/installer_tests.rs"]
+mod coverage_tests;
