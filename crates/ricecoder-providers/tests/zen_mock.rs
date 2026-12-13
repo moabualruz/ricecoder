@@ -34,7 +34,9 @@ fn identity_and_hardcoded_models() {
     assert_eq!(p.name(), "OpenCode Zen");
     let models = p.models();
     assert!(models.iter().any(|m| m.id == "gpt-5-nano" && m.is_free));
-    assert!(models.iter().any(|m| m.id == "claude-sonnet-4-5" && !m.is_free));
+    assert!(models
+        .iter()
+        .any(|m| m.id == "claude-sonnet-4-5" && !m.is_free));
     assert!(models.iter().all(|m| m.provider == "zen"));
 }
 
@@ -178,7 +180,9 @@ async fn chat_without_choices_is_error() {
         .await;
     server
         .mock("POST", "/chat/completions")
-        .with_body(r#"{"choices":[],"usage":{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}}"#)
+        .with_body(
+            r#"{"choices":[],"usage":{"prompt_tokens":0,"completion_tokens":0,"total_tokens":0}}"#,
+        )
         .create_async()
         .await;
     let p = provider(&server, None);
@@ -212,7 +216,10 @@ data: [DONE]\n";
         .unwrap()
         .collect()
         .await;
-    let text: String = items.iter().map(|r| r.as_ref().unwrap().content.clone()).collect();
+    let text: String = items
+        .iter()
+        .map(|r| r.as_ref().unwrap().content.clone())
+        .collect();
     assert_eq!(text, "Hello");
     assert_eq!(items.len(), 2);
     m.assert_async().await;
@@ -277,12 +284,23 @@ async fn health_check_statuses_and_cache() {
     m.assert_async().await;
 
     let mut server = Server::new_async().await;
-    server.mock("GET", "/models").with_status(401).create_async().await;
+    server
+        .mock("GET", "/models")
+        .with_status(401)
+        .create_async()
+        .await;
     let p = provider(&server, None);
-    assert_eq!(p.health_check().await.unwrap_err(), ProviderError::AuthError);
+    assert_eq!(
+        p.health_check().await.unwrap_err(),
+        ProviderError::AuthError
+    );
 
     let mut server = Server::new_async().await;
-    server.mock("GET", "/models").with_status(500).create_async().await;
+    server
+        .mock("GET", "/models")
+        .with_status(500)
+        .create_async()
+        .await;
     let p = provider(&server, None);
     assert!(!p.health_check().await.unwrap());
 }

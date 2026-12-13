@@ -13,8 +13,14 @@ fn request(model: &str) -> ChatRequest {
     ChatRequest {
         model: model.to_string(),
         messages: vec![
-            Message { role: "system".into(), content: "sys".into() },
-            Message { role: "user".into(), content: "hello".into() },
+            Message {
+                role: "system".into(),
+                content: "sys".into(),
+            },
+            Message {
+                role: "user".into(),
+                content: "hello".into(),
+            },
         ],
         temperature: Some(0.3),
         max_tokens: Some(90),
@@ -23,21 +29,33 @@ fn request(model: &str) -> ChatRequest {
 }
 
 fn no_stream_err(e: Option<ProviderError>) {
-    assert!(matches!(e, Some(ProviderError::ProviderError(m)) if m.contains("not yet implemented")));
+    assert!(
+        matches!(e, Some(ProviderError::ProviderError(m)) if m.contains("not yet implemented"))
+    );
 }
 
 // ---------------- Cohere ----------------
 
 fn cohere(server: &Server) -> CohereProvider {
-    CohereProvider::new("test-key".into(), vec![]).unwrap().with_base_url(format!("{}/", server.url()))
+    CohereProvider::new("test-key".into(), vec![])
+        .unwrap()
+        .with_base_url(format!("{}/", server.url()))
 }
 
 #[test]
 fn cohere_construction_and_info() {
-    assert!(matches!(CohereProvider::new(String::new(), vec![]), Err(ProviderError::ConfigError(_))));
+    assert!(matches!(
+        CohereProvider::new(String::new(), vec![]),
+        Err(ProviderError::ConfigError(_))
+    ));
     let p = CohereProvider::with_default_models("test-key".into()).unwrap();
     assert_eq!((p.id(), p.name()), ("cohere", "Cohere"));
-    assert_eq!(p.models().len(), ricecoder_providers::global_registry().get_provider_models("cohere").len());
+    assert_eq!(
+        p.models().len(),
+        ricecoder_providers::global_registry()
+            .get_provider_models("cohere")
+            .len()
+    );
     assert_eq!(p.count_tokens("12345678", "m").unwrap(), 2);
 }
 
@@ -60,7 +78,14 @@ async fn cohere_chat_roundtrip_and_errors() {
     let r = p.chat(request("command")).await.unwrap();
     assert_eq!(r.content, "cohere out");
     assert_eq!(r.finish_reason, FinishReason::Length);
-    assert_eq!((r.usage.prompt_tokens, r.usage.completion_tokens, r.usage.total_tokens), (6, 9, 15));
+    assert_eq!(
+        (
+            r.usage.prompt_tokens,
+            r.usage.completion_tokens,
+            r.usage.total_tokens
+        ),
+        (6, 9, 15)
+    );
     m.assert_async().await;
     no_stream_err(p.chat_stream(request("command")).await.err());
     assert!(p.health_check().await.unwrap());
@@ -71,7 +96,14 @@ async fn cohere_chat_roundtrip_and_errors() {
         .with_body(json!({"generations": [{"text": "t"}], "meta": {"billed_units": {"input_tokens": 0, "output_tokens": 0}}}).to_string())
         .create_async()
         .await;
-    assert_eq!(cohere(&server).chat(request("c")).await.unwrap().finish_reason, FinishReason::Stop);
+    assert_eq!(
+        cohere(&server)
+            .chat(request("c"))
+            .await
+            .unwrap()
+            .finish_reason,
+        FinishReason::Stop
+    );
 
     let mut server = Server::new_async().await;
     server
@@ -85,29 +117,58 @@ async fn cohere_chat_roundtrip_and_errors() {
     );
 
     let mut server = Server::new_async().await;
-    server.mock("POST", "/generate").with_status(400).with_body("bad").create_async().await;
-    assert!(matches!(cohere(&server).chat(request("c")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("400") && m.contains("bad")));
+    server
+        .mock("POST", "/generate")
+        .with_status(400)
+        .with_body("bad")
+        .create_async()
+        .await;
+    assert!(
+        matches!(cohere(&server).chat(request("c")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("400") && m.contains("bad"))
+    );
 
     let mut server = Server::new_async().await;
-    server.mock("POST", "/generate").with_body("{").create_async().await;
-    assert!(matches!(cohere(&server).chat(request("c")).await.unwrap_err(), ProviderError::ParseError(_)));
+    server
+        .mock("POST", "/generate")
+        .with_body("{")
+        .create_async()
+        .await;
+    assert!(matches!(
+        cohere(&server).chat(request("c")).await.unwrap_err(),
+        ProviderError::ParseError(_)
+    ));
 
-    let dead = CohereProvider::new("test-key".into(), vec![]).unwrap().with_base_url("http://127.0.0.1:1");
-    assert!(matches!(dead.chat(request("c")).await.unwrap_err(), ProviderError::NetworkError(_)));
+    let dead = CohereProvider::new("test-key".into(), vec![])
+        .unwrap()
+        .with_base_url("http://127.0.0.1:1");
+    assert!(matches!(
+        dead.chat(request("c")).await.unwrap_err(),
+        ProviderError::NetworkError(_)
+    ));
 }
 
 // ---------------- Together ----------------
 
 fn together(server: &Server) -> TogetherProvider {
-    TogetherProvider::new("test-key".into(), vec![]).unwrap().with_base_url(server.url())
+    TogetherProvider::new("test-key".into(), vec![])
+        .unwrap()
+        .with_base_url(server.url())
 }
 
 #[test]
 fn together_construction_and_info() {
-    assert!(matches!(TogetherProvider::new(String::new(), vec![]), Err(ProviderError::ConfigError(_))));
+    assert!(matches!(
+        TogetherProvider::new(String::new(), vec![]),
+        Err(ProviderError::ConfigError(_))
+    ));
     let p = TogetherProvider::with_default_models("test-key".into()).unwrap();
     assert_eq!((p.id(), p.name()), ("together", "Together AI"));
-    assert_eq!(p.models().len(), ricecoder_providers::global_registry().get_provider_models("together").len());
+    assert_eq!(
+        p.models().len(),
+        ricecoder_providers::global_registry()
+            .get_provider_models("together")
+            .len()
+    );
     assert!(p.count_tokens("hello world", "m").unwrap() > 0);
 }
 
@@ -131,7 +192,10 @@ async fn together_chat_roundtrip_defaults_and_errors() {
     req.max_tokens = None;
     req.temperature = None;
     let r = p.chat(req).await.unwrap();
-    assert_eq!((r.content.as_str(), r.finish_reason, r.usage.total_tokens), ("together out", FinishReason::Length, 3));
+    assert_eq!(
+        (r.content.as_str(), r.finish_reason, r.usage.total_tokens),
+        ("together out", FinishReason::Length, 3)
+    );
     m.assert_async().await;
     no_stream_err(p.chat_stream(request("tg")).await.err());
     assert!(p.health_check().await.unwrap());
@@ -143,7 +207,14 @@ async fn together_chat_roundtrip_defaults_and_errors() {
         .with_body(json!({"choices": [{"text": "t", "finish_reason": "stop"}], "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}).to_string())
         .create_async()
         .await;
-    assert_eq!(together(&server).chat(request("tg")).await.unwrap().finish_reason, FinishReason::Stop);
+    assert_eq!(
+        together(&server)
+            .chat(request("tg"))
+            .await
+            .unwrap()
+            .finish_reason,
+        FinishReason::Stop
+    );
     m.assert_async().await;
 
     let mut server = Server::new_async().await;
@@ -158,27 +229,56 @@ async fn together_chat_roundtrip_defaults_and_errors() {
     );
 
     let mut server = Server::new_async().await;
-    server.mock("POST", "/inference").with_status(500).with_body("boom").create_async().await;
-    assert!(matches!(together(&server).chat(request("tg")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("500") && m.contains("boom")));
+    server
+        .mock("POST", "/inference")
+        .with_status(500)
+        .with_body("boom")
+        .create_async()
+        .await;
+    assert!(
+        matches!(together(&server).chat(request("tg")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("500") && m.contains("boom"))
+    );
     let mut server = Server::new_async().await;
-    server.mock("POST", "/inference").with_body("x").create_async().await;
-    assert!(matches!(together(&server).chat(request("tg")).await.unwrap_err(), ProviderError::ParseError(_)));
-    let dead = TogetherProvider::new("test-key".into(), vec![]).unwrap().with_base_url("http://127.0.0.1:1");
-    assert!(matches!(dead.chat(request("tg")).await.unwrap_err(), ProviderError::NetworkError(_)));
+    server
+        .mock("POST", "/inference")
+        .with_body("x")
+        .create_async()
+        .await;
+    assert!(matches!(
+        together(&server).chat(request("tg")).await.unwrap_err(),
+        ProviderError::ParseError(_)
+    ));
+    let dead = TogetherProvider::new("test-key".into(), vec![])
+        .unwrap()
+        .with_base_url("http://127.0.0.1:1");
+    assert!(matches!(
+        dead.chat(request("tg")).await.unwrap_err(),
+        ProviderError::NetworkError(_)
+    ));
 }
 
 // ---------------- Replicate ----------------
 
 fn replicate(server: &Server) -> ReplicateProvider {
-    ReplicateProvider::new("test-key".into(), vec![]).unwrap().with_base_url(server.url())
+    ReplicateProvider::new("test-key".into(), vec![])
+        .unwrap()
+        .with_base_url(server.url())
 }
 
 #[test]
 fn replicate_construction_and_info() {
-    assert!(matches!(ReplicateProvider::new(String::new(), vec![]), Err(ProviderError::ConfigError(_))));
+    assert!(matches!(
+        ReplicateProvider::new(String::new(), vec![]),
+        Err(ProviderError::ConfigError(_))
+    ));
     let p = ReplicateProvider::with_default_models("test-key".into()).unwrap();
     assert_eq!((p.id(), p.name()), ("replicate", "Replicate"));
-    assert_eq!(p.models().len(), ricecoder_providers::global_registry().get_provider_models("replicate").len());
+    assert_eq!(
+        p.models().len(),
+        ricecoder_providers::global_registry()
+            .get_provider_models("replicate")
+            .len()
+    );
     assert_eq!(p.count_tokens("abcdefgh", "m").unwrap(), 2);
 }
 
@@ -206,18 +306,41 @@ async fn replicate_chat_roundtrip_and_errors() {
 
     for body in [json!({"output": null}), json!({"output": []})] {
         let mut server = Server::new_async().await;
-        server.mock("POST", Matcher::Any).with_body(body.to_string()).create_async().await;
+        server
+            .mock("POST", Matcher::Any)
+            .with_body(body.to_string())
+            .create_async()
+            .await;
         assert_eq!(
             replicate(&server).chat(request("a/b")).await.unwrap_err(),
             ProviderError::ProviderError("No content in Replicate response".into())
         );
     }
     let mut server = Server::new_async().await;
-    server.mock("POST", Matcher::Any).with_status(422).with_body("invalid").create_async().await;
-    assert!(matches!(replicate(&server).chat(request("a/b")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("422") && m.contains("invalid")));
+    server
+        .mock("POST", Matcher::Any)
+        .with_status(422)
+        .with_body("invalid")
+        .create_async()
+        .await;
+    assert!(
+        matches!(replicate(&server).chat(request("a/b")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("422") && m.contains("invalid"))
+    );
     let mut server = Server::new_async().await;
-    server.mock("POST", Matcher::Any).with_body("zzz").create_async().await;
-    assert!(matches!(replicate(&server).chat(request("a/b")).await.unwrap_err(), ProviderError::ParseError(_)));
-    let dead = ReplicateProvider::new("test-key".into(), vec![]).unwrap().with_base_url("http://127.0.0.1:1");
-    assert!(matches!(dead.chat(request("a/b")).await.unwrap_err(), ProviderError::NetworkError(_)));
+    server
+        .mock("POST", Matcher::Any)
+        .with_body("zzz")
+        .create_async()
+        .await;
+    assert!(matches!(
+        replicate(&server).chat(request("a/b")).await.unwrap_err(),
+        ProviderError::ParseError(_)
+    ));
+    let dead = ReplicateProvider::new("test-key".into(), vec![])
+        .unwrap()
+        .with_base_url("http://127.0.0.1:1");
+    assert!(matches!(
+        dead.chat(request("a/b")).await.unwrap_err(),
+        ProviderError::NetworkError(_)
+    ));
 }

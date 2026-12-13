@@ -132,10 +132,7 @@ impl Provider for ReplicateProvider {
             },
         };
 
-        let url = format!(
-            "{}/models/{}/predictions",
-            self.base_url, request.model
-        );
+        let url = format!("{}/models/{}/predictions", self.base_url, request.model);
 
         let response = self
             .client

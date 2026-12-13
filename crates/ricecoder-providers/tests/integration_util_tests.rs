@@ -44,20 +44,35 @@ fn display_names_and_info_string() {
 
 #[test]
 fn validation_checks_provider_then_model() {
-    let ok = ProviderIntegration::with_provider(Some("anthropic".into()), Some("claude-3-haiku".into()));
+    let ok =
+        ProviderIntegration::with_provider(Some("anthropic".into()), Some("claude-3-haiku".into()));
     ok.validate().unwrap();
-    ProviderIntegration::with_provider(Some("ollama".into()), None).validate().unwrap();
+    ProviderIntegration::with_provider(Some("ollama".into()), None)
+        .validate()
+        .unwrap();
 
     let bad_provider = ProviderIntegration::with_provider(Some("nope".into()), Some("x".into()));
-    assert_eq!(bad_provider.validate().unwrap_err(), ProviderError::NotFound("nope".into()));
+    assert_eq!(
+        bad_provider.validate().unwrap_err(),
+        ProviderError::NotFound("nope".into())
+    );
     let bad_model = ProviderIntegration::with_provider(Some("openai".into()), Some("gpt-9".into()));
-    assert_eq!(bad_model.validate().unwrap_err(), ProviderError::InvalidModel("gpt-9".into()));
+    assert_eq!(
+        bad_model.validate().unwrap_err(),
+        ProviderError::InvalidModel("gpt-9".into())
+    );
 
     for p in ProviderIntegration::available_providers() {
-        assert!(!ProviderIntegration::available_models_for_provider(p).is_empty(), "{p}");
+        assert!(
+            !ProviderIntegration::available_models_for_provider(p).is_empty(),
+            "{p}"
+        );
     }
     assert!(ProviderIntegration::available_models_for_provider("nope").is_empty());
-    assert_eq!(ProviderIntegration::available_models_for_provider("google"), ["gemini-pro", "palm-2"]);
+    assert_eq!(
+        ProviderIntegration::available_models_for_provider("google"),
+        ["gemini-pro", "palm-2"]
+    );
 }
 
 #[test]
@@ -79,5 +94,9 @@ fn streaming_toggle_handler_and_clone() {
     assert_eq!(c.provider(), Some("zen"));
     assert!(!c.is_streaming_enabled());
     c.handle_token("ignored".into());
-    assert_eq!(seen.lock().unwrap().len(), 2, "clones do not carry the stream handler");
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        2,
+        "clones do not carry the stream handler"
+    );
 }

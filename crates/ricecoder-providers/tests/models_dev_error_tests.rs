@@ -2,7 +2,10 @@
 
 mod common;
 
-use std::{net::TcpListener, time::{Duration, SystemTime}};
+use std::{
+    net::TcpListener,
+    time::{Duration, SystemTime},
+};
 
 use common::model;
 use mockito::Server;
@@ -41,9 +44,26 @@ async fn fetch_converts_models_and_sends_user_agent() {
     let models = f.fetch().await.unwrap();
     m.assert_async().await;
     assert_eq!(models.len(), 2);
-    assert_eq!((models[0].id.as_str(), models[0].provider.as_str(), models[0].context_window), ("a", "p1", 1000));
-    assert_eq!(models[0].capabilities, [Capability::Chat, Capability::Vision]);
-    assert_eq!(models[1].capabilities, [Capability::FunctionCalling, Capability::Streaming, Capability::Code]);
+    assert_eq!(
+        (
+            models[0].id.as_str(),
+            models[0].provider.as_str(),
+            models[0].context_window
+        ),
+        ("a", "p1", 1000)
+    );
+    assert_eq!(
+        models[0].capabilities,
+        [Capability::Chat, Capability::Vision]
+    );
+    assert_eq!(
+        models[1].capabilities,
+        [
+            Capability::FunctionCalling,
+            Capability::Streaming,
+            Capability::Code
+        ]
+    );
     assert!(models.iter().all(|m| m.pricing.is_none() && !m.is_free));
 }
 
@@ -51,18 +71,33 @@ async fn fetch_converts_models_and_sends_user_agent() {
 async fn fetch_errors_map_to_network_and_serialization() {
     let dir = tempfile::tempdir().unwrap();
     let mut server = Server::new_async().await;
-    server.mock("GET", "/bad").with_body("[]").create_async().await;
+    server
+        .mock("GET", "/bad")
+        .with_body("[]")
+        .create_async()
+        .await;
     let f = fetcher(&dir).with_api_url(format!("{}/bad", server.url()));
-    assert!(matches!(f.fetch().await.unwrap_err(), ProviderError::SerializationError(_)));
+    assert!(matches!(
+        f.fetch().await.unwrap_err(),
+        ProviderError::SerializationError(_)
+    ));
 
     let dead = fetcher(&dir).with_api_url("http://127.0.0.1:1/api.json");
-    assert!(matches!(dead.fetch().await.unwrap_err(), ProviderError::NetworkError(_)));
+    assert!(matches!(
+        dead.fetch().await.unwrap_err(),
+        ProviderError::NetworkError(_)
+    ));
 }
 
 #[tokio::test]
 async fn fetch_with_cache_writes_then_serves_from_cache() {
     let mut server = Server::new_async().await;
-    let m = server.mock("GET", "/api.json").with_body(api_body()).expect(1).create_async().await;
+    let m = server
+        .mock("GET", "/api.json")
+        .with_body(api_body())
+        .expect(1)
+        .create_async()
+        .await;
     let dir = tempfile::tempdir().unwrap();
     let f = fetcher(&dir).with_api_url(format!("{}/api.json", server.url()));
     assert!(f.get_cached().is_none());
@@ -75,7 +110,11 @@ async fn fetch_with_cache_writes_then_serves_from_cache() {
 #[tokio::test]
 async fn fetch_with_cache_survives_unwritable_cache() {
     let mut server = Server::new_async().await;
-    server.mock("GET", "/api.json").with_body(api_body()).create_async().await;
+    server
+        .mock("GET", "/api.json")
+        .with_body(api_body())
+        .create_async()
+        .await;
     let dir = tempfile::tempdir().unwrap();
     let f = ModelsFetcher::with_cache_path(dir.path().join("missing-dir/models.json"))
         .unwrap()
@@ -95,8 +134,15 @@ fn cache_roundtrip_expiry_and_corruption() {
     let got = f.get_cached().unwrap();
     assert_eq!((got.len(), got[0].id.as_str()), (1, "x"));
 
-    let stale = ModelsDevCache { models: vec![model("old", "p")], fetched_at: SystemTime::now() - Duration::from_secs(25 * 3600) };
-    std::fs::write(dir.path().join("models.json"), serde_json::to_string(&stale).unwrap()).unwrap();
+    let stale = ModelsDevCache {
+        models: vec![model("old", "p")],
+        fetched_at: SystemTime::now() - Duration::from_secs(25 * 3600),
+    };
+    std::fs::write(
+        dir.path().join("models.json"),
+        serde_json::to_string(&stale).unwrap(),
+    )
+    .unwrap();
     assert!(f.get_cached().is_none(), "expired");
 
     std::fs::write(dir.path().join("models.json"), "{ not json").unwrap();
@@ -105,7 +151,9 @@ fn cache_roundtrip_expiry_and_corruption() {
     // a directory where the cache file should be is unreadable
     let blocked = ModelsFetcher::with_cache_path(dir.path().to_path_buf()).unwrap();
     assert!(blocked.get_cached().is_none());
-    assert!(matches!(blocked.save_cache(&[]).unwrap_err(), ProviderError::ConfigError(m) if m.contains("write cache")));
+    assert!(
+        matches!(blocked.save_cache(&[]).unwrap_err(), ProviderError::ConfigError(m) if m.contains("write cache"))
+    );
 }
 
 #[test]
@@ -114,18 +162,35 @@ fn merge_prefers_local_and_keeps_both_sides() {
     api_a.name = "API".into();
     let mut local = model("shared", "local");
     local.name = "LOCAL".into();
-    let merged = ModelsFetcher::merge_models(vec![api_a, model("api-only", "api")], vec![local, model("local-only", "local")]);
+    let merged = ModelsFetcher::merge_models(
+        vec![api_a, model("api-only", "api")],
+        vec![local, model("local-only", "local")],
+    );
     assert_eq!(merged.len(), 3);
-    assert_eq!(merged.iter().find(|m| m.id == "shared").unwrap().name, "LOCAL");
-    assert!(merged.iter().any(|m| m.id == "api-only") && merged.iter().any(|m| m.id == "local-only"));
+    assert_eq!(
+        merged.iter().find(|m| m.id == "shared").unwrap().name,
+        "LOCAL"
+    );
+    assert!(
+        merged.iter().any(|m| m.id == "api-only") && merged.iter().any(|m| m.id == "local-only")
+    );
 }
 
 #[test]
 fn response_types_deserialize_with_defaults() {
     let r: ModelsDevResponse = serde_json::from_str(&api_body()).unwrap();
-    assert_eq!((r.models[0].status.as_str(), r.models[0].experimental), ("", false));
-    assert_eq!((r.models[1].status.as_str(), r.models[1].experimental), ("beta", true));
-    let m: ModelsDevModel = serde_json::from_value(json!({"id":"i","name":"n","provider":"p","context_window":1,"capabilities":[]})).unwrap();
+    assert_eq!(
+        (r.models[0].status.as_str(), r.models[0].experimental),
+        ("", false)
+    );
+    assert_eq!(
+        (r.models[1].status.as_str(), r.models[1].experimental),
+        ("beta", true)
+    );
+    let m: ModelsDevModel = serde_json::from_value(
+        json!({"id":"i","name":"n","provider":"p","context_window":1,"capabilities":[]}),
+    )
+    .unwrap();
     assert!(m.capabilities.is_empty());
 }
 
@@ -153,27 +218,65 @@ fn serde_error_converts_to_serialization_error() {
 #[tokio::test]
 async fn reqwest_errors_map_by_kind() {
     let connect = reqwest::get("http://127.0.0.1:1/").await.unwrap_err();
-    assert!(matches!(ProviderError::from(connect), ProviderError::NetworkError(_)));
+    assert!(matches!(
+        ProviderError::from(connect),
+        ProviderError::NetworkError(_)
+    ));
 
     // accepts TCP connections in the backlog but never answers
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/", silent.local_addr().unwrap());
-    let client = reqwest::Client::builder().timeout(Duration::from_millis(100)).build().unwrap();
+    let client = reqwest::Client::builder()
+        .timeout(Duration::from_millis(100))
+        .build()
+        .unwrap();
     let timeout = client.get(url).send().await.unwrap_err();
-    assert_eq!(ProviderError::from(timeout), ProviderError::ProviderError("Request timeout".into()));
+    assert_eq!(
+        ProviderError::from(timeout),
+        ProviderError::ProviderError("Request timeout".into())
+    );
 
     let mut server = Server::new_async().await;
-    server.mock("GET", "/").with_body("not json").create_async().await;
-    let decode = reqwest::get(server.url()).await.unwrap().json::<serde_json::Value>().await.unwrap_err();
-    assert!(matches!(ProviderError::from(decode), ProviderError::ProviderError(m) if m != "Request timeout"));
+    server
+        .mock("GET", "/")
+        .with_body("not json")
+        .create_async()
+        .await;
+    let decode = reqwest::get(server.url())
+        .await
+        .unwrap()
+        .json::<serde_json::Value>()
+        .await
+        .unwrap_err();
+    assert!(
+        matches!(ProviderError::from(decode), ProviderError::ProviderError(m) if m != "Request timeout")
+    );
 }
 
 #[test]
 fn error_display_messages() {
-    assert_eq!(ProviderError::AuthError.to_string(), "Authentication failed");
-    assert_eq!(ProviderError::RateLimited(7).to_string(), "Rate limited, retry after 7 seconds");
-    assert_eq!(ProviderError::ContextTooLarge(10, 5).to_string(), "Context too large: 10 tokens, max 5");
-    assert_eq!(ProviderError::NotFound("x".into()).to_string(), "Provider not found: x");
-    assert_eq!(ProviderError::ModelNotAvailable("m".into()).to_string(), "Model not available: m");
-    assert_eq!(ProviderError::Internal("i".into()).to_string(), "Internal error: i");
+    assert_eq!(
+        ProviderError::AuthError.to_string(),
+        "Authentication failed"
+    );
+    assert_eq!(
+        ProviderError::RateLimited(7).to_string(),
+        "Rate limited, retry after 7 seconds"
+    );
+    assert_eq!(
+        ProviderError::ContextTooLarge(10, 5).to_string(),
+        "Context too large: 10 tokens, max 5"
+    );
+    assert_eq!(
+        ProviderError::NotFound("x".into()).to_string(),
+        "Provider not found: x"
+    );
+    assert_eq!(
+        ProviderError::ModelNotAvailable("m".into()).to_string(),
+        "Model not available: m"
+    );
+    assert_eq!(
+        ProviderError::Internal("i".into()).to_string(),
+        "Internal error: i"
+    );
 }

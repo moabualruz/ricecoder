@@ -25,8 +25,14 @@ fn request(model: &str) -> ChatRequest {
     ChatRequest {
         model: model.to_string(),
         messages: vec![
-            Message { role: "system".into(), content: "be brief".into() },
-            Message { role: "user".into(), content: "hello".into() },
+            Message {
+                role: "system".into(),
+                content: "be brief".into(),
+            },
+            Message {
+                role: "user".into(),
+                content: "hello".into(),
+            },
         ],
         temperature: Some(0.25),
         max_tokens: Some(77),
@@ -41,8 +47,12 @@ async fn collect(s: ricecoder_providers::provider::ChatStream) -> Vec<String> {
 // ---------------- OpenAI ----------------
 
 fn openai(server: &Server) -> OpenAiProvider {
-    OpenAiProvider::with_base_url("test-key".into(), server.url(), vec![model("gpt-x", "openai")])
-        .unwrap()
+    OpenAiProvider::with_base_url(
+        "test-key".into(),
+        server.url(),
+        vec![model("gpt-x", "openai")],
+    )
+    .unwrap()
 }
 
 #[test]
@@ -61,7 +71,12 @@ fn openai_construction_and_info() {
         Err(ProviderError::InvalidModel("other".into()))
     );
     let d = OpenAiProvider::with_default_models("test-key".into()).unwrap();
-    assert_eq!(d.models().len(), ricecoder_providers::global_registry().get_provider_models("openai").len());
+    assert_eq!(
+        d.models().len(),
+        ricecoder_providers::global_registry()
+            .get_provider_models("openai")
+            .len()
+    );
 }
 
 #[tokio::test]
@@ -89,13 +104,24 @@ async fn openai_chat_request_shape_and_response() {
     assert_eq!(r.content, "ok");
     assert_eq!(r.model, "gpt-x");
     assert_eq!(r.finish_reason, FinishReason::Length);
-    assert_eq!((r.usage.prompt_tokens, r.usage.completion_tokens, r.usage.total_tokens), (4, 6, 10));
+    assert_eq!(
+        (
+            r.usage.prompt_tokens,
+            r.usage.completion_tokens,
+            r.usage.total_tokens
+        ),
+        (4, 6, 10)
+    );
     m.assert_async().await;
 }
 
 #[tokio::test]
 async fn openai_finish_reason_mapping_and_empty_choices() {
-    for (raw, expected) in [("stop", FinishReason::Stop), ("error", FinishReason::Error), ("weird", FinishReason::Stop)] {
+    for (raw, expected) in [
+        ("stop", FinishReason::Stop),
+        ("error", FinishReason::Error),
+        ("weird", FinishReason::Stop),
+    ] {
         let mut server = Server::new_async().await;
         server
             .mock("POST", "/chat/completions")
@@ -105,7 +131,14 @@ async fn openai_finish_reason_mapping_and_empty_choices() {
             }).to_string())
             .create_async()
             .await;
-        assert_eq!(openai(&server).chat(request("gpt-x")).await.unwrap().finish_reason, expected);
+        assert_eq!(
+            openai(&server)
+                .chat(request("gpt-x"))
+                .await
+                .unwrap()
+                .finish_reason,
+            expected
+        );
     }
     let mut server = Server::new_async().await;
     server
@@ -121,25 +154,55 @@ async fn openai_finish_reason_mapping_and_empty_choices() {
 
 #[tokio::test]
 async fn openai_error_mapping() {
-    for (status, expected) in [(401usize, ProviderError::AuthError), (429, ProviderError::RateLimited(60))] {
+    for (status, expected) in [
+        (401usize, ProviderError::AuthError),
+        (429, ProviderError::RateLimited(60)),
+    ] {
         let mut server = Server::new_async().await;
-        server.mock("POST", "/chat/completions").with_status(status).expect(2).create_async().await;
+        server
+            .mock("POST", "/chat/completions")
+            .with_status(status)
+            .expect(2)
+            .create_async()
+            .await;
         let p = openai(&server);
         assert_eq!(p.chat(request("gpt-x")).await.unwrap_err(), expected);
-        assert_eq!(p.chat_stream(request("gpt-x")).await.err().unwrap(), expected);
+        assert_eq!(
+            p.chat_stream(request("gpt-x")).await.err().unwrap(),
+            expected
+        );
     }
     let mut server = Server::new_async().await;
-    server.mock("POST", "/chat/completions").with_status(502).expect(2).create_async().await;
+    server
+        .mock("POST", "/chat/completions")
+        .with_status(502)
+        .expect(2)
+        .create_async()
+        .await;
     let p = openai(&server);
-    assert!(matches!(p.chat(request("gpt-x")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("502")));
-    assert!(matches!(p.chat_stream(request("gpt-x")).await.err().unwrap(), ProviderError::ProviderError(m) if m.contains("502")));
+    assert!(
+        matches!(p.chat(request("gpt-x")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("502"))
+    );
+    assert!(
+        matches!(p.chat_stream(request("gpt-x")).await.err().unwrap(), ProviderError::ProviderError(m) if m.contains("502"))
+    );
 
     let p = openai(&server);
-    assert_eq!(p.chat(request("nope")).await.unwrap_err(), ProviderError::InvalidModel("nope".into()));
-    assert_eq!(p.chat_stream(request("nope")).await.err().unwrap(), ProviderError::InvalidModel("nope".into()));
+    assert_eq!(
+        p.chat(request("nope")).await.unwrap_err(),
+        ProviderError::InvalidModel("nope".into())
+    );
+    assert_eq!(
+        p.chat_stream(request("nope")).await.err().unwrap(),
+        ProviderError::InvalidModel("nope".into())
+    );
 
     let mut server = Server::new_async().await;
-    server.mock("POST", "/chat/completions").with_body("not-json").create_async().await;
+    server
+        .mock("POST", "/chat/completions")
+        .with_body("not-json")
+        .create_async()
+        .await;
     assert!(openai(&server).chat(request("gpt-x")).await.is_err());
 }
 
@@ -154,7 +217,9 @@ data: {\"choices\":[]}\n\n\
 data: [DONE]\n\n";
     let m = server
         .mock("POST", "/chat/completions")
-        .match_body(Matcher::PartialJson(json!({"stream": true, "model": "gpt-x"})))
+        .match_body(Matcher::PartialJson(
+            json!({"stream": true, "model": "gpt-x"}),
+        ))
         .with_body(sse)
         .create_async()
         .await;
@@ -177,7 +242,11 @@ async fn openai_health_check() {
 
     for (status, ok) in [(500usize, Some(false)), (401, None)] {
         let mut server = Server::new_async().await;
-        server.mock("GET", "/models").with_status(status).create_async().await;
+        server
+            .mock("GET", "/models")
+            .with_status(status)
+            .create_async()
+            .await;
         let r = openai(&server).health_check().await;
         match ok {
             Some(v) => assert_eq!(r.unwrap(), v),
@@ -189,19 +258,36 @@ async fn openai_health_check() {
 // ---------------- Anthropic ----------------
 
 fn anthropic(server: &Server) -> AnthropicProvider {
-    AnthropicProvider::with_base_url("test-key".into(), server.url(), vec![model("claude-x", "anthropic")]).unwrap()
+    AnthropicProvider::with_base_url(
+        "test-key".into(),
+        server.url(),
+        vec![model("claude-x", "anthropic")],
+    )
+    .unwrap()
 }
 
 #[test]
 fn anthropic_construction_and_info() {
-    assert!(matches!(AnthropicProvider::new(String::new(), vec![]), Err(ProviderError::ConfigError(_))));
+    assert!(matches!(
+        AnthropicProvider::new(String::new(), vec![]),
+        Err(ProviderError::ConfigError(_))
+    ));
     assert!(AnthropicProvider::with_base_url(String::new(), "http://x".into(), vec![]).is_err());
-    let p = AnthropicProvider::new("test-key".into(), vec![model("claude-x", "anthropic")]).unwrap();
+    let p =
+        AnthropicProvider::new("test-key".into(), vec![model("claude-x", "anthropic")]).unwrap();
     assert_eq!((p.id(), p.name()), ("anthropic", "Anthropic"));
     assert!(p.count_tokens("some text", "claude-x").unwrap() > 0);
-    assert_eq!(p.count_tokens("x", "z"), Err(ProviderError::InvalidModel("z".into())));
+    assert_eq!(
+        p.count_tokens("x", "z"),
+        Err(ProviderError::InvalidModel("z".into()))
+    );
     let d = AnthropicProvider::with_default_models("test-key".into()).unwrap();
-    assert_eq!(d.models().len(), ricecoder_providers::global_registry().get_provider_models("anthropic").len());
+    assert_eq!(
+        d.models().len(),
+        ricecoder_providers::global_registry()
+            .get_provider_models("anthropic")
+            .len()
+    );
 }
 
 #[tokio::test]
@@ -225,7 +311,14 @@ async fn anthropic_chat_request_shape_and_response() {
     let r = anthropic(&server).chat(request("claude-x")).await.unwrap();
     assert_eq!(r.content, "answer");
     assert_eq!(r.finish_reason, FinishReason::Length);
-    assert_eq!((r.usage.prompt_tokens, r.usage.completion_tokens, r.usage.total_tokens), (5, 7, 12));
+    assert_eq!(
+        (
+            r.usage.prompt_tokens,
+            r.usage.completion_tokens,
+            r.usage.total_tokens
+        ),
+        (5, 7, 12)
+    );
     m.assert_async().await;
 }
 
@@ -248,31 +341,63 @@ async fn anthropic_default_max_tokens_and_stop_reasons() {
     let mut server = Server::new_async().await;
     server
         .mock("POST", "/messages")
-        .with_body(json!({"content": [], "usage": {"input_tokens": 1, "output_tokens": 1}}).to_string())
+        .with_body(
+            json!({"content": [], "usage": {"input_tokens": 1, "output_tokens": 1}}).to_string(),
+        )
         .create_async()
         .await;
     assert_eq!(
-        anthropic(&server).chat(request("claude-x")).await.unwrap_err(),
+        anthropic(&server)
+            .chat(request("claude-x"))
+            .await
+            .unwrap_err(),
         ProviderError::ProviderError("No content in response".into())
     );
 }
 
 #[tokio::test]
 async fn anthropic_error_mapping() {
-    for (status, expected) in [(401usize, ProviderError::AuthError), (429, ProviderError::RateLimited(60))] {
+    for (status, expected) in [
+        (401usize, ProviderError::AuthError),
+        (429, ProviderError::RateLimited(60)),
+    ] {
         let mut server = Server::new_async().await;
-        server.mock("POST", "/messages").with_status(status).expect(2).create_async().await;
+        server
+            .mock("POST", "/messages")
+            .with_status(status)
+            .expect(2)
+            .create_async()
+            .await;
         let p = anthropic(&server);
         assert_eq!(p.chat(request("claude-x")).await.unwrap_err(), expected);
-        assert_eq!(p.chat_stream(request("claude-x")).await.err().unwrap(), expected);
+        assert_eq!(
+            p.chat_stream(request("claude-x")).await.err().unwrap(),
+            expected
+        );
     }
     let mut server = Server::new_async().await;
-    server.mock("POST", "/messages").with_status(500).expect(2).create_async().await;
+    server
+        .mock("POST", "/messages")
+        .with_status(500)
+        .expect(2)
+        .create_async()
+        .await;
     let p = anthropic(&server);
-    assert!(matches!(p.chat(request("claude-x")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("500")));
-    assert!(matches!(p.chat_stream(request("claude-x")).await.err().unwrap(), ProviderError::ProviderError(_)));
-    assert_eq!(p.chat(request("bad")).await.unwrap_err(), ProviderError::InvalidModel("bad".into()));
-    assert_eq!(p.chat_stream(request("bad")).await.err().unwrap(), ProviderError::InvalidModel("bad".into()));
+    assert!(
+        matches!(p.chat(request("claude-x")).await.unwrap_err(), ProviderError::ProviderError(m) if m.contains("500"))
+    );
+    assert!(matches!(
+        p.chat_stream(request("claude-x")).await.err().unwrap(),
+        ProviderError::ProviderError(_)
+    ));
+    assert_eq!(
+        p.chat(request("bad")).await.unwrap_err(),
+        ProviderError::InvalidModel("bad".into())
+    );
+    assert_eq!(
+        p.chat_stream(request("bad")).await.err().unwrap(),
+        ProviderError::InvalidModel("bad".into())
+    );
 }
 
 #[tokio::test]
@@ -291,7 +416,10 @@ data: [DONE]\n";
         .with_body(sse)
         .create_async()
         .await;
-    let s = anthropic(&server).chat_stream(request("claude-x")).await.unwrap();
+    let s = anthropic(&server)
+        .chat_stream(request("claude-x"))
+        .await
+        .unwrap();
     assert_eq!(collect(s).await, vec!["Hi", " there"]);
     m.assert_async().await;
 }
@@ -309,9 +437,20 @@ async fn anthropic_health_check() {
     assert!(anthropic(&server).health_check().await.unwrap());
     m.assert_async().await;
     let mut server = Server::new_async().await;
-    server.mock("GET", "/models").with_status(401).create_async().await;
-    assert_eq!(anthropic(&server).health_check().await.unwrap_err(), ProviderError::AuthError);
+    server
+        .mock("GET", "/models")
+        .with_status(401)
+        .create_async()
+        .await;
+    assert_eq!(
+        anthropic(&server).health_check().await.unwrap_err(),
+        ProviderError::AuthError
+    );
     let mut server = Server::new_async().await;
-    server.mock("GET", "/models").with_status(503).create_async().await;
+    server
+        .mock("GET", "/models")
+        .with_status(503)
+        .create_async()
+        .await;
     assert!(!anthropic(&server).health_check().await.unwrap());
 }

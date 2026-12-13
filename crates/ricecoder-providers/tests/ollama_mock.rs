@@ -7,7 +7,8 @@ use mockito::{Matcher, Server};
 use ricecoder_providers::{
     models::{ChatRequest, FinishReason, Message},
     provider::Provider,
-    providers::OllamaConfig, OllamaProvider, ProviderError,
+    providers::OllamaConfig,
+    OllamaProvider, ProviderError,
 };
 use serial_test::serial;
 
@@ -211,12 +212,23 @@ async fn chat_stream_parses_ndjson() {
         .create_async()
         .await;
     let p = OllamaProvider::new(server.url()).unwrap();
-    let items: Vec<_> = p.chat_stream(request("llama2")).await.unwrap().collect().await;
+    let items: Vec<_> = p
+        .chat_stream(request("llama2"))
+        .await
+        .unwrap()
+        .collect()
+        .await;
     assert_eq!(items.len(), 3);
     let first = items[0].as_ref().unwrap();
-    assert_eq!((first.content.as_str(), first.finish_reason), ("a", FinishReason::Error));
+    assert_eq!(
+        (first.content.as_str(), first.finish_reason),
+        ("a", FinishReason::Error)
+    );
     let second = items[1].as_ref().unwrap();
-    assert_eq!((second.content.as_str(), second.finish_reason), ("b", FinishReason::Stop));
+    assert_eq!(
+        (second.content.as_str(), second.finish_reason),
+        ("b", FinishReason::Stop)
+    );
     assert!(matches!(items[2], Err(ProviderError::ParseError(_))));
     m.assert_async().await;
 

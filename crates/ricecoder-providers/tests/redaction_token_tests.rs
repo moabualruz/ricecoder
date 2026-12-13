@@ -28,11 +28,20 @@ fn redacts_provider_key_formats() {
 fn redacts_assignments_headers_and_env_vars() {
     let f = RedactionFilter::default();
     assert_eq!(f.redact("api_key=abc123 next"), "api_key=[REDACTED] next");
-    assert_eq!(f.redact("API-KEY = abc123, rest"), "API-KEY=[REDACTED], rest");
+    assert_eq!(
+        f.redact("API-KEY = abc123, rest"),
+        "API-KEY=[REDACTED], rest"
+    );
     assert_eq!(f.redact("password=hunter2;x"), "password=[REDACTED];x");
     assert_eq!(f.redact("token=zzz"), "token=[REDACTED]");
-    assert_eq!(f.redact("curl -H 'Bearer abc.def-ghi'"), "curl -H 'Bearer [REDACTED]'");
-    assert_eq!(f.redact("authorization: basic-credential"), "Authorization: [REDACTED]");
+    assert_eq!(
+        f.redact("curl -H 'Bearer abc.def-ghi'"),
+        "curl -H 'Bearer [REDACTED]'"
+    );
+    assert_eq!(
+        f.redact("authorization: basic-credential"),
+        "Authorization: [REDACTED]"
+    );
     assert_eq!(
         f.redact("OPENAI_API_KEY=notarealvalue and GROQ_API_KEY = other"),
         "OPENAI_API_KEY=[REDACTED] and GROQ_API_KEY=[REDACTED]"
@@ -66,7 +75,10 @@ fn redacted_wrapper_hides_values_in_debug_and_display() {
     let secret = format!("token=abc {}", dummy("sk-"));
     let wrapped = Redacted(secret.clone());
     let dbg = format!("{wrapped:?}");
-    assert!(!dbg.contains("abc") && !dbg.contains(&dummy("sk-")), "{dbg}");
+    assert!(
+        !dbg.contains("abc") && !dbg.contains(&dummy("sk-")),
+        "{dbg}"
+    );
     assert!(dbg.contains("[REDACTED"));
     let shown = format!("{}", Redacted("api_key=zzz"));
     assert_eq!(shown, "api_key=[REDACTED]");

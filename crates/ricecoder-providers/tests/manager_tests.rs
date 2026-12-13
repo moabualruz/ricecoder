@@ -34,9 +34,18 @@ fn registry_register_lookup_and_remove() {
     assert_eq!(reg.provider_count(), 2);
     assert!(reg.has_provider("a") && !reg.has_provider("z"));
     assert_eq!(reg.get("a").unwrap().id(), "a");
-    assert_eq!(reg.get_by_name("Mock Provider").unwrap().name(), "Mock Provider");
-    assert_eq!(reg.get("z").err().unwrap(), ProviderError::NotFound("z".into()));
-    assert_eq!(reg.get_by_name("nope").err().unwrap(), ProviderError::NotFound("nope".into()));
+    assert_eq!(
+        reg.get_by_name("Mock Provider").unwrap().name(),
+        "Mock Provider"
+    );
+    assert_eq!(
+        reg.get("z").err().unwrap(),
+        ProviderError::NotFound("z".into())
+    );
+    assert_eq!(
+        reg.get_by_name("nope").err().unwrap(),
+        ProviderError::NotFound("nope".into())
+    );
     let mut ids = reg.list_provider_ids();
     ids.sort();
     assert_eq!(ids, ["a", "b"]);
@@ -47,7 +56,10 @@ fn registry_register_lookup_and_remove() {
     assert_eq!(reg.list_models("a").unwrap()[0].id, "a-model");
     assert!(reg.list_models("z").is_err());
     reg.unregister("a").unwrap();
-    assert_eq!(reg.unregister("a").unwrap_err(), ProviderError::NotFound("a".into()));
+    assert_eq!(
+        reg.unregister("a").unwrap_err(),
+        ProviderError::NotFound("a".into())
+    );
     assert_eq!(reg.provider_count(), 1);
 }
 
@@ -82,15 +94,22 @@ async fn health_cache_failure_modes() {
     // cached failure replays the same error
     assert_eq!(cache.check_health(&unhealthy).await.unwrap_err(), e);
 
-    let failing: Arc<dyn Provider> = MockProvider::new("f").health(Health::Err(ProviderError::AuthError)).arc();
+    let failing: Arc<dyn Provider> = MockProvider::new("f")
+        .health(Health::Err(ProviderError::AuthError))
+        .arc();
     match cache.check_health(&failing).await.unwrap_err() {
         ProviderError::ProviderError(m) => assert!(m.contains("Authentication failed")),
         other => panic!("{other:?}"),
     }
-    assert_eq!(cache.get_cached("f").await.unwrap().error.as_deref(), Some("Authentication failed"));
+    assert_eq!(
+        cache.get_cached("f").await.unwrap().error.as_deref(),
+        Some("Authentication failed")
+    );
 
     let hung: Arc<dyn Provider> = MockProvider::new("t").health(Health::Hang).arc();
-    let quick = HealthCheckCache::default().with_timeout(Duration::from_millis(20)).with_ttl(Duration::from_secs(1));
+    let quick = HealthCheckCache::default()
+        .with_timeout(Duration::from_millis(20))
+        .with_ttl(Duration::from_secs(1));
     assert_eq!(
         quick.check_health(&hung).await.unwrap_err(),
         ProviderError::ProviderError("Health check timeout".into())
@@ -106,11 +125,25 @@ async fn chat_success_records_metrics_cost_and_analytics() {
     let r = m.chat(request("p-model")).await.unwrap();
     assert_eq!(r.content, "ok");
     let metrics = m.performance_monitor().get_metrics("p").unwrap();
-    assert_eq!((metrics.total_requests, metrics.successful_requests, metrics.total_tokens), (1, 1, 1500));
+    assert_eq!(
+        (
+            metrics.total_requests,
+            metrics.successful_requests,
+            metrics.total_tokens
+        ),
+        (1, 1, 1500)
+    );
     // 1000 prompt tokens at 1.0/1k + 500 completion at 2.0/1k
-    assert!((metrics.total_cost - 2.0).abs() < 1e-9, "cost {}", metrics.total_cost);
+    assert!(
+        (metrics.total_cost - 2.0).abs() < 1e-9,
+        "cost {}",
+        metrics.total_cost
+    );
     let a = m.get_provider_analytics("p").unwrap();
-    assert_eq!((a.total_requests, a.successful_requests, a.total_tokens), (1, 1, 1500));
+    assert_eq!(
+        (a.total_requests, a.successful_requests, a.total_tokens),
+        (1, 1, 1500)
+    );
     assert_eq!(m.get_popular_providers(5), vec![("p".to_string(), 1)]);
     assert!(m.curator().get_reliability_tracker("p").is_some());
 }
@@ -118,7 +151,10 @@ async fn chat_success_records_metrics_cost_and_analytics() {
 #[tokio::test]
 async fn chat_retries_then_succeeds() {
     let p = MockProvider::new("p")
-        .scripted(vec![Err(ProviderError::NetworkError("down".into())), Ok(response("second"))])
+        .scripted(vec![
+            Err(ProviderError::NetworkError("down".into())),
+            Ok(response("second")),
+        ])
         .arc();
     let mut m = manager_with(vec![p.clone()], "p").with_retry_count(2);
     let r = m.chat(request("p-model")).await.unwrap();
@@ -128,12 +164,20 @@ async fn chat_retries_then_succeeds() {
 
 #[tokio::test]
 async fn chat_exhausts_retries_and_records_failure() {
-    let p = MockProvider::new("p").fallback(Err(ProviderError::RateLimited(5))).arc();
+    let p = MockProvider::new("p")
+        .fallback(Err(ProviderError::RateLimited(5)))
+        .arc();
     let mut m = manager_with(vec![p.clone()], "p").with_retry_count(1);
-    assert_eq!(m.chat(request("p-model")).await.unwrap_err(), ProviderError::RateLimited(5));
+    assert_eq!(
+        m.chat(request("p-model")).await.unwrap_err(),
+        ProviderError::RateLimited(5)
+    );
     assert_eq!(p.calls(), 2);
     let metrics = m.performance_monitor().get_metrics("p").unwrap();
-    assert_eq!((metrics.failed_requests, metrics.successful_requests), (1, 0));
+    assert_eq!(
+        (metrics.failed_requests, metrics.successful_requests),
+        (1, 0)
+    );
     let a = m.get_provider_analytics("p").unwrap();
     assert_eq!((a.failed_requests, a.total_tokens), (1, 0));
     assert_eq!(a.error_breakdown.get("request_failed"), Some(&1));
@@ -142,7 +186,9 @@ async fn chat_exhausts_retries_and_records_failure() {
 #[tokio::test]
 async fn chat_timeout_maps_to_provider_error() {
     let p = MockProvider::new("slow").hanging().arc();
-    let mut m = manager_with(vec![p.clone()], "slow").with_retry_count(0).with_timeout(Duration::from_millis(30));
+    let mut m = manager_with(vec![p.clone()], "slow")
+        .with_retry_count(0)
+        .with_timeout(Duration::from_millis(30));
     assert_eq!(
         m.chat(request("slow-model")).await.unwrap_err(),
         ProviderError::ProviderError("Request timeout".into())
@@ -153,23 +199,49 @@ async fn chat_timeout_maps_to_provider_error() {
 #[tokio::test]
 async fn chat_requires_default_provider() {
     let mut m = manager_with(vec![], "missing");
-    assert_eq!(m.chat(request("x")).await.unwrap_err(), ProviderError::NotFound("missing".into()));
+    assert_eq!(
+        m.chat(request("x")).await.unwrap_err(),
+        ProviderError::NotFound("missing".into())
+    );
     assert!(m.default_provider().is_err());
     assert!(m.chat_stream(request("x")).await.is_err());
 }
 
 #[tokio::test]
 async fn chat_with_explicit_provider_and_streams() {
-    let a = MockProvider::new("a").fallback(Ok(response("from a"))).arc();
-    let b = MockProvider::new("b").fallback(Ok(response("from b"))).arc();
+    let a = MockProvider::new("a")
+        .fallback(Ok(response("from a")))
+        .arc();
+    let b = MockProvider::new("b")
+        .fallback(Ok(response("from b")))
+        .arc();
     let mut m = manager_with(vec![a, b], "a").with_retry_count(0);
     let pb = m.get_provider("b").unwrap();
-    assert_eq!(m.chat_with_provider(&pb, request("b-model")).await.unwrap().content, "from b");
-    let default_stream: Vec<_> = m.chat_stream(request("a-model")).await.unwrap().collect().await;
+    assert_eq!(
+        m.chat_with_provider(&pb, request("b-model"))
+            .await
+            .unwrap()
+            .content,
+        "from b"
+    );
+    let default_stream: Vec<_> = m
+        .chat_stream(request("a-model"))
+        .await
+        .unwrap()
+        .collect()
+        .await;
     assert_eq!(default_stream[0].as_ref().unwrap().content, "from a");
-    let explicit: Vec<_> = m.chat_stream_with_provider(&pb, request("b-model")).await.unwrap().collect().await;
+    let explicit: Vec<_> = m
+        .chat_stream_with_provider(&pb, request("b-model"))
+        .await
+        .unwrap()
+        .collect()
+        .await;
     assert_eq!(explicit[0].as_ref().unwrap().content, "from b");
-    assert_eq!(m.get_provider("zz").err().unwrap(), ProviderError::NotFound("zz".into()));
+    assert_eq!(
+        m.get_provider("zz").err().unwrap(),
+        ProviderError::NotFound("zz".into())
+    );
     assert_eq!(m.default_provider().unwrap().id(), "a");
 }
 
@@ -182,7 +254,10 @@ async fn manager_health_checks_and_invalidation() {
     let m = manager_with(vec![ok.clone(), bad], "ok");
     assert!(m.health_check("ok").await.unwrap());
     assert!(m.health_check("bad").await.is_err());
-    assert!(matches!(m.health_check("none").await, Err(ProviderError::NotFound(_))));
+    assert!(matches!(
+        m.health_check("none").await,
+        Err(ProviderError::NotFound(_))
+    ));
     let mut all = m.health_check_all().await;
     all.sort_by(|a, b| a.0.cmp(&b.0));
     assert_eq!(all[0].0, "bad");
@@ -203,26 +278,46 @@ async fn manager_health_checks_and_invalidation() {
 
 #[test]
 fn provider_state_tracking_and_model_listing() {
-    let mut m = manager_with(vec![MockProvider::new("a").arc(), MockProvider::new("b").arc()], "a");
+    let mut m = manager_with(
+        vec![MockProvider::new("a").arc(), MockProvider::new("b").arc()],
+        "a",
+    );
     assert!(m.get_provider_status("a").is_none());
     m.update_provider_state("a", ConnectionState::Connected, None);
     m.update_provider_state("b", ConnectionState::Error, Some("boom".into()));
     m.update_provider_state("ghost", ConnectionState::Connected, None);
     let a = m.get_provider_status("a").unwrap();
-    assert_eq!((a.state, a.name.as_str(), a.models.len()), (ConnectionState::Connected, "Mock Provider", 1));
+    assert_eq!(
+        (a.state, a.name.as_str(), a.models.len()),
+        (ConnectionState::Connected, "Mock Provider", 1)
+    );
     assert!(a.last_checked.is_some() && a.error_message.is_none());
     let b = m.get_provider_status("b").unwrap();
-    assert_eq!((b.state, b.error_message.as_deref(), b.models.len()), (ConnectionState::Error, Some("boom"), 0));
+    assert_eq!(
+        (b.state, b.error_message.as_deref(), b.models.len()),
+        (ConnectionState::Error, Some("boom"), 0)
+    );
     let ghost = m.get_provider_status("ghost").unwrap();
     assert!(ghost.models.is_empty());
     assert_eq!(m.get_all_provider_statuses().len(), 3);
 
     // only connected providers contribute models
-    let ids: Vec<_> = m.get_available_models(None).into_iter().map(|x| x.id).collect();
+    let ids: Vec<_> = m
+        .get_available_models(None)
+        .into_iter()
+        .map(|x| x.id)
+        .collect();
     assert_eq!(ids, ["a-model"]);
-    assert!(m.get_available_models(Some(ModelFilter::new().with_criterion(ModelFilterCriteria::FreeOnly))).is_empty());
+    assert!(m
+        .get_available_models(Some(
+            ModelFilter::new().with_criterion(ModelFilterCriteria::FreeOnly)
+        ))
+        .is_empty());
     assert_eq!(
-        m.get_available_models(Some(ModelFilter::default().with_criterion(ModelFilterCriteria::Provider("a".into())))).len(),
+        m.get_available_models(Some(
+            ModelFilter::default().with_criterion(ModelFilterCriteria::Provider("a".into()))
+        ))
+        .len(),
         1
     );
 }
@@ -237,7 +332,10 @@ fn model_filter_criteria() {
     let paid = model("paid", "y");
 
     let f = |c: ModelFilterCriteria| ModelFilter::new().with_criterion(c);
-    assert!(f(ModelFilterCriteria::FreeOnly).matches(&free) && !f(ModelFilterCriteria::FreeOnly).matches(&paid));
+    assert!(
+        f(ModelFilterCriteria::FreeOnly).matches(&free)
+            && !f(ModelFilterCriteria::FreeOnly).matches(&paid)
+    );
     assert!(f(ModelFilterCriteria::Provider("x".into())).matches(&free));
     assert!(!f(ModelFilterCriteria::Provider("x".into())).matches(&paid));
     assert!(f(ModelFilterCriteria::Capability(Capability::Vision)).matches(&free));
@@ -247,28 +345,54 @@ fn model_filter_criteria() {
     assert!(f(ModelFilterCriteria::MaxCostPerToken(0.5)).matches(&free));
     assert!(!f(ModelFilterCriteria::MaxCostPerToken(0.5)).matches(&paid));
     assert!(f(ModelFilterCriteria::MaxCostPerToken(1.5)).matches(&paid));
-    let both = f(ModelFilterCriteria::FreeOnly).with_criterion(ModelFilterCriteria::Provider("y".into()));
+    let both =
+        f(ModelFilterCriteria::FreeOnly).with_criterion(ModelFilterCriteria::Provider("y".into()));
     assert!(!both.matches(&free) && !both.matches(&paid));
     assert!(ModelFilter::new().matches(&paid));
 
     let m = manager_with(vec![], "x");
     let models = vec![free.clone(), paid.clone()];
-    assert_eq!(m.filter_models(&models, ModelFilterCriteria::FreeOnly).len(), 1);
-    assert_eq!(m.filter_models(&models, ModelFilterCriteria::Provider("y".into()))[0].id, "paid");
-    assert_eq!(m.filter_models(&models, ModelFilterCriteria::Capability(Capability::Code))[0].id, "paid");
-    assert_eq!(m.filter_models(&models, ModelFilterCriteria::MinContextWindow(500))[0].id, "paid");
-    assert_eq!(m.filter_models(&models, ModelFilterCriteria::MaxCostPerToken(0.5))[0].id, "free");
+    assert_eq!(
+        m.filter_models(&models, ModelFilterCriteria::FreeOnly)
+            .len(),
+        1
+    );
+    assert_eq!(
+        m.filter_models(&models, ModelFilterCriteria::Provider("y".into()))[0].id,
+        "paid"
+    );
+    assert_eq!(
+        m.filter_models(&models, ModelFilterCriteria::Capability(Capability::Code))[0].id,
+        "paid"
+    );
+    assert_eq!(
+        m.filter_models(&models, ModelFilterCriteria::MinContextWindow(500))[0].id,
+        "paid"
+    );
+    assert_eq!(
+        m.filter_models(&models, ModelFilterCriteria::MaxCostPerToken(0.5))[0].id,
+        "free"
+    );
 }
 
 #[test]
 fn provider_selection_and_quality() {
-    let mut m = manager_with(vec![MockProvider::new("a").arc(), MockProvider::new("b").arc()], "a");
+    let mut m = manager_with(
+        vec![MockProvider::new("a").arc(), MockProvider::new("b").arc()],
+        "a",
+    );
     assert_eq!(m.select_best_provider(None), None);
     m.update_provider_state("a", ConnectionState::Connected, None);
     m.update_provider_quality_scores();
     assert_eq!(m.select_best_provider(None), Some("a".to_string()));
-    assert_eq!(m.select_best_provider_for_model(&[Capability::Chat], None), Some("a".to_string()));
-    assert_eq!(m.select_best_provider_for_model(&[Capability::Vision], None), None);
+    assert_eq!(
+        m.select_best_provider_for_model(&[Capability::Chat], None),
+        Some("a".to_string())
+    );
+    assert_eq!(
+        m.select_best_provider_for_model(&[Capability::Vision], None),
+        None
+    );
     let ranked = m.get_providers_by_quality(&["a".to_string()]);
     assert_eq!(ranked.len(), 1);
     assert_eq!(ranked[0].0, "a");
@@ -279,7 +403,9 @@ fn provider_selection_and_quality() {
 
 #[tokio::test]
 async fn failing_provider_triggers_failover() {
-    let bad = MockProvider::new("bad").fallback(Err(ProviderError::ProviderError("x".into()))).arc();
+    let bad = MockProvider::new("bad")
+        .fallback(Err(ProviderError::ProviderError("x".into())))
+        .arc();
     let good = MockProvider::new("good").arc();
     let mut m = manager_with(vec![bad, good], "bad").with_retry_count(0);
     m.update_provider_state("bad", ConnectionState::Connected, None);
@@ -297,12 +423,17 @@ async fn failing_provider_triggers_failover() {
 fn registry_accessors_and_env_autodetect() {
     let mut m = manager_with(vec![MockProvider::new("ollama").arc()], "ollama");
     assert!(m.registry().has_provider("ollama"));
-    m.registry_mut().register(MockProvider::new("extra").arc()).unwrap();
+    m.registry_mut()
+        .register(MockProvider::new("extra").arc())
+        .unwrap();
     assert_eq!(m.registry().provider_count(), 2);
     m.load_community_configs().unwrap();
     assert!(m.get_community_quality_metrics("none").is_none());
     assert!(m.get_providers_by_community_quality(3).is_empty());
-    assert!(m.community_registry_mut().get_all_approved_configs().is_empty());
+    assert!(m
+        .community_registry_mut()
+        .get_all_approved_configs()
+        .is_empty());
     assert!(m.community_registry().get_analytics("none").is_none());
 }
 
@@ -315,11 +446,21 @@ async fn auto_detect_uses_env_keys_and_registered_providers() {
         std::env::remove_var(k);
     }
     let mut m = manager_with(
-        vec![MockProvider::new("openai").arc(), MockProvider::new("ollama").arc(), MockProvider::new("google").arc()],
+        vec![
+            MockProvider::new("openai").arc(),
+            MockProvider::new("ollama").arc(),
+            MockProvider::new("google").arc(),
+        ],
         "openai",
     );
-    assert_eq!(m.auto_detect_providers().await.unwrap(), vec!["ollama".to_string()]);
-    assert_eq!(m.get_provider_status("ollama").unwrap().state, ConnectionState::Connected);
+    assert_eq!(
+        m.auto_detect_providers().await.unwrap(),
+        vec!["ollama".to_string()]
+    );
+    assert_eq!(
+        m.get_provider_status("ollama").unwrap().state,
+        ConnectionState::Connected
+    );
 
     std::env::set_var("OPENAI_API_KEY", "test-key");
     std::env::set_var("GOOGLE_API_KEY", "test-key");
@@ -347,7 +488,10 @@ async fn evaluation_requires_enabling() {
     );
     assert!(m.get_latest_evaluation("a").await.is_none());
     m.enable_evaluation();
-    assert!(matches!(m.evaluate_provider("zz", "x").await, Err(ProviderError::NotFound(_))));
+    assert!(matches!(
+        m.evaluate_provider("zz", "x").await,
+        Err(ProviderError::NotFound(_))
+    ));
     assert_eq!(
         m.sync_community_configs().await.unwrap_err(),
         ProviderError::ProviderError("Community sync not enabled".into())

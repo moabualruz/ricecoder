@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use ricecoder_providers::{
-    simulate_stream, simulate_word_stream, ExponentialBackoff, RateLimiterRegistry, SimulatedStream,
-    TokenBucketLimiter, WordStream,
+    simulate_stream, simulate_word_stream, ExponentialBackoff, RateLimiterRegistry,
+    SimulatedStream, TokenBucketLimiter, WordStream,
 };
 
 // ---------- token bucket ----------
@@ -33,7 +33,10 @@ fn time_until_available_reflects_deficit() {
     assert!(b.try_acquire(10.0));
     let wait = b.time_until_available(4.0);
     // needs 4 tokens at 2 tokens/s, minus whatever refilled in between
-    assert!(wait <= Duration::from_secs(2) && wait > Duration::from_millis(1900), "{wait:?}");
+    assert!(
+        wait <= Duration::from_secs(2) && wait > Duration::from_millis(1900),
+        "{wait:?}"
+    );
 }
 
 #[tokio::test]
@@ -48,10 +51,14 @@ async fn acquire_waits_for_refill() {
 
 #[test]
 fn backoff_grows_within_jitter_and_caps() {
-    let mut b = ExponentialBackoff::new(Duration::from_millis(100), Duration::from_millis(500), 2.0);
+    let mut b =
+        ExponentialBackoff::new(Duration::from_millis(100), Duration::from_millis(500), 2.0);
     let within = |d: Duration, base_ms: f64| {
         let ms = d.as_secs_f64() * 1000.0;
-        assert!(ms >= base_ms * 0.9 - 1e-6 && ms <= base_ms * 1.1 + 1e-6, "{ms} not within 10% of {base_ms}");
+        assert!(
+            ms >= base_ms * 0.9 - 1e-6 && ms <= base_ms * 1.1 + 1e-6,
+            "{ms} not within 10% of {base_ms}"
+        );
     };
     within(b.next_delay(), 100.0);
     within(b.next_delay(), 200.0);
@@ -123,11 +130,17 @@ fn registry_hands_out_the_registered_limiter() {
     r.register("p", TokenBucketLimiter::new(0.001, 2.0));
     let handle = r.get_or_create("p");
     assert!(handle.lock().unwrap().try_acquire(2.0));
-    assert!(!r.try_acquire("p", 1.0), "the handle shares state with the registry");
+    assert!(
+        !r.try_acquire("p", 1.0),
+        "the handle shares state with the registry"
+    );
 
     let a = r.get_or_create("fresh");
     let b = r.get_or_create("fresh");
     assert!(std::sync::Arc::ptr_eq(&a, &b));
-    assert!(a.lock().unwrap().try_acquire(100.0), "default limiter has a burst of 100");
+    assert!(
+        a.lock().unwrap().try_acquire(100.0),
+        "default limiter has a burst of 100"
+    );
     assert!(!r.try_acquire("fresh", 1.0));
 }

@@ -12,7 +12,10 @@ use ricecoder_providers::{
 use serial_test::serial;
 
 fn key_cfg(var: &str) -> ApiKeyConfig {
-    ApiKeyConfig { env_var: var.to_string(), secure_storage: false }
+    ApiKeyConfig {
+        env_var: var.to_string(),
+        secure_storage: false,
+    }
 }
 
 // ---------- api keys ----------
@@ -99,14 +102,24 @@ fn default_headers_pass_validation() {
 #[test]
 fn builder_edits_and_validator_reports_missing() {
     let mut b = SecurityHeadersBuilder::new();
-    b.add_header("X-Custom", "1").remove_header("X-Frame-Options").remove_header("Referrer-Policy");
+    b.add_header("X-Custom", "1")
+        .remove_header("X-Frame-Options")
+        .remove_header("Referrer-Policy");
     assert_eq!(b.get_header("X-Custom"), Some("1"));
     let errs = SecurityHeadersValidator::validate(&b.build()).unwrap_err();
     assert_eq!(
         errs,
-        ["Missing required header: X-Frame-Options", "Missing required header: Referrer-Policy"]
+        [
+            "Missing required header: X-Frame-Options",
+            "Missing required header: Referrer-Policy"
+        ]
     );
-    assert_eq!(SecurityHeadersValidator::validate(&HashMap::new()).unwrap_err().len(), 4);
+    assert_eq!(
+        SecurityHeadersValidator::validate(&HashMap::new())
+            .unwrap_err()
+            .len(),
+        4
+    );
     b.add_header("X-Frame-Options", "SAMEORIGIN");
     assert_eq!(b.get_header("X-Frame-Options"), Some("SAMEORIGIN"));
 }
@@ -117,11 +130,20 @@ fn secure_header_value_rules() {
     assert!(ok("X-Frame-Options", "DENY") && ok("X-Frame-Options", "SAMEORIGIN"));
     assert!(!ok("X-Frame-Options", "ALLOWALL"));
     assert!(ok("X-Content-Type-Options", "nosniff") && !ok("X-Content-Type-Options", "sniff"));
-    for v in ["no-referrer", "same-origin", "strict-origin", "unsafe-url", "origin"] {
+    for v in [
+        "no-referrer",
+        "same-origin",
+        "strict-origin",
+        "unsafe-url",
+        "origin",
+    ] {
         assert!(ok("Referrer-Policy", v), "{v}");
     }
     assert!(!ok("Referrer-Policy", "whatever"));
-    assert!(ok("Strict-Transport-Security", "max-age=31536000; includeSubDomains"));
+    assert!(ok(
+        "Strict-Transport-Security",
+        "max-age=31536000; includeSubDomains"
+    ));
     assert!(!ok("Strict-Transport-Security", "max-age=10"));
     assert!(!ok("Strict-Transport-Security", "includeSubDomains"));
     assert!(ok("Content-Security-Policy", "default-src 'self'"));
@@ -166,7 +188,13 @@ fn cache_roundtrip_invalidate_and_clear() {
 fn cache_persists_across_instances() {
     let dir = tempfile::tempdir().unwrap();
     let req = request("m");
-    ProviderCache::new(dir.path(), 3600).unwrap().set("p", "m", &req, &response("persisted")).unwrap();
+    ProviderCache::new(dir.path(), 3600)
+        .unwrap()
+        .set("p", "m", &req, &response("persisted"))
+        .unwrap();
     let again = ProviderCache::new(dir.path(), 3600).unwrap();
-    assert_eq!(again.get("p", "m", &req).unwrap().unwrap().content, "persisted");
+    assert_eq!(
+        again.get("p", "m", &req).unwrap().unwrap().content,
+        "persisted"
+    );
 }

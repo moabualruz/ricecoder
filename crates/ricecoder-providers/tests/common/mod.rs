@@ -12,7 +12,10 @@ use std::{
 use async_trait::async_trait;
 use futures::StreamExt;
 use ricecoder_providers::{
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, Message, ModelInfo, Pricing, TokenUsage},
+    models::{
+        Capability, ChatRequest, ChatResponse, FinishReason, Message, ModelInfo, Pricing,
+        TokenUsage,
+    },
     provider::{ChatStream, Provider},
     ProviderError,
 };
@@ -24,7 +27,10 @@ pub fn model(id: &str, provider: &str) -> ModelInfo {
         provider: provider.to_string(),
         context_window: 8000,
         capabilities: vec![Capability::Chat, Capability::Code],
-        pricing: Some(Pricing { input_per_1k_tokens: 1.0, output_per_1k_tokens: 2.0 }),
+        pricing: Some(Pricing {
+            input_per_1k_tokens: 1.0,
+            output_per_1k_tokens: 2.0,
+        }),
         is_free: false,
     }
 }
@@ -32,7 +38,10 @@ pub fn model(id: &str, provider: &str) -> ModelInfo {
 pub fn request(model: &str) -> ChatRequest {
     ChatRequest {
         model: model.to_string(),
-        messages: vec![Message { role: "user".into(), content: "hi".into() }],
+        messages: vec![Message {
+            role: "user".into(),
+            content: "hi".into(),
+        }],
         temperature: None,
         max_tokens: None,
         stream: false,
@@ -43,7 +52,11 @@ pub fn response(content: &str) -> ChatResponse {
     ChatResponse {
         content: content.to_string(),
         model: "m".to_string(),
-        usage: TokenUsage { prompt_tokens: 1000, completion_tokens: 500, total_tokens: 1500 },
+        usage: TokenUsage {
+            prompt_tokens: 1000,
+            completion_tokens: 500,
+            total_tokens: 1500,
+        },
         finish_reason: FinishReason::Stop,
     }
 }
