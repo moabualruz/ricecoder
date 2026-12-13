@@ -264,7 +264,7 @@ impl SessionTracker {
             .events_by_category
             .get(&EventCategory::Security)
             .unwrap_or(&0);
-        score += (*security_events as u8).min(20);
+        score += (*security_events).min(20) as u8;
 
         // Long duration with high activity might indicate automated behavior
         if activity.duration_seconds > 3600 && activity.events_per_minute > 20.0 {
@@ -342,5 +342,23 @@ mod tests {
         }
         let activity = tracker.get_session_activity("s").await.unwrap();
         assert_eq!(activity.top_resource.as_deref(), Some("b"));
+    }
+
+    #[tokio::test]
+    async fn risk_score_does_not_wrap_with_many_security_events() {
+        let tracker = SessionTracker::new(10);
+        tracker
+            .start_session("s".to_string(), "u".to_string())
+            .await
+            .unwrap();
+        // 256 security events wrapped to 0 with an `as u8` cast.
+        for _ in 0..256 {
+            tracker
+                .record_activity("s", &event(EventCategory::Security, "r"))
+                .await
+                .unwrap();
+        }
+        let activity = tracker.get_session_activity("s").await.unwrap();
+        assert!(activity.risk_score >= 20, "risk {}", activity.risk_score);
     }
 }
