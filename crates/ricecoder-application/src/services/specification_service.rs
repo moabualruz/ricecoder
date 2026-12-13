@@ -257,6 +257,36 @@ where
         Ok(task_id.to_string())
     }
 
+    /// Start a task (Pending -> InProgress)
+    pub async fn start_task(&self, spec_id: &str, task_id: &str) -> ApplicationResult<()> {
+        let sid = SpecificationId::from_string(spec_id)
+            .map_err(|_| ApplicationError::ValidationFailed("Invalid specification ID".into()))?;
+
+        let mut spec = self
+            .spec_repository
+            .find_by_id(&sid)
+            .await
+            .map_err(|e| ApplicationError::RepositoryError(e.to_string()))?
+            .ok_or_else(|| ApplicationError::SpecificationNotFound(spec_id.to_string()))?;
+
+        let tid = TaskId::from_string(task_id)
+            .map_err(|_| ApplicationError::ValidationFailed("Invalid task ID".into()))?;
+        spec.start_task(tid)
+            .map_err(|e| ApplicationError::DomainError(e.to_string()))?;
+
+        let repo = Arc::clone(&self.spec_repository);
+        let s = spec.clone();
+        self.uow
+            .execute(async move {
+                repo.save(&s)
+                    .await
+                    .map_err(|e| ApplicationError::RepositoryError(e.to_string()))
+            })
+            .await?;
+
+        Ok(())
+    }
+
     /// Complete a task
     pub async fn complete_task(&self, spec_id: &str, task_id: &str) -> ApplicationResult<()> {
         let sid = SpecificationId::from_string(spec_id)
@@ -548,5 +578,133 @@ mod tests {
 
         let result = service.create_specification(cmd).await;
         assert!(matches!(result, Err(ApplicationError::ProjectNotFound(_))));
+    }
+
+    async fn service_with_task() -> (
+        SpecificationService<
+            InMemorySpecificationRepository,
+            InMemoryProjectRepository,
+            NoOpUnitOfWork,
+            NoOpEventPublisher,
+        >,
+        Arc<InMemorySpecificationRepository>,
+        String,
+        String,
+    ) {
+        let spec_repo = Arc::new(InMemorySpecificationRepository::new());
+        let project_repo = Arc::new(InMemoryProjectRepository::new());
+        let (project, _events) = Project::create(
+            "test-project".to_string(),
+            ProgrammingLanguage::Rust,
+            "/path".to_string(),
+            None,
+        )
+        .unwrap();
+        let project_id = project.id().to_string();
+        project_repo.add_project(project);
+
+        let service = SpecificationService::new(
+            Arc::clone(&spec_repo),
+            project_repo,
+            Arc::new(NoOpUnitOfWork),
+            Arc::new(NoOpEventPublisher),
+        );
+        let spec_id = service
+            .create_specification(CreateSpecificationCommand {
+                name: "spec".to_string(),
+                project_id,
+                description: "desc".to_string(),
+                version: None,
+            })
+            .await
+            .unwrap();
+        let req_id = service
+            .add_requirement(
+                &spec_id,
+                RequirementDto {
+                    id: String::new(),
+                    title: "req".to_string(),
+                    description: "req desc".to_string(),
+                    acceptance_criteria: vec!["criterion".to_string()],
+                    is_approved: false,
+                },
+            )
+            .await
+            .unwrap();
+        let task_id = service
+            .add_task(
+                &spec_id,
+                TaskDto {
+                    id: String::new(),
+                    title: "task".to_string(),
+                    description: "task desc".to_string(),
+                    status: "Pending".to_string(),
+                    requirement_ids: vec![req_id],
+                },
+            )
+            .await
+            .unwrap();
+        (service, spec_repo, spec_id, task_id)
+    }
+
+    #[tokio::test]
+    async fn test_start_task_moves_task_to_in_progress_and_persists() {
+        let (service, repo, spec_id, task_id) = service_with_task().await;
+
+        service.start_task(&spec_id, &task_id).await.unwrap();
+
+        let sid = SpecificationId::from_string(&spec_id).unwrap();
+        let spec = repo.find_by_id(&sid).await.unwrap().unwrap();
+        assert_eq!(spec.status(), SpecStatus::InProgress);
+        assert_eq!(
+            spec.tasks()[0].status(),
+            ricecoder_domain::specification::TaskStatus::InProgress
+        );
+    }
+
+    #[tokio::test]
+    async fn test_start_then_complete_task_through_service() {
+        let (service, repo, spec_id, task_id) = service_with_task().await;
+
+        assert!(service.complete_task(&spec_id, &task_id).await.is_err());
+        service.start_task(&spec_id, &task_id).await.unwrap();
+        service.complete_task(&spec_id, &task_id).await.unwrap();
+
+        let sid = SpecificationId::from_string(&spec_id).unwrap();
+        let spec = repo.find_by_id(&sid).await.unwrap().unwrap();
+        assert_eq!(
+            spec.tasks()[0].status(),
+            ricecoder_domain::specification::TaskStatus::Completed
+        );
+    }
+
+    #[tokio::test]
+    async fn test_start_task_rejects_already_started_task() {
+        let (service, _repo, spec_id, task_id) = service_with_task().await;
+
+        service.start_task(&spec_id, &task_id).await.unwrap();
+        let result = service.start_task(&spec_id, &task_id).await;
+        assert!(matches!(result, Err(ApplicationError::DomainError(_))));
+    }
+
+    #[tokio::test]
+    async fn test_start_task_unknown_specification() {
+        let (service, _repo, _spec_id, task_id) = service_with_task().await;
+
+        let result = service
+            .start_task("00000000-0000-0000-0000-000000000000", &task_id)
+            .await;
+        assert!(matches!(
+            result,
+            Err(ApplicationError::SpecificationNotFound(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn test_start_task_invalid_task_id() {
+        let (service, _repo, spec_id, _task_id) = service_with_task().await;
+
+        let result = service.start_task(&spec_id, "not-a-uuid").await;
+        assert!(matches!(result, Err(ApplicationError::ValidationFailed(_))));
     }
 }
