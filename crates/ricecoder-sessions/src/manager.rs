@@ -485,8 +485,8 @@ impl SessionManager {
         } else {
             // Fallback: use first message content
             let first_content = session.history[0].content();
-            if first_content.len() > 50 {
-                format!("{}...", &first_content[..47])
+            if first_content.chars().count() > 50 {
+                format!("{}...", first_content.chars().take(47).collect::<String>())
             } else {
                 first_content
             }
@@ -655,6 +655,8 @@ impl SessionManager {
         // Store forked session
         self.sessions
             .insert(forked_session.id.clone(), forked_session.clone());
+
+        self.persist_session(&forked_session);
 
         // Create token tracker for forked session
         let tracker = self
