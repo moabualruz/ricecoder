@@ -562,7 +562,7 @@ impl ServerManager {
                 // Audit logging
                 if let Some(ref audit_logger) = self.audit_logger {
                     let _ = audit_logger
-                        .log_server_connection(server_id, false, None, None, None)
+                        .log_server_disconnection(server_id, "stopped", None, None)
                         .await;
                 }
             }
