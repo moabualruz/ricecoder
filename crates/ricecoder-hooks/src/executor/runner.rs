@@ -170,51 +170,26 @@ impl DefaultHookExecutor {
         let mut cmd = std::process::Command::new(&action.command);
         cmd.args(&substituted_args);
 
-        // Execute the command with optional timeout
-        let output = if let Some(timeout_ms) = action.timeout_ms {
-            let timeout_duration = std::time::Duration::from_millis(timeout_ms);
-            let start = std::time::Instant::now();
-
-            match cmd.output() {
-                Ok(output) => {
-                    let elapsed = start.elapsed();
-                    if elapsed > timeout_duration {
-                        warn!(
-                            command = %action.command,
-                            timeout_ms = timeout_ms,
-                            elapsed_ms = elapsed.as_millis(),
-                            "Command execution exceeded timeout"
-                        );
-                        return Err(HooksError::Timeout(timeout_ms));
-                    }
-                    output
-                }
-                Err(e) => {
-                    error!(
-                        command = %action.command,
-                        error = %e,
-                        "Failed to execute command"
-                    );
-                    return Err(HooksError::ExecutionFailed(format!(
-                        "Failed to execute command '{}': {}",
-                        action.command, e
-                    )));
-                }
+        let output = match run_command(&mut cmd, action.timeout_ms) {
+            Ok(output) => output,
+            Err(RunError::TimedOut(timeout_ms)) => {
+                warn!(
+                    command = %action.command,
+                    timeout_ms = timeout_ms,
+                    "Command execution exceeded timeout"
+                );
+                return Err(HooksError::Timeout(timeout_ms));
             }
-        } else {
-            match cmd.output() {
-                Ok(output) => output,
-                Err(e) => {
-                    error!(
-                        command = %action.command,
-                        error = %e,
-                        "Failed to execute command"
-                    );
-                    return Err(HooksError::ExecutionFailed(format!(
-                        "Failed to execute command '{}': {}",
-                        action.command, e
-                    )));
-                }
+            Err(RunError::Io(e)) => {
+                error!(
+                    command = %action.command,
+                    error = %e,
+                    "Failed to execute command"
+                );
+                return Err(HooksError::ExecutionFailed(format!(
+                    "Failed to execute command '{}': {}",
+                    action.command, e
+                )));
             }
         };
 
@@ -396,51 +371,26 @@ impl DefaultHookExecutor {
             "Executing tool"
         );
 
-        // Execute the tool with optional timeout
-        let output = if let Some(timeout_ms) = action.timeout_ms {
-            let timeout_duration = std::time::Duration::from_millis(timeout_ms);
-            let start = std::time::Instant::now();
-
-            match cmd.output() {
-                Ok(output) => {
-                    let elapsed = start.elapsed();
-                    if elapsed > timeout_duration {
-                        warn!(
-                            tool_path = %action.tool_path,
-                            timeout_ms = timeout_ms,
-                            elapsed_ms = elapsed.as_millis(),
-                            "Tool execution exceeded timeout"
-                        );
-                        return Err(HooksError::Timeout(timeout_ms));
-                    }
-                    output
-                }
-                Err(e) => {
-                    error!(
-                        tool_path = %action.tool_path,
-                        error = %e,
-                        "Failed to execute tool"
-                    );
-                    return Err(HooksError::ExecutionFailed(format!(
-                        "Failed to execute tool at '{}': {}",
-                        action.tool_path, e
-                    )));
-                }
+        let output = match run_command(&mut cmd, action.timeout_ms) {
+            Ok(output) => output,
+            Err(RunError::TimedOut(timeout_ms)) => {
+                warn!(
+                    tool_path = %action.tool_path,
+                    timeout_ms = timeout_ms,
+                    "Tool execution exceeded timeout"
+                );
+                return Err(HooksError::Timeout(timeout_ms));
             }
-        } else {
-            match cmd.output() {
-                Ok(output) => output,
-                Err(e) => {
-                    error!(
-                        tool_path = %action.tool_path,
-                        error = %e,
-                        "Failed to execute tool"
-                    );
-                    return Err(HooksError::ExecutionFailed(format!(
-                        "Failed to execute tool at '{}': {}",
-                        action.tool_path, e
-                    )));
-                }
+            Err(RunError::Io(e)) => {
+                error!(
+                    tool_path = %action.tool_path,
+                    error = %e,
+                    "Failed to execute tool"
+                );
+                return Err(HooksError::ExecutionFailed(format!(
+                    "Failed to execute tool at '{}': {}",
+                    action.tool_path, e
+                )));
             }
         };
 
@@ -519,6 +469,75 @@ impl DefaultHookExecutor {
 
         Ok(format!("Chain executed: {}", chain_output))
     }
+}
+
+enum RunError {
+    Io(std::io::Error),
+    TimedOut(u64),
+}
+
+/// Run `cmd`. When `timeout_ms` is set, kill the child if it is still alive
+/// at the deadline. `Command::output` returns only after exit, so a timeout
+/// checked on that result never stops a hung process.
+fn run_command(
+    cmd: &mut std::process::Command,
+    timeout_ms: Option<u64>,
+) -> std::result::Result<std::process::Output, RunError> {
+    let Some(timeout_ms) = timeout_ms else {
+        return cmd.output().map_err(RunError::Io);
+    };
+
+    use std::io::Read;
+    use std::process::Stdio;
+
+    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = cmd.spawn().map_err(RunError::Io)?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let stdout_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stdout {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+    let stderr_thread = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        if let Some(mut pipe) = stderr {
+            let _ = pipe.read_to_end(&mut buf);
+        }
+        buf
+    });
+
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(timeout_ms);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if std::time::Instant::now() >= deadline => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = stdout_thread.join();
+                let _ = stderr_thread.join();
+                return Err(RunError::TimedOut(timeout_ms));
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            Err(error) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = stdout_thread.join();
+                let _ = stderr_thread.join();
+                return Err(RunError::Io(error));
+            }
+        }
+    };
+
+    let stdout = stdout_thread.join().unwrap_or_default();
+    let stderr = stderr_thread.join().unwrap_or_default();
+    Ok(std::process::Output {
+        status,
+        stdout,
+        stderr,
+    })
 }
 
 #[cfg(test)]
@@ -1007,5 +1026,127 @@ mod tests {
         // Note: Current implementation always evaluates conditions to true
         // This test verifies that conditions are evaluated
         let _ = result.duration_ms;
+    }
+
+    #[test]
+    fn test_command_timeout_allows_a_fast_command() {
+        let executor = DefaultHookExecutor::new();
+        let action = CommandAction {
+            command: "echo".to_string(),
+            args: vec!["ok".to_string()],
+            timeout_ms: Some(2000),
+            capture_output: true,
+        };
+
+        let result = executor
+            .execute_command_action(&action, &create_test_context())
+            .unwrap();
+
+        assert!(result.contains("ok"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_command_timeout_kills_hung_child() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let pid_path = dir.path().join("pid");
+        let executor = DefaultHookExecutor::new();
+        let action = CommandAction {
+            command: "sh".to_string(),
+            args: vec![
+                "-c".to_string(),
+                "echo $$ > \"$1\"; exec sleep 30".to_string(),
+                "sh".to_string(),
+                pid_path.to_string_lossy().to_string(),
+            ],
+            timeout_ms: Some(800),
+            capture_output: true,
+        };
+
+        let started = std::time::Instant::now();
+        let error = executor
+            .execute_command_action(&action, &create_test_context())
+            .expect_err("hung command must time out");
+        let elapsed = started.elapsed();
+
+        assert!(
+            matches!(error, HooksError::Timeout(800)),
+            "unexpected error: {error}"
+        );
+        assert!(
+            elapsed < std::time::Duration::from_secs(3),
+            "waited {elapsed:?} for an 800ms timeout"
+        );
+
+        let pid = std::fs::read_to_string(&pid_path).expect("child wrote its pid");
+        let probe = std::process::Command::new("kill")
+            .args(["-0", pid.trim()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .expect("kill probe");
+        assert!(
+            !probe.success(),
+            "child {} is still running after timeout",
+            pid.trim()
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_tool_timeout_kills_hung_child() {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let pid_path = dir.path().join("pid");
+        let script_path = dir.path().join("hang.sh");
+        std::fs::write(
+            &script_path,
+            format!(
+                "#!/bin/sh\necho $$ > '{}'\nexec sleep 30\n",
+                pid_path.display()
+            ),
+        )
+        .expect("write script");
+        let mut perms = std::fs::metadata(&script_path)
+            .expect("script metadata")
+            .permissions();
+        use std::os::unix::fs::PermissionsExt;
+        perms.set_mode(0o755);
+        std::fs::set_permissions(&script_path, perms).expect("chmod script");
+
+        let executor = DefaultHookExecutor::new();
+        let action = crate::types::ToolCallAction {
+            tool_name: "hang".to_string(),
+            tool_path: script_path.to_string_lossy().to_string(),
+            parameters: crate::types::ParameterBindings {
+                bindings: std::collections::HashMap::new(),
+            },
+            timeout_ms: Some(800),
+        };
+
+        let started = std::time::Instant::now();
+        let error = executor
+            .execute_tool_call_action(&action, &create_test_context())
+            .expect_err("hung tool must time out");
+        let elapsed = started.elapsed();
+
+        assert!(
+            matches!(error, HooksError::Timeout(800)),
+            "unexpected error: {error}"
+        );
+        assert!(
+            elapsed < std::time::Duration::from_secs(3),
+            "waited {elapsed:?} for an 800ms timeout"
+        );
+
+        let pid = std::fs::read_to_string(&pid_path).expect("child wrote its pid");
+        let probe = std::process::Command::new("kill")
+            .args(["-0", pid.trim()])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .expect("kill probe");
+        assert!(
+            !probe.success(),
+            "child {} is still running after timeout",
+            pid.trim()
+        );
     }
 }
