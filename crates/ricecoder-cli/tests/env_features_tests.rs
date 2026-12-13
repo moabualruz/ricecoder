@@ -2,7 +2,9 @@
 //!
 //! Every test holds the `env` serial lock and restores the variables it touched.
 
-use ricecoder_cli::{AccessibilityFeatures, AccessibilitySettings, BrandingManager, KeyboardShortcuts};
+use ricecoder_cli::{
+    AccessibilityFeatures, AccessibilitySettings, BrandingManager, KeyboardShortcuts,
+};
 use serial_test::serial;
 
 struct EnvGuard(Vec<(&'static str, Option<String>)>);
@@ -50,9 +52,21 @@ fn accessibility_flags_accept_true_and_one_only() {
             ("RICECODER_HIGH_CONTRAST", Some(value)),
             ("RICECODER_REDUCED_MOTION", Some(value)),
         ]);
-        assert_eq!(AccessibilityFeatures::screen_reader_enabled(), expected, "{value}");
-        assert_eq!(AccessibilityFeatures::high_contrast_enabled(), expected, "{value}");
-        assert_eq!(AccessibilityFeatures::reduced_motion_enabled(), expected, "{value}");
+        assert_eq!(
+            AccessibilityFeatures::screen_reader_enabled(),
+            expected,
+            "{value}"
+        );
+        assert_eq!(
+            AccessibilityFeatures::high_contrast_enabled(),
+            expected,
+            "{value}"
+        );
+        assert_eq!(
+            AccessibilityFeatures::reduced_motion_enabled(),
+            expected,
+            "{value}"
+        );
     }
 }
 
@@ -96,7 +110,9 @@ fn shortcuts_are_grouped_by_category() {
     assert!(all.len() >= 20);
     let nav = KeyboardShortcuts::by_category("Navigation");
     assert!(nav.contains(&("Tab", "Move to next field")));
-    assert!(nav.iter().all(|(k, _)| all.iter().any(|(c, k2, _)| *c == "Navigation" && k2 == k)));
+    assert!(nav
+        .iter()
+        .all(|(k, _)| all.iter().any(|(c, k2, _)| *c == "Navigation" && k2 == k)));
     assert!(KeyboardShortcuts::by_category("Chat").contains(&("Enter", "Send message")));
     assert!(KeyboardShortcuts::by_category("Nope").is_empty());
 }
