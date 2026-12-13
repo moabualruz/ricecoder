@@ -10,6 +10,7 @@ pub mod di;
 pub mod error;
 pub mod lifecycle;
 pub mod logging;
+pub mod memory_optimization;
 pub mod output;
 pub mod progress;
 pub mod router;
