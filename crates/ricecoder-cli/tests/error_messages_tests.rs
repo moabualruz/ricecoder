@@ -11,7 +11,7 @@ fn all_variants() -> Vec<CliError> {
         CliError::InvalidArgument {
             message: "m".into(),
         },
-        CliError::Io(std::io::Error::new(std::io::ErrorKind::Other, "disk")),
+        CliError::Io(std::io::Error::other("disk")),
         CliError::Config("c".into()),
         CliError::Provider("p".into()),
         CliError::Generation("g".into()),
