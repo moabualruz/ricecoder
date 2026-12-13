@@ -736,10 +736,13 @@ async fn server_health_request(_runtime: &RuntimeConfig) -> Result<serde_json::V
 
 async fn run_search(runtime: &RuntimeConfig, args: SearchArgs) -> Result<()> {
     let response = if runtime.server_enabled {
-        let filters = args.file_path_pattern.clone().map(|pattern| SearchFilters {
+        let has_filters = args.repository_id.is_some()
+            || args.language.is_some()
+            || args.file_path_pattern.is_some();
+        let filters = has_filters.then(|| SearchFilters {
             repository_id: args.repository_id,
             language: args.language.clone(),
-            file_path_pattern: Some(pattern),
+            file_path_pattern: args.file_path_pattern.clone(),
         });
         let request = SearchRequest {
             query: args.query.clone(),

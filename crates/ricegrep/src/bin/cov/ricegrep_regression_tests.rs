@@ -18,3 +18,107 @@ fn numbered_reads_with_large_offsets_return_an_empty_window() {
     assert!(!out.contains("only line"));
     assert!(out.contains("(End of file - total 1 lines)"));
 }
+
+#[tokio::test]
+async fn server_search_keeps_language_and_repository_filters_without_a_path_pattern() {
+    use axum::{extract::State, routing::post, Json, Router};
+    use std::sync::{Arc, Mutex};
+
+    let seen: Arc<Mutex<Vec<SearchRequest>>> = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .route(
+            "/search",
+            post(
+                |State(seen): State<Arc<Mutex<Vec<SearchRequest>>>>,
+                 Json(request): Json<SearchRequest>| async move {
+                    seen.lock().unwrap().push(request);
+                    Json(SearchResponse {
+                        results: Vec::new(),
+                        total_found: 0,
+                        query_time_ms: 0.0,
+                        request_id: "r".into(),
+                    })
+                },
+            ),
+        )
+        .with_state(seen.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+
+    let runtime = RuntimeConfig {
+        endpoint,
+        server_enabled: true,
+        json: false,
+        quiet: true,
+        config_root: PathBuf::from("/nonexistent-config-root"),
+    };
+    let args = SearchArgs {
+        query: "widget".into(),
+        paths: Vec::new(),
+        max_count: None,
+        repository_id: Some(8),
+        language: Some("rust".into()),
+        file_path_pattern: None,
+        json: false,
+        flags: SearchFlags::default(),
+    };
+    run_search(&runtime, args).await.unwrap();
+
+    let seen = seen.lock().unwrap();
+    let filters = seen[0].filters.as_ref().expect("filters must be forwarded");
+    assert_eq!(filters.language.as_deref(), Some("rust"));
+    assert_eq!(filters.repository_id, Some(8));
+    assert!(filters.file_path_pattern.is_none());
+}
+
+#[tokio::test]
+async fn server_search_sends_no_filters_when_none_were_requested() {
+    use axum::{extract::State, routing::post, Json, Router};
+    use std::sync::{Arc, Mutex};
+
+    let seen: Arc<Mutex<Vec<SearchRequest>>> = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new()
+        .route(
+            "/search",
+            post(
+                |State(seen): State<Arc<Mutex<Vec<SearchRequest>>>>,
+                 Json(request): Json<SearchRequest>| async move {
+                    seen.lock().unwrap().push(request);
+                    Json(SearchResponse {
+                        results: Vec::new(),
+                        total_found: 0,
+                        query_time_ms: 0.0,
+                        request_id: "r".into(),
+                    })
+                },
+            ),
+        )
+        .with_state(seen.clone());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let runtime = RuntimeConfig {
+        endpoint,
+        server_enabled: true,
+        json: false,
+        quiet: true,
+        config_root: PathBuf::from("/nonexistent-config-root"),
+    };
+    let args = SearchArgs {
+        query: "widget".into(),
+        paths: Vec::new(),
+        max_count: None,
+        repository_id: None,
+        language: None,
+        file_path_pattern: None,
+        json: false,
+        flags: SearchFlags::default(),
+    };
+    run_search(&runtime, args).await.unwrap();
+    assert!(seen.lock().unwrap()[0].filters.is_none());
+}
