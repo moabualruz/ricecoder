@@ -387,3 +387,7 @@ fn median_duration_ms(samples: &[Duration]) -> f64 {
         ms[mid]
     }
 }
+
+#[cfg(test)]
+#[path = "benchmarking_tests.rs"]
+mod coverage_tests;
