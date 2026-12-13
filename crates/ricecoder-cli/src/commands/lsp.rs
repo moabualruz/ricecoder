@@ -177,7 +177,13 @@ mod tests {
 
     #[test]
     fn log_level_defaults_follow_debug_flag() {
-        assert_eq!(LspCommand::new(None, None, true).get_config().log_level, "debug");
-        assert_eq!(LspCommand::new(None, None, false).get_config().log_level, "info");
+        assert_eq!(
+            LspCommand::new(None, None, true).get_config().log_level,
+            "debug"
+        );
+        assert_eq!(
+            LspCommand::new(None, None, false).get_config().log_level,
+            "info"
+        );
     }
 }

@@ -111,14 +111,15 @@ impl LifecycleManager {
         drop(components_guard);
 
         for comp_arc in components.into_iter() {
-            let mut component = comp_arc.write().unwrap();
-            let name = component.name();
+            let name = comp_arc.read().unwrap().name();
 
             debug!("Initializing component: {}", name);
 
-            // Update state
+            // Update state before taking the write lock: the state update reads
+            // every component, which would deadlock against our own write guard
             self.update_component_state(name, LifecycleState::Initializing);
 
+            let mut component = comp_arc.write().unwrap();
             match component.initialize().await {
                 Ok(()) => {
                     debug!("Component initialized successfully: {}", name);
@@ -402,7 +403,10 @@ mod tests {
         }
 
         async fn initialize(&mut self) -> Result<(), BoxErr> {
-            self.events.lock().unwrap().push(format!("init:{}", self.name));
+            self.events
+                .lock()
+                .unwrap()
+                .push(format!("init:{}", self.name));
             if self.fail_init {
                 Err("init failed".into())
             } else {
@@ -416,7 +420,10 @@ mod tests {
         }
 
         async fn stop(&mut self) -> Result<(), BoxErr> {
-            self.events.lock().unwrap().push(format!("stop:{}", self.name));
+            self.events
+                .lock()
+                .unwrap()
+                .push(format!("stop:{}", self.name));
             Ok(())
         }
 
@@ -427,6 +434,15 @@ mod tests {
                 Ok(())
             }
         }
+    }
+
+    fn run_with_timeout<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(f());
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(5))
+            .expect("operation deadlocked")
     }
 
     fn block_on<F: std::future::Future<Output = T>, T>(f: F) -> T {
@@ -440,10 +456,14 @@ mod tests {
     fn registered_components_start_uninitialized() {
         let events = Arc::default();
         let m = LifecycleManager::new();
-        m.register_component(Probe::new("a", &events), vec![]).unwrap();
+        m.register_component(Probe::new("a", &events), vec![])
+            .unwrap();
         m.register_component(Probe::new("b", &events), vec!["a".into()])
             .unwrap();
-        assert_eq!(m.get_component_state("a"), Some(LifecycleState::Uninitialized));
+        assert_eq!(
+            m.get_component_state("a"),
+            Some(LifecycleState::Uninitialized)
+        );
         assert_eq!(m.get_component_state("missing"), None);
         assert_eq!(
             m.get_all_component_states(),
@@ -455,13 +475,107 @@ mod tests {
     }
 
     #[test]
+    fn initialize_orders_by_dependency_count_and_marks_ready() {
+        let events: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+        let ev = events.clone();
+        let states = run_with_timeout(move || {
+            let m = LifecycleManager::new();
+            m.register_component(Probe::new("child", &ev), vec!["root".into()])
+                .unwrap();
+            m.register_component(Probe::new("root", &ev), vec![])
+                .unwrap();
+            block_on(m.initialize_all()).unwrap();
+            m.get_all_component_states()
+        });
+        assert_eq!(*events.lock().unwrap(), vec!["init:root", "init:child"]);
+        assert!(states.iter().all(|(_, s)| *s == LifecycleState::Ready));
+    }
+
+    #[test]
+    fn failed_initialization_marks_error_and_stops() {
+        let events: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+        let ev = events.clone();
+        let (err, state_bad, state_next) = run_with_timeout(move || {
+            let m = LifecycleManager::new();
+            let mut bad = Probe::new("bad", &ev);
+            bad.fail_init = true;
+            m.register_component(bad, vec![]).unwrap();
+            m.register_component(Probe::new("next", &ev), vec![])
+                .unwrap();
+            let err = block_on(m.initialize_all()).unwrap_err().to_string();
+            (
+                err,
+                m.get_component_state("bad"),
+                m.get_component_state("next"),
+            )
+        });
+        assert_eq!(err, "init failed");
+        assert_eq!(state_bad, Some(LifecycleState::Error));
+        assert_eq!(state_next, Some(LifecycleState::Uninitialized));
+        assert_eq!(*events.lock().unwrap(), vec!["init:bad"]);
+    }
+
+    #[test]
+    fn start_only_touches_ready_components_and_stop_runs_in_reverse() {
+        let events: Arc<std::sync::Mutex<Vec<String>>> = Arc::default();
+        let ev = events.clone();
+        let started = run_with_timeout(move || {
+            let m = LifecycleManager::new();
+            let a = Probe::new("a", &ev);
+            let a_starts = a.starts.clone();
+            let b = Probe::new("b", &ev);
+            let b_starts = b.starts.clone();
+            m.register_component(a, vec![]).unwrap();
+            block_on(m.start_all()).unwrap();
+            let before = a_starts.load(Ordering::SeqCst);
+            block_on(m.initialize_all()).unwrap();
+            m.register_component(b, vec![]).unwrap();
+            block_on(m.start_all()).unwrap();
+            block_on(m.stop_all()).unwrap();
+            (
+                before,
+                a_starts.load(Ordering::SeqCst),
+                b_starts.load(Ordering::SeqCst),
+            )
+        });
+        assert_eq!(started, (0, 1, 0));
+        assert_eq!(*events.lock().unwrap(), vec!["init:a", "stop:b", "stop:a"]);
+    }
+
+    #[test]
+    fn health_check_reports_ready_components_only() {
+        let events = Arc::default();
+        let results = run_with_timeout(move || {
+            let m = LifecycleManager::new();
+            let mut sick = Probe::new("sick", &events);
+            sick.fail_health = true;
+            m.register_component(Probe::new("well", &events), vec![])
+                .unwrap();
+            m.register_component(sick, vec![]).unwrap();
+            assert!(block_on(m.health_check_all()).is_empty());
+            block_on(m.initialize_all()).unwrap();
+            block_on(m.health_check_all())
+                .into_iter()
+                .map(|(n, r)| (n, r.is_ok()))
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(
+            results,
+            vec![("well".to_string(), true), ("sick".to_string(), false)]
+        );
+    }
+
+    #[test]
     fn container_helpers_resolve_the_manager_service() {
         let container = ricecoder_di::create_application_container().unwrap();
         assert!(get_lifecycle_manager_from_container(&container).is_some());
         let events = Arc::default();
         register_component_with_container(&container, Probe::new("x", &events), vec![]).unwrap();
         let m = get_lifecycle_manager_from_container(&container).unwrap();
-        assert_eq!(m.get_component_state("x"), Some(LifecycleState::Uninitialized));
+        assert_eq!(
+            m.get_component_state("x"),
+            Some(LifecycleState::Uninitialized)
+        );
     }
 
     #[test]
