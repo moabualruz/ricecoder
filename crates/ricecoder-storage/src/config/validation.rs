@@ -485,3 +485,265 @@ impl ConfigBackupManager {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{config::GovernanceRule, types::DocumentFormat};
+
+    fn loaded_validator() -> ConfigValidator {
+        let mut v = ConfigValidator::new();
+        v.load_builtin_schemas().unwrap();
+        v
+    }
+
+    fn errors_of(result: StorageResult<()>) -> Vec<String> {
+        match result {
+            Err(StorageError::ConfigValidation { errors }) => errors,
+            other => panic!("expected ConfigValidation error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn validation_error_display_and_default_validator() {
+        let e = ValidationError {
+            field: "defaults.model".to_string(),
+            message: "too short".to_string(),
+            value: Some(serde_json::json!("")),
+        };
+        assert_eq!(
+            e.to_string(),
+            "Validation error at 'defaults.model': too short"
+        );
+        let v = ConfigValidator::default();
+        assert!(v.schemas.is_empty());
+    }
+
+    #[test]
+    fn add_schema_rejects_invalid_schema() {
+        let mut v = ConfigValidator::new();
+        let err = v
+            .add_schema("bad".to_string(), serde_json::json!({"type": 12}))
+            .unwrap_err();
+        match err {
+            StorageError::ConfigValidation { errors } => {
+                assert_eq!(errors.len(), 1);
+                assert!(errors[0].contains("Invalid schema 'bad'"));
+            }
+            other => panic!("unexpected error {other:?}"),
+        }
+        assert!(v.schemas.is_empty());
+    }
+
+    #[test]
+    fn builtin_schemas_are_registered() {
+        let v = loaded_validator();
+        assert_eq!(v.schemas.len(), 3);
+        for name in ["providers", "defaults", "Governance"] {
+            assert!(v.schemas.contains_key(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn validator_without_schemas_accepts_anything() {
+        let mut config = Config::default();
+        config.defaults.temperature = Some(99.0);
+        assert!(ConfigValidator::new().validate(&config).is_ok());
+    }
+
+    #[test]
+    fn default_config_is_valid() {
+        assert!(loaded_validator().validate(&Config::default()).is_ok());
+    }
+
+    #[test]
+    fn out_of_range_defaults_are_rejected() {
+        let v = loaded_validator();
+        let mut config = Config::default();
+        config.defaults.temperature = Some(2.5);
+        let errors = errors_of(v.validate(&config));
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].starts_with("defaults validation failed:"));
+
+        let mut config = Config::default();
+        config.defaults.max_tokens = Some(0);
+        let errors = errors_of(v.validate(&config));
+        assert!(errors[0].starts_with("defaults validation failed:"));
+
+        let mut config = Config::default();
+        config.defaults.model = Some(String::new());
+        assert!(errors_of(v.validate(&config))[0].starts_with("defaults validation failed:"));
+
+        let mut config = Config::default();
+        config.defaults.temperature = Some(2.0);
+        config.defaults.max_tokens = Some(1);
+        config.defaults.model = Some("m".to_string());
+        assert!(v.validate(&config).is_ok());
+    }
+
+    #[test]
+    fn provider_constraints_are_enforced() {
+        let v = loaded_validator();
+
+        let mut config = Config::default();
+        config.providers.default_provider = Some("nonexistent".to_string());
+        assert!(errors_of(v.validate(&config))[0].starts_with("providers validation failed:"));
+
+        let mut config = Config::default();
+        config.providers.default_provider = Some("anthropic".to_string());
+        assert!(v.validate(&config).is_ok());
+
+        let mut config = Config::default();
+        config
+            .providers
+            .endpoints
+            .insert("openai".to_string(), "ftp://example.com".to_string());
+        assert!(errors_of(v.validate(&config))[0].starts_with("providers validation failed:"));
+
+        let mut config = Config::default();
+        config
+            .providers
+            .endpoints
+            .insert("openai".to_string(), "https://api.example.com".to_string());
+        config
+            .providers
+            .api_keys
+            .insert("openai".to_string(), String::new());
+        assert!(errors_of(v.validate(&config))[0].starts_with("providers validation failed:"));
+    }
+
+    #[test]
+    fn governance_rules_with_extra_format_field_fail_schema() {
+        let v = loaded_validator();
+        let mut config = Config::default();
+        config.Governance.push(GovernanceRule {
+            name: "r".to_string(),
+            content: "c".to_string(),
+            format: DocumentFormat::Yaml,
+        });
+        let errors = errors_of(v.validate(&config));
+        assert_eq!(errors.len(), 1);
+        assert!(errors[0].starts_with("Governance validation failed:"));
+    }
+
+    #[test]
+    fn multiple_failures_are_reported_together() {
+        let v = loaded_validator();
+        let mut config = Config::default();
+        config.defaults.temperature = Some(-1.0);
+        config.providers.default_provider = Some("bogus".to_string());
+        let errors = errors_of(v.validate(&config));
+        assert_eq!(errors.len(), 2);
+        assert!(errors[0].starts_with("providers"));
+        assert!(errors[1].starts_with("defaults"));
+    }
+
+    #[test]
+    fn migration_manager_applies_only_matching_migrations() {
+        let mut manager = ConfigMigrationManager::default();
+        manager.load_builtin_migrations();
+        assert_eq!(manager.migrations.len(), 2);
+
+        let mut config = Config::default();
+        config.defaults.temperature = Some(5.0);
+        config.defaults.max_tokens = Some(0);
+        manager.migrate(&mut config, "1.1", "1.2").unwrap();
+        assert_eq!(config.defaults.temperature, Some(5.0));
+        assert_eq!(config.defaults.max_tokens, Some(0));
+
+        manager.migrate(&mut config, "1.0", "1.1").unwrap();
+        assert_eq!(config.defaults.temperature, Some(2.0));
+        assert_eq!(config.defaults.max_tokens, Some(4096));
+
+        config.defaults.temperature = Some(-3.0);
+        manager.migrate(&mut config, "1.0", "1.1").unwrap();
+        assert_eq!(config.defaults.temperature, Some(0.0));
+
+        config.defaults.temperature = Some(1.0);
+        config.defaults.max_tokens = Some(10);
+        manager.migrate(&mut config, "1.0", "1.1").unwrap();
+        assert_eq!(config.defaults.temperature, Some(1.0));
+        assert_eq!(config.defaults.max_tokens, Some(10));
+    }
+
+    #[test]
+    fn migration_metadata() {
+        assert!(V1_0ToV1_1Migration.name().starts_with("v1.0 -> v1.1"));
+        assert!(V1_1ToV1_2Migration.name().starts_with("v1.1 -> v1.2"));
+        assert!(V1_0ToV1_1Migration.applies_to("1.0", "1.1"));
+        assert!(!V1_0ToV1_1Migration.applies_to("1.1", "1.2"));
+        assert!(V1_1ToV1_2Migration.applies_to("1.1", "1.2"));
+        assert!(!V1_1ToV1_2Migration.applies_to("1.0", "1.2"));
+        let mut config = Config::default();
+        let before = config.clone();
+        V1_1ToV1_2Migration.migrate(&mut config).unwrap();
+        assert_eq!(config, before);
+    }
+
+    struct Named(&'static str);
+    impl ConfigMigration for Named {
+        fn name(&self) -> &str {
+            self.0
+        }
+        fn applies_to(&self, from: &str, _to: &str) -> bool {
+            from == "x"
+        }
+        fn migrate(&self, config: &mut Config) -> StorageResult<()> {
+            config.defaults.model = Some(self.0.to_string());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn custom_migration_can_be_added() {
+        let mut manager = ConfigMigrationManager::new();
+        manager.add_migration(Box::new(Named("custom")));
+        let mut config = Config::default();
+        manager.migrate(&mut config, "y", "z").unwrap();
+        assert!(config.defaults.model.is_none());
+        manager.migrate(&mut config, "x", "z").unwrap();
+        assert_eq!(config.defaults.model.as_deref(), Some("custom"));
+    }
+
+    #[tokio::test]
+    async fn backup_roundtrip_list_and_cleanup() {
+        let dir = tempfile::tempdir().unwrap();
+        let backup_dir = dir.path().join("nested").join("backups");
+        let manager = ConfigBackupManager::new(backup_dir.clone());
+        assert!(manager.list_backups().await.unwrap().is_empty());
+
+        let mut config = Config::default();
+        config.defaults.model = Some("model-a".to_string());
+        let path = manager.create_backup(&config, "snap").await.unwrap();
+        assert!(path.starts_with(&backup_dir));
+        let fname = path.file_name().unwrap().to_string_lossy().to_string();
+        assert!(fname.starts_with("snap_") && fname.ends_with(".yaml"));
+
+        let restored = manager.restore_backup(&path).await.unwrap();
+        assert_eq!(restored, config);
+
+        std::fs::write(backup_dir.join("ignored.txt"), "x").unwrap();
+        for i in 0..3 {
+            std::fs::write(backup_dir.join(format!("extra{i}.yaml")), "x").unwrap();
+        }
+        assert_eq!(manager.list_backups().await.unwrap().len(), 4);
+
+        manager.cleanup_old_backups(10).await.unwrap();
+        assert_eq!(manager.list_backups().await.unwrap().len(), 4);
+
+        manager.cleanup_old_backups(1).await.unwrap();
+        assert_eq!(manager.list_backups().await.unwrap().len(), 1);
+        assert!(backup_dir.join("ignored.txt").exists());
+    }
+
+    #[tokio::test]
+    async fn restore_missing_backup_is_not_found() {
+        let dir = tempfile::tempdir().unwrap();
+        let manager = ConfigBackupManager::new(dir.path().to_path_buf());
+        let err = manager
+            .restore_backup(&dir.path().join("missing.yaml"))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, StorageError::NotFound(m) if m.contains("Backup file not found")));
+    }
+}

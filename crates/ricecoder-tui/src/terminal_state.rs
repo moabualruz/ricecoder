@@ -790,3 +790,202 @@ impl Default for TerminalCapabilities {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn caps() -> TerminalCapabilities {
+        TerminalCapabilities::default()
+    }
+
+    #[test]
+    fn color_support_is_ordered() {
+        assert!(ColorSupport::None < ColorSupport::Ansi16);
+        assert!(ColorSupport::Ansi16 < ColorSupport::Ansi256);
+        assert!(ColorSupport::Ansi256 < ColorSupport::TrueColor);
+    }
+
+    #[test]
+    fn default_capabilities() {
+        let c = caps();
+        assert_eq!(c.terminal_type, TerminalType::Unknown);
+        assert_eq!(c.color_support, ColorSupport::Ansi16);
+        assert!(!c.mouse_support && !c.sixel_support && !c.is_ssh && !c.is_tmux);
+        assert!(c.block_graphics_support && c.ansi_art_support && c.unicode_support);
+        assert_eq!(c.size, (80, 24));
+        assert_eq!(c.overrides_applied, CapabilityOverrides::default());
+        assert!(c.tmux_version.is_none());
+    }
+
+    #[test]
+    fn reduced_graphics_over_ssh_or_forced() {
+        let mut c = caps();
+        assert!(!c.should_reduce_graphics());
+        c.is_ssh = true;
+        assert!(c.should_reduce_graphics());
+        c.is_ssh = false;
+        c.overrides_applied.force_reduced_graphics = Some(true);
+        assert!(c.should_reduce_graphics());
+        c.overrides_applied.force_reduced_graphics = Some(false);
+        assert!(!c.should_reduce_graphics());
+    }
+
+    #[test]
+    fn tmux_wrapping() {
+        let mut c = caps();
+        assert!(!c.should_wrap_osc52());
+        assert_eq!(c.get_tmux_passthrough_prefix(), None);
+        assert_eq!(c.get_tmux_passthrough_suffix(), None);
+        assert_eq!(
+            c.wrap_escape_sequence("\x1b]52;c;abc\x07"),
+            "\x1b]52;c;abc\x07"
+        );
+
+        c.is_tmux = true;
+        assert!(c.should_wrap_osc52());
+        assert_eq!(c.get_tmux_passthrough_prefix(), Some("\x1bPtmux;\x1b"));
+        assert_eq!(c.get_tmux_passthrough_suffix(), Some("\x1b\\"));
+        assert_eq!(
+            c.wrap_escape_sequence("\x1b[31m"),
+            "\x1bPtmux;\x1b\x1b\x1b[31m\x1b\\"
+        );
+    }
+
+    #[test]
+    fn color_mode_maps_support_level() {
+        use crossterm::style::Color;
+        let mut c = caps();
+        c.color_support = ColorSupport::TrueColor;
+        assert_eq!(
+            c.get_color_mode(),
+            Color::Rgb {
+                r: 255,
+                g: 255,
+                b: 255
+            }
+        );
+        c.color_support = ColorSupport::Ansi256;
+        assert_eq!(c.get_color_mode(), Color::AnsiValue(255));
+        c.color_support = ColorSupport::Ansi16;
+        assert_eq!(c.get_color_mode(), Color::White);
+        c.color_support = ColorSupport::None;
+        assert_eq!(c.get_color_mode(), Color::Reset);
+    }
+
+    #[test]
+    fn optimizations_reflect_capabilities() {
+        let mut c = caps();
+        let o = c.get_optimizations();
+        assert_eq!(o["mouse_support"], false);
+        assert_eq!(o["block_graphics"], true);
+        assert_eq!(o["reduced_graphics"], false);
+        assert_eq!(o["tmux_mode"], false);
+        assert!(!o.contains_key("kitty_keyboard_protocol"));
+
+        c.terminal_type = TerminalType::Kitty;
+        c.is_tmux = true;
+        c.is_ssh = true;
+        let o = c.get_optimizations();
+        assert_eq!(o["kitty_keyboard_protocol"], true);
+        assert_eq!(o["kitty_graphics_protocol"], true);
+        assert_eq!(o["tmux_mode"], true);
+        assert_eq!(o["reduced_graphics"], true);
+
+        c.terminal_type = TerminalType::WezTerm;
+        assert_eq!(c.get_optimizations()["wezterm_multiplexer"], true);
+        c.terminal_type = TerminalType::ITerm2;
+        assert_eq!(c.get_optimizations()["iterm2_inline_images"], true);
+    }
+
+    #[test]
+    fn protocol_detection_by_terminal_type() {
+        use TerminalType as T;
+        assert!(TerminalCapabilities::detect_sixel_support(&T::Kitty));
+        assert!(TerminalCapabilities::detect_sixel_support(&T::WezTerm));
+        assert!(TerminalCapabilities::detect_sixel_support(&T::Foot));
+        assert!(!TerminalCapabilities::detect_sixel_support(&T::Alacritty));
+        assert!(TerminalCapabilities::detect_kitty_graphics_support(
+            &T::Kitty
+        ));
+        assert!(!TerminalCapabilities::detect_kitty_graphics_support(
+            &T::WezTerm
+        ));
+        assert!(TerminalCapabilities::detect_iterm2_inline_images_support(
+            &T::ITerm2
+        ));
+        assert!(!TerminalCapabilities::detect_iterm2_inline_images_support(
+            &T::Kitty
+        ));
+        assert!(TerminalCapabilities::detect_wezterm_multiplexer_support(
+            &T::WezTerm
+        ));
+        assert!(!TerminalCapabilities::detect_wezterm_multiplexer_support(
+            &T::Xterm
+        ));
+
+        for t in [
+            T::Xterm,
+            T::ITerm2,
+            T::WezTerm,
+            T::Kitty,
+            T::Alacritty,
+            T::WindowsTerminal,
+            T::VSCode,
+            T::Hyper,
+            T::Tabby,
+            T::Foot,
+            T::Rio,
+            T::Warp,
+        ] {
+            assert!(TerminalCapabilities::detect_unicode_placeholder_support(&t));
+        }
+        for t in [T::Unknown, T::GnomeTerminal, T::Konsole, T::TerminalApp] {
+            assert!(!TerminalCapabilities::detect_unicode_placeholder_support(
+                &t
+            ));
+        }
+    }
+
+    #[test]
+    fn constant_detectors() {
+        assert!(TerminalCapabilities::detect_mouse_support());
+        assert!(TerminalCapabilities::detect_block_graphics_support());
+        assert!(TerminalCapabilities::detect_ansi_art_support());
+        assert!(TerminalCapabilities::detect_unicode_support());
+    }
+
+    #[test]
+    fn overrides_take_precedence_over_detection() {
+        let overrides = CapabilityOverrides {
+            color_support: Some(ColorSupport::None),
+            mouse_support: Some(false),
+            sixel_support: Some(true),
+            kitty_graphics_support: Some(true),
+            iterm2_inline_images_support: Some(true),
+            wezterm_multiplexer_support: Some(true),
+            unicode_placeholder_support: Some(false),
+            block_graphics_support: Some(false),
+            ansi_art_support: Some(false),
+            unicode_support: Some(false),
+            force_reduced_graphics: Some(true),
+        };
+        let c = TerminalCapabilities::detect_with_overrides(overrides.clone());
+        assert_eq!(c.color_support, ColorSupport::None);
+        assert!(!c.mouse_support);
+        assert!(c.sixel_support && c.kitty_graphics_support);
+        assert!(c.iterm2_inline_images_support && c.wezterm_multiplexer_support);
+        assert!(!c.unicode_placeholder_support);
+        assert!(!c.block_graphics_support && !c.ansi_art_support && !c.unicode_support);
+        assert!(c.should_reduce_graphics());
+        assert_eq!(c.overrides_applied, overrides);
+    }
+
+    #[test]
+    fn detect_without_overrides_records_default_overrides() {
+        let c = TerminalCapabilities::detect();
+        assert_eq!(c.overrides_applied, CapabilityOverrides::default());
+        assert!(c.mouse_support);
+        assert!(c.block_graphics_support && c.ansi_art_support && c.unicode_support);
+    }
+}
