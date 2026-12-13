@@ -613,4 +613,266 @@ mod tests {
         assert!(provider.is_available("rust"));
         assert!(!provider.is_available("typescript"));
     }
+
+    const RULES_YAML: &str = r#"
+completions:
+  - pattern: "fn "
+    suggestions:
+      - label: "main"
+        kind: "Function"
+        detail: "entry"
+        documentation: "docs"
+        insertText: "main() {}"
+      - label: "plain"
+      - kind: "function"
+  - suggestions: []
+diagnostics:
+  - pattern: "unwrap"
+    diagnostics:
+      - message: "avoid unwrap"
+        severity: "ERROR"
+        source: "lint"
+      - message: "defaults"
+      - severity: "warning"
+hovers:
+  - pattern: "Vec"
+    contents: "A vector"
+  - pattern: "no-contents"
+definitions:
+  - pattern: "foo"
+    file: "src/foo.rs"
+    line: 7
+    character: 3
+  - pattern: "bar"
+    file: "src/bar.rs"
+  - pattern: "nofile"
+"#;
+
+    fn assert_loaded(p: &ConfiguredRulesProvider) {
+        assert_eq!(p.language, "rust");
+        assert_eq!(p.completion_rules.len(), 1);
+        let rule = &p.completion_rules[0];
+        assert_eq!(rule.pattern, "fn ");
+        assert_eq!(rule.suggestions.len(), 2);
+        assert_eq!(rule.suggestions[0].label, "main");
+        assert_eq!(rule.suggestions[0].kind, CompletionItemKind::Function);
+        assert_eq!(rule.suggestions[0].detail.as_deref(), Some("entry"));
+        assert_eq!(rule.suggestions[0].documentation.as_deref(), Some("docs"));
+        assert_eq!(rule.suggestions[0].insert_text, "main() {}");
+        assert_eq!(rule.suggestions[1].kind, CompletionItemKind::Text);
+        assert_eq!(rule.suggestions[1].insert_text, "plain");
+        assert!(rule.suggestions[1].detail.is_none());
+
+        assert_eq!(p.diagnostics_rules.len(), 1);
+        let diags = &p.diagnostics_rules[0].diagnostics;
+        assert_eq!(diags.len(), 2);
+        assert_eq!(diags[0].severity, DiagnosticSeverity::Error);
+        assert_eq!(diags[0].source, "lint");
+        assert_eq!(diags[1].severity, DiagnosticSeverity::Information);
+        assert_eq!(diags[1].source, "configured-rules");
+
+        assert_eq!(p.hover_rules.len(), 1);
+        assert_eq!(p.hover_rules[0].hover.contents, "A vector");
+        assert!(p.hover_rules[0].hover.range.is_none());
+
+        assert_eq!(p.definition_rules.len(), 2);
+        let loc = &p.definition_rules[0].location;
+        assert_eq!(loc.file_path, "src/foo.rs");
+        assert_eq!(
+            loc.range.start,
+            Position {
+                line: 7,
+                character: 3
+            }
+        );
+        assert_eq!(
+            loc.range.end,
+            Position {
+                line: 7,
+                character: 3
+            }
+        );
+        let loc = &p.definition_rules[1].location;
+        assert_eq!(
+            loc.range.start,
+            Position {
+                line: 0,
+                character: 0
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn test_load_from_yaml_parses_all_rule_kinds() {
+        let p = ConfiguredRulesProvider::load_from_yaml("rust".to_string(), RULES_YAML)
+            .await
+            .unwrap();
+        assert_loaded(&p);
+    }
+
+    #[tokio::test]
+    async fn test_load_from_json_parses_all_rule_kinds() {
+        let value: serde_yaml::Value = serde_yaml::from_str(RULES_YAML).unwrap();
+        let json = serde_json::to_string(&value).unwrap();
+        let p = ConfiguredRulesProvider::load_from_json("rust".to_string(), &json)
+            .await
+            .unwrap();
+        assert_loaded(&p);
+    }
+
+    #[tokio::test]
+    async fn test_load_invalid_input_is_config_error() {
+        let err = ConfiguredRulesProvider::load_from_yaml("rust".to_string(), "a: [unclosed")
+            .await
+            .err()
+            .unwrap();
+        assert!(matches!(&err, IdeError::ConfigError(m) if m.contains("Failed to parse YAML")));
+        let err = ConfiguredRulesProvider::load_from_json("rust".to_string(), "{nope")
+            .await
+            .err()
+            .unwrap();
+        assert!(matches!(&err, IdeError::ConfigError(m) if m.contains("Failed to parse JSON")));
+    }
+
+    #[tokio::test]
+    async fn test_load_empty_config_has_no_rules() {
+        let p = ConfiguredRulesProvider::load_from_yaml("go".to_string(), "other: 1")
+            .await
+            .unwrap();
+        assert!(p.completion_rules.is_empty());
+        assert!(p.diagnostics_rules.is_empty());
+        assert!(p.hover_rules.is_empty());
+        assert!(p.definition_rules.is_empty());
+        let p = ConfiguredRulesProvider::load_from_json("go".to_string(), "{}")
+            .await
+            .unwrap();
+        assert!(p.completion_rules.is_empty());
+    }
+
+    #[test]
+    fn test_parse_rules_missing_fields_are_errors() {
+        let v = |s: &str| serde_yaml::from_str::<serde_yaml::Value>(s).unwrap();
+        let msg = |e: IdeError| e.to_string();
+        assert!(
+            msg(ConfiguredRulesProvider::parse_completion_rule(&v("a: 1")).unwrap_err())
+                .contains("pattern")
+        );
+        assert!(
+            msg(ConfiguredRulesProvider::parse_diagnostics_rule(&v("a: 1")).unwrap_err())
+                .contains("pattern")
+        );
+        assert!(
+            msg(ConfiguredRulesProvider::parse_hover_rule(&v("a: 1")).unwrap_err())
+                .contains("pattern")
+        );
+        assert!(
+            msg(ConfiguredRulesProvider::parse_hover_rule(&v("pattern: x")).unwrap_err())
+                .contains("contents")
+        );
+        assert!(
+            msg(ConfiguredRulesProvider::parse_definition_rule(&v("a: 1")).unwrap_err())
+                .contains("pattern")
+        );
+        assert!(
+            msg(ConfiguredRulesProvider::parse_definition_rule(&v("pattern: x")).unwrap_err())
+                .contains("file")
+        );
+    }
+
+    #[test]
+    fn test_parse_completion_kind_all_variants() {
+        use CompletionItemKind as K;
+        let table = [
+            ("text", K::Text),
+            ("Method", K::Method),
+            ("function", K::Function),
+            ("constructor", K::Constructor),
+            ("field", K::Field),
+            ("variable", K::Variable),
+            ("class", K::Class),
+            ("interface", K::Interface),
+            ("module", K::Module),
+            ("property", K::Property),
+            ("unit", K::Unit),
+            ("value", K::Value),
+            ("enum", K::Enum),
+            ("keyword", K::Keyword),
+            ("snippet", K::Snippet),
+            ("color", K::Color),
+            ("file", K::File),
+            ("reference", K::Reference),
+            ("folder", K::Folder),
+            ("EnumMember", K::EnumMember),
+            ("constant", K::Constant),
+            ("struct", K::Struct),
+            ("event", K::Event),
+            ("operator", K::Operator),
+            ("typeparameter", K::TypeParameter),
+        ];
+        for (s, k) in table {
+            assert_eq!(
+                ConfiguredRulesProvider::parse_completion_kind(s),
+                Some(k),
+                "{s}"
+            );
+        }
+    }
+
+    #[test]
+    fn test_parse_severity_all_variants() {
+        let p = ConfiguredRulesProvider::parse_severity;
+        assert_eq!(p("INFO"), Some(DiagnosticSeverity::Information));
+        assert_eq!(p("information"), Some(DiagnosticSeverity::Information));
+        assert_eq!(p("hint"), Some(DiagnosticSeverity::Hint));
+        assert_eq!(p(""), None);
+    }
+
+    #[tokio::test]
+    async fn test_non_matching_rules_and_none_results() {
+        let p = ConfiguredRulesProvider::load_from_yaml("rust".to_string(), RULES_YAML)
+            .await
+            .unwrap();
+        let params = CompletionParams {
+            language: "rust".to_string(),
+            file_path: "a.rs".to_string(),
+            position: Position {
+                line: 0,
+                character: 0,
+            },
+            context: "let x".to_string(),
+        };
+        assert!(p.get_completions(&params).await.unwrap().is_empty());
+        let params = DiagnosticsParams {
+            language: "rust".to_string(),
+            file_path: "a.rs".to_string(),
+            source: "fine".to_string(),
+        };
+        assert!(p.get_diagnostics(&params).await.unwrap().is_empty());
+        let params = DiagnosticsParams {
+            language: "rust".to_string(),
+            file_path: "a.rs".to_string(),
+            source: "x.unwrap()".to_string(),
+        };
+        assert_eq!(p.get_diagnostics(&params).await.unwrap().len(), 2);
+
+        let hover = HoverParams {
+            language: "rust".to_string(),
+            file_path: "a.rs".to_string(),
+            position: Position {
+                line: 0,
+                character: 0,
+            },
+        };
+        assert!(p.get_hover(&hover).await.unwrap().is_none());
+        let def = DefinitionParams {
+            language: "rust".to_string(),
+            file_path: "a.rs".to_string(),
+            position: Position {
+                line: 0,
+                character: 0,
+            },
+        };
+        assert!(p.get_definition(&def).await.unwrap().is_none());
+        assert_eq!(p.name(), "configured-rules");
+    }
 }
