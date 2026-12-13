@@ -332,6 +332,7 @@ impl ActivityLogger {
             .open(path)
             .await?;
         tokio::io::AsyncWriteExt::write_all(&mut file, line.as_bytes()).await?;
+        tokio::io::AsyncWriteExt::flush(&mut file).await?;
         Ok(())
     }
 

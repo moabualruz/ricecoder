@@ -190,13 +190,13 @@ impl LogStorage for FileStorage {
         let _guard = self.io_lock.lock().await;
 
         // Append to file
-        tokio::fs::OpenOptions::new()
+        let mut file = tokio::fs::OpenOptions::new()
             .create(true)
             .append(true)
             .open(&file_path)
-            .await?
-            .write_all(json_line.as_bytes())
             .await?;
+        file.write_all(json_line.as_bytes()).await?;
+        file.flush().await?;
 
         self.update_stats(event, true);
         Ok(())
