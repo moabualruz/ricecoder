@@ -193,7 +193,14 @@ proptest! {
     /// check each file independently and report all conflicts.
     #[test]
     fn prop_multiple_files_checked_independently(
+        // Distinct paths: two generated files sharing a path would both conflict once the
+        // first is written, which is correct detector behavior but breaks the count below.
         files in prop::collection::vec(generated_file_strategy(), 1..3)
+            .prop_filter("generated file paths must be distinct", |files| {
+                let mut paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
+                paths.sort_unstable();
+                paths.windows(2).all(|w| w[0] != w[1])
+            })
     ) {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
 

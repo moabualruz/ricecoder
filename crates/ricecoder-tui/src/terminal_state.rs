@@ -259,8 +259,12 @@ impl TerminalCapabilities {
     ///
     /// Requirements: 4.1 - Detect terminal type (xterm, iTerm2, WezTerm, Kitty, etc.)
     fn detect_terminal_type() -> TerminalType {
+        Self::detect_terminal_type_with(|k| env::var(k).ok())
+    }
+
+    fn detect_terminal_type_with(get: impl Fn(&str) -> Option<String>) -> TerminalType {
         // Check TERM_PROGRAM first (most reliable)
-        if let Ok(term_program) = env::var("TERM_PROGRAM") {
+        if let Some(term_program) = get("TERM_PROGRAM") {
             match term_program.as_str() {
                 "iTerm.app" => return TerminalType::ITerm2,
                 "WezTerm" => return TerminalType::WezTerm,
@@ -274,8 +278,8 @@ impl TerminalCapabilities {
         }
 
         // Check TERM_PROGRAM_VERSION for more specific detection
-        if let Ok(term_program_version) = env::var("TERM_PROGRAM_VERSION") {
-            if let Ok(term_program) = env::var("TERM_PROGRAM") {
+        if let Some(term_program_version) = get("TERM_PROGRAM_VERSION") {
+            if let Some(term_program) = get("TERM_PROGRAM") {
                 if term_program == "iTerm.app" && term_program_version.starts_with("3.") {
                     return TerminalType::ITerm2;
                 }
@@ -283,12 +287,12 @@ impl TerminalCapabilities {
         }
 
         // Check for Windows Terminal
-        if env::var("WT_SESSION").is_ok() || env::var("WT_PROFILE_ID").is_ok() {
+        if get("WT_SESSION").is_some() || get("WT_PROFILE_ID").is_some() {
             return TerminalType::WindowsTerminal;
         }
 
         // Check TERM variable
-        if let Ok(term) = env::var("TERM") {
+        if let Some(term) = get("TERM") {
             match term.as_str() {
                 t if t.starts_with("xterm") => return TerminalType::Xterm,
                 "alacritty" => return TerminalType::Alacritty,
@@ -300,36 +304,36 @@ impl TerminalCapabilities {
         }
 
         // Check for specific terminal indicators
-        if env::var("KITTY_WINDOW_ID").is_ok() || env::var("KITTY_PID").is_ok() {
+        if get("KITTY_WINDOW_ID").is_some() || get("KITTY_PID").is_some() {
             return TerminalType::Kitty;
         }
 
-        if env::var("ALACRITTY_SOCKET").is_ok() || env::var("ALACRITTY_LOG").is_ok() {
+        if get("ALACRITTY_SOCKET").is_some() || get("ALACRITTY_LOG").is_some() {
             return TerminalType::Alacritty;
         }
 
         // Check for GNOME Terminal
-        if env::var("GNOME_TERMINAL_SCREEN").is_ok() || env::var("GNOME_TERMINAL_SERVICE").is_ok() {
+        if get("GNOME_TERMINAL_SCREEN").is_some() || get("GNOME_TERMINAL_SERVICE").is_some() {
             return TerminalType::GnomeTerminal;
         }
 
         // Check for Konsole
-        if env::var("KONSOLE_VERSION").is_ok() {
+        if get("KONSOLE_VERSION").is_some() {
             return TerminalType::Konsole;
         }
 
         // Check for Foot terminal
-        if env::var("FOOT_PID").is_ok() {
+        if get("FOOT_PID").is_some() {
             return TerminalType::Foot;
         }
 
         // Check for Rio terminal
-        if env::var("RIO_CONFIG").is_ok() {
+        if get("RIO_CONFIG").is_some() {
             return TerminalType::Rio;
         }
 
         // Check for Warp terminal
-        if env::var("WARP_HONOR_PS1").is_ok() {
+        if get("WARP_HONOR_PS1").is_some() {
             return TerminalType::Warp;
         }
 
@@ -340,15 +344,19 @@ impl TerminalCapabilities {
     ///
     /// Requirements: 4.1 - Detect color support (16, 256, true color)
     fn detect_color_support() -> ColorSupport {
+        Self::detect_color_support_with(|k| env::var(k).ok())
+    }
+
+    fn detect_color_support_with(get: impl Fn(&str) -> Option<String>) -> ColorSupport {
         // Check COLORTERM for true color support
-        if let Ok(colorterm) = env::var("COLORTERM") {
+        if let Some(colorterm) = get("COLORTERM") {
             if colorterm == "truecolor" || colorterm == "24bit" {
                 return ColorSupport::TrueColor;
             }
         }
 
         // Check TERM for color support
-        if let Ok(term) = env::var("TERM") {
+        if let Some(term) = get("TERM") {
             if term.contains("256color") || term.contains("256") {
                 return ColorSupport::Ansi256;
             }
@@ -358,7 +366,7 @@ impl TerminalCapabilities {
         }
 
         // Check if NO_COLOR is set (disables color)
-        if env::var("NO_COLOR").is_ok() {
+        if get("NO_COLOR").is_some() {
             return ColorSupport::None;
         }
 
@@ -486,9 +494,11 @@ impl TerminalCapabilities {
     ///
     /// Requirements: 4.3 - Detect SSH session
     fn detect_ssh_session() -> bool {
-        env::var("SSH_CLIENT").is_ok()
-            || env::var("SSH_TTY").is_ok()
-            || env::var("SSH_CONNECTION").is_ok()
+        Self::detect_ssh_session_with(|k| env::var(k).ok())
+    }
+
+    fn detect_ssh_session_with(get: impl Fn(&str) -> Option<String>) -> bool {
+        get("SSH_CLIENT").is_some() || get("SSH_TTY").is_some() || get("SSH_CONNECTION").is_some()
     }
 
     /// Detect TMUX session (legacy method for compatibility)
@@ -987,5 +997,137 @@ mod tests {
         assert_eq!(c.overrides_applied, CapabilityOverrides::default());
         assert!(c.mouse_support);
         assert!(c.block_graphics_support && c.ansi_art_support && c.unicode_support);
+    }
+}
+
+#[cfg(test)]
+mod env_detection_tests {
+    use std::collections::HashMap;
+
+    use super::*;
+
+    fn lookup(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let map: HashMap<String, String> = pairs
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        move |k| map.get(k).cloned()
+    }
+
+    fn ttype(pairs: &[(&str, &str)]) -> TerminalType {
+        TerminalCapabilities::detect_terminal_type_with(lookup(pairs))
+    }
+
+    fn color(pairs: &[(&str, &str)]) -> ColorSupport {
+        TerminalCapabilities::detect_color_support_with(lookup(pairs))
+    }
+
+    #[test]
+    fn term_program_names_map_to_types() {
+        let cases = [
+            ("iTerm.app", TerminalType::ITerm2),
+            ("WezTerm", TerminalType::WezTerm),
+            ("vscode", TerminalType::VSCode),
+            ("Apple_Terminal", TerminalType::TerminalApp),
+            ("Hyper", TerminalType::Hyper),
+            ("Tabby", TerminalType::Tabby),
+            ("Warp", TerminalType::Warp),
+        ];
+        for (prog, expected) in cases {
+            assert_eq!(ttype(&[("TERM_PROGRAM", prog)]), expected, "{prog}");
+        }
+    }
+
+    #[test]
+    fn term_program_beats_term_variable() {
+        assert_eq!(
+            ttype(&[("TERM_PROGRAM", "WezTerm"), ("TERM", "xterm-256color")]),
+            TerminalType::WezTerm
+        );
+    }
+
+    #[test]
+    fn unknown_term_program_falls_through_to_term() {
+        assert_eq!(
+            ttype(&[("TERM_PROGRAM", "other"), ("TERM", "xterm-256color")]),
+            TerminalType::Xterm
+        );
+    }
+
+    #[test]
+    fn windows_terminal_markers() {
+        assert_eq!(ttype(&[("WT_SESSION", "1")]), TerminalType::WindowsTerminal);
+        assert_eq!(
+            ttype(&[("WT_PROFILE_ID", "x")]),
+            TerminalType::WindowsTerminal
+        );
+    }
+
+    #[test]
+    fn term_values_map_to_types() {
+        assert_eq!(ttype(&[("TERM", "xterm")]), TerminalType::Xterm);
+        assert_eq!(ttype(&[("TERM", "alacritty")]), TerminalType::Alacritty);
+        assert_eq!(ttype(&[("TERM", "xterm-kitty")]), TerminalType::Xterm);
+        assert_eq!(ttype(&[("TERM", "kitty")]), TerminalType::Kitty);
+        assert_eq!(ttype(&[("TERM", "foot")]), TerminalType::Foot);
+        assert_eq!(ttype(&[("TERM", "rio")]), TerminalType::Rio);
+        assert_eq!(ttype(&[("TERM", "vt100")]), TerminalType::Unknown);
+    }
+
+    #[test]
+    fn marker_variables_map_to_types() {
+        assert_eq!(ttype(&[("KITTY_WINDOW_ID", "1")]), TerminalType::Kitty);
+        assert_eq!(ttype(&[("KITTY_PID", "1")]), TerminalType::Kitty);
+        assert_eq!(ttype(&[("ALACRITTY_SOCKET", "s")]), TerminalType::Alacritty);
+        assert_eq!(ttype(&[("ALACRITTY_LOG", "l")]), TerminalType::Alacritty);
+        assert_eq!(
+            ttype(&[("GNOME_TERMINAL_SCREEN", "s")]),
+            TerminalType::GnomeTerminal
+        );
+        assert_eq!(
+            ttype(&[("GNOME_TERMINAL_SERVICE", "s")]),
+            TerminalType::GnomeTerminal
+        );
+        assert_eq!(ttype(&[("KONSOLE_VERSION", "1")]), TerminalType::Konsole);
+        assert_eq!(ttype(&[("FOOT_PID", "1")]), TerminalType::Foot);
+        assert_eq!(ttype(&[("RIO_CONFIG", "c")]), TerminalType::Rio);
+        assert_eq!(ttype(&[("WARP_HONOR_PS1", "1")]), TerminalType::Warp);
+    }
+
+    #[test]
+    fn empty_environment_is_unknown() {
+        assert_eq!(ttype(&[]), TerminalType::Unknown);
+    }
+
+    #[test]
+    fn colorterm_truecolor_wins() {
+        assert_eq!(
+            color(&[("COLORTERM", "truecolor"), ("TERM", "xterm")]),
+            ColorSupport::TrueColor
+        );
+        assert_eq!(color(&[("COLORTERM", "24bit")]), ColorSupport::TrueColor);
+    }
+
+    #[test]
+    fn term_decides_256_vs_16() {
+        assert_eq!(color(&[("TERM", "xterm-256color")]), ColorSupport::Ansi256);
+        assert_eq!(color(&[("TERM", "screen-256")]), ColorSupport::Ansi256);
+        assert_eq!(color(&[("TERM", "xterm-color")]), ColorSupport::Ansi16);
+    }
+
+    #[test]
+    fn no_color_and_default() {
+        assert_eq!(color(&[("NO_COLOR", "1")]), ColorSupport::None);
+        assert_eq!(color(&[("COLORTERM", "yes")]), ColorSupport::Ansi16);
+        assert_eq!(color(&[]), ColorSupport::Ansi16);
+    }
+
+    #[test]
+    fn ssh_detection_uses_any_marker() {
+        let ssh = |p: &[(&str, &str)]| TerminalCapabilities::detect_ssh_session_with(lookup(p));
+        assert!(!ssh(&[]));
+        assert!(ssh(&[("SSH_CLIENT", "1.2.3.4 1 2")]));
+        assert!(ssh(&[("SSH_TTY", "/dev/pts/0")]));
+        assert!(ssh(&[("SSH_CONNECTION", "a b c d")]));
     }
 }

@@ -171,7 +171,7 @@ impl PopupWidget {
 
     /// Select the next button
     pub fn select_next_button(&mut self) {
-        if self.selected_button < self.buttons.len() - 1 {
+        if self.selected_button + 1 < self.buttons.len() {
             self.selected_button += 1;
         }
     }

@@ -118,3 +118,93 @@ mod tests {
         assert_eq!(key_combo_to_string(&combo), "Ctrl+Shift+a");
     }
 }
+
+#[cfg(test)]
+mod coverage_tests {
+    use super::*;
+
+    fn combo(code: KeyCode, mods: KeyModifiers) -> Option<KeyCombo> {
+        to_key_combo(KeyEvent::new(code, mods))
+    }
+
+    #[test]
+    fn named_keys_map_one_to_one() {
+        let cases = [
+            (KeyCode::Enter, Key::Enter),
+            (KeyCode::Esc, Key::Escape),
+            (KeyCode::Tab, Key::Tab),
+            (KeyCode::Backspace, Key::Backspace),
+            (KeyCode::Delete, Key::Delete),
+            (KeyCode::Home, Key::Home),
+            (KeyCode::End, Key::End),
+            (KeyCode::PageUp, Key::PageUp),
+            (KeyCode::PageDown, Key::PageDown),
+            (KeyCode::Up, Key::Up),
+            (KeyCode::Down, Key::Down),
+            (KeyCode::Left, Key::Left),
+            (KeyCode::Right, Key::Right),
+        ];
+        for (code, expected) in cases {
+            let c = combo(code, KeyModifiers::NONE).unwrap();
+            assert_eq!(c.key, expected);
+            assert!(c.modifiers.is_empty());
+            assert!(!c.leader);
+        }
+    }
+
+    #[test]
+    fn modifiers_are_collected_in_order() {
+        let c = combo(
+            KeyCode::Char('x'),
+            KeyModifiers::CONTROL | KeyModifiers::SHIFT | KeyModifiers::ALT,
+        )
+        .unwrap();
+        assert_eq!(
+            c.modifiers,
+            vec![Modifier::Ctrl, Modifier::Shift, Modifier::Alt]
+        );
+        assert_eq!(c.key, Key::Char('x'));
+    }
+
+    #[test]
+    fn unsupported_keys_return_none() {
+        assert!(combo(KeyCode::Insert, KeyModifiers::NONE).is_none());
+        assert!(combo(KeyCode::CapsLock, KeyModifiers::NONE).is_none());
+        assert!(combo(KeyCode::Null, KeyModifiers::CONTROL).is_none());
+    }
+
+    #[test]
+    fn display_strings_for_every_key_kind() {
+        let s = |key: Key, mods: Vec<Modifier>| {
+            key_combo_to_string(&KeyCombo {
+                modifiers: mods,
+                key,
+                leader: false,
+            })
+        };
+        assert_eq!(s(Key::Enter, vec![]), "Enter");
+        assert_eq!(s(Key::Escape, vec![]), "Esc");
+        assert_eq!(s(Key::Tab, vec![Modifier::Alt]), "Alt+Tab");
+        assert_eq!(s(Key::Backspace, vec![]), "Backspace");
+        assert_eq!(s(Key::Delete, vec![]), "Del");
+        assert_eq!(s(Key::Home, vec![]), "Home");
+        assert_eq!(s(Key::End, vec![]), "End");
+        assert_eq!(s(Key::PageUp, vec![]), "PgUp");
+        assert_eq!(s(Key::PageDown, vec![]), "PgDn");
+        assert_eq!(s(Key::Up, vec![]), "↑");
+        assert_eq!(s(Key::Down, vec![]), "↓");
+        assert_eq!(s(Key::Left, vec![]), "←");
+        assert_eq!(s(Key::Right, vec![]), "→");
+        assert_eq!(s(Key::F(12), vec![Modifier::Super]), "Super+F12");
+        assert_eq!(
+            s(Key::Char('k'), vec![Modifier::Meta, Modifier::Ctrl]),
+            "Meta+Ctrl+k"
+        );
+    }
+
+    #[test]
+    fn round_trip_through_display() {
+        let c = combo(KeyCode::PageDown, KeyModifiers::CONTROL).unwrap();
+        assert_eq!(key_combo_to_string(&c), "Ctrl+PgDn");
+    }
+}

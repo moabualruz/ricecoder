@@ -23,7 +23,7 @@ impl Color {
 
     /// Create a color from hex string
     pub fn from_hex(hex: &str) -> Option<Self> {
-        if hex.len() != 7 || !hex.starts_with('#') {
+        if hex.len() != 7 || !hex.starts_with('#') || !hex.is_ascii() {
             return None;
         }
 

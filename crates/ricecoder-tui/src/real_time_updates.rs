@@ -153,7 +153,8 @@ impl RealTimeStream {
     /// Update progress
     pub async fn update_progress(&self, progress: f32) {
         let mut info = self.operation_info.write().await;
-        info.progress = Some(progress.clamp(0.0, 1.0));
+        let progress = progress.clamp(0.0, 1.0);
+        info.progress = Some(progress);
 
         let _ = self.send(StreamData::ProgressUpdate(progress)).await;
     }
