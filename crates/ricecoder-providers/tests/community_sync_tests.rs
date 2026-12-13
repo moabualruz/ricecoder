@@ -321,3 +321,24 @@ async fn start_sync_records_status_per_endpoint() {
     assert!(!s_bad.success && s_bad.configs_synced == 0);
     assert!(s_bad.error_message.unwrap().contains("503"));
 }
+
+#[tokio::test]
+async fn sync_auto_approves_trusted_sources() {
+    let mut server = Server::new_async().await;
+    server
+        .mock("GET", "/db")
+        .with_body(body(&[config("trusted", "ricecoder-team", Some(0.95)), config("stranger", "someone", Some(0.95))]))
+        .create_async()
+        .await;
+    let (sync, registry) = sync_for(vec![format!("{}/db", server.url())], lax(), &["ricecoder-team"], true);
+    assert_eq!(sync.sync_now().await.unwrap(), 2);
+    let reg = registry.read().await;
+    let approved = reg.get_approved_config("trusted").expect("trusted contribution should be auto-approved");
+    assert_eq!(approved.status, ContributionStatus::Approved);
+    assert!(reg.get_approved_config("stranger").is_none());
+    assert_eq!(reg.get_pending_contributions().len(), 1);
+    let reviews = reg.get_reviews(&approved.id);
+    assert_eq!(reviews.len(), 1);
+    assert_eq!(reviews[0].reviewer, "community-sync");
+}
+
