@@ -598,3 +598,60 @@ async fn benchmark_endpoint_runs_single_mode_and_suite_against_the_index() {
         assert!(results.contains_key(mode), "missing {mode}");
     }
 }
+
+#[tokio::test]
+async fn every_documented_openapi_operation_is_routed() {
+    let h = Harness::new(100).await;
+    let (_, body) = h.get("/openapi.json").await;
+    let doc: Value = serde_json::from_str(&body).unwrap();
+    let paths = doc["paths"].as_object().unwrap();
+    assert!(paths.len() >= 7);
+    for (path, operations) in paths {
+        let concrete = path.replace("{name}", "HighCpuUsage");
+        for method in operations.as_object().unwrap().keys() {
+            let url = format!("{}{}", h.base, concrete);
+            let request = match method.as_str() {
+                "get" => h.client.get(&url),
+                "post" => h.client.post(&url).header("x-api-key", API_KEY).json(&json!({"query": "doc probe"})),
+                other => panic!("unexpected method {other}"),
+            };
+            let status = request.send().await.unwrap().status().as_u16();
+            assert!(
+                status != 404 && status != 405,
+                "{method} {path} is documented but not routed ({status})"
+            );
+        }
+    }
+}
+
+#[test]
+fn openapi_schema_references_all_resolve() {
+    let doc = crate::api::openapi::openapi_document();
+    let schemas = doc["components"]["schemas"].as_object().unwrap();
+    let mut refs = Vec::new();
+    collect_refs(&doc, &mut refs);
+    assert!(!refs.is_empty());
+    for reference in refs {
+        let name = reference.strip_prefix("#/components/schemas/").unwrap();
+        assert!(schemas.contains_key(name), "dangling $ref {reference}");
+    }
+    for required in ["SearchRequest", "SearchResponse", "HealthStatus", "AlertSummary"] {
+        assert!(schemas.contains_key(required), "{required}");
+    }
+}
+
+fn collect_refs(value: &Value, out: &mut Vec<String>) {
+    match value {
+        Value::Object(map) => {
+            for (key, inner) in map {
+                if key == "$ref" {
+                    out.push(inner.as_str().unwrap().to_string());
+                } else {
+                    collect_refs(inner, out);
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|item| collect_refs(item, out)),
+        _ => {}
+    }
+}
