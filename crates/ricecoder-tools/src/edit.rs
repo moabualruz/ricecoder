@@ -322,11 +322,12 @@ impl FileEditTool {
         })?;
 
         let mut strategies_attempted = Vec::new();
-        let mut closest_match: Option<ClosestMatchInfo> = None;
 
-        // GAP-5: Port OpenCode replacement engine - 9 strategies in OpenCode order
+        // GAP-5: Port OpenCode replacement engine - 8 strategies in OpenCode order
         let strategies: Vec<Box<dyn EditStrategy>> = vec![
-            Box::new(SimpleStrategy),
+            Box::new(SimpleStrategy {
+                replace_all: input.replace_all,
+            }),
             Box::new(LineTrimmedStrategy),
             Box::new(BlockAnchorStrategy),
             Box::new(WhitespaceNormalizedStrategy),
@@ -334,9 +335,6 @@ impl FileEditTool {
             Box::new(EscapeNormalizedStrategy),
             Box::new(TrimmedBoundaryStrategy),
             Box::new(ContextAwareStrategy),
-            Box::new(MultiOccurrenceStrategy {
-                replace_all: input.replace_all,
-            }),
         ];
 
         for strategy in strategies {
@@ -358,22 +356,11 @@ impl FileEditTool {
                         strategies_attempted,
                         diff: Some(diff),
                         error: None,
-                        closest_match,
+                        closest_match: None,
                     });
                 }
                 Err(EditError::NoMatch) => {
                     // Continue to next strategy
-                    continue;
-                }
-                Err(EditError::ClosestMatch(info)) => {
-                    // Update closest match if better
-                    if let Some(ref current) = closest_match {
-                        if info.similarity > current.similarity {
-                            closest_match = Some(info);
-                        }
-                    } else {
-                        closest_match = Some(info);
-                    }
                     continue;
                 }
                 Err(EditError::MultipleMatches) => {
@@ -384,7 +371,7 @@ impl FileEditTool {
                         strategies_attempted,
                         diff: None,
                         error: Some("Found multiple matches for oldString. Provide more surrounding lines in oldString to identify the correct match.".to_string()),
-                        closest_match,
+                        closest_match: None,
                     });
                 }
             }
@@ -397,7 +384,7 @@ impl FileEditTool {
             strategies_attempted,
             diff: None,
             error: Some("oldString not found in content".to_string()),
-            closest_match,
+            closest_match: closest_line(&content, &input.old_string),
         })
     }
 }
@@ -530,14 +517,21 @@ impl EditStrategy for ContextAwareStrategy {
     }
 }
 
-/// GAP-5: MultiOccurrenceStrategy (from OpenCode) with replaceAll support
-struct MultiOccurrenceStrategy {
+/// Errors that can occur during editing
+#[derive(Debug, Clone)]
+enum EditError {
+    NoMatch,
+    MultipleMatches,
+}
+
+/// Exact string match; rejects ambiguous matches unless replace_all is set
+struct SimpleStrategy {
     replace_all: bool,
 }
 
-impl EditStrategy for MultiOccurrenceStrategy {
+impl EditStrategy for SimpleStrategy {
     fn name(&self) -> String {
-        "MultiOccurrence".to_string()
+        "Simple".to_string()
     }
 
     fn apply(&self, content: &str, input: &FileEditInput) -> Result<String, EditError> {
@@ -547,40 +541,11 @@ impl EditStrategy for MultiOccurrenceStrategy {
             return Err(EditError::NoMatch);
         }
 
-        if match_count == 1 || self.replace_all {
-            // Single match or replaceAll=true: do the replacement
-            let new_content = content.replace(&input.old_string, &input.new_string);
-            Ok(new_content)
-        } else {
-            // Multiple matches without replaceAll=true: error
-            Err(EditError::MultipleMatches)
+        if match_count > 1 && !self.replace_all {
+            return Err(EditError::MultipleMatches);
         }
-    }
-}
 
-/// Errors that can occur during editing
-#[derive(Debug, Clone)]
-enum EditError {
-    NoMatch,
-    ClosestMatch(ClosestMatchInfo),
-    MultipleMatches,
-}
-
-/// Simple exact string match and replace
-struct SimpleStrategy;
-
-impl EditStrategy for SimpleStrategy {
-    fn name(&self) -> String {
-        "Simple".to_string()
-    }
-
-    fn apply(&self, content: &str, input: &FileEditInput) -> Result<String, EditError> {
-        if content.contains(&input.old_string) {
-            let new_content = content.replace(&input.old_string, &input.new_string);
-            Ok(new_content)
-        } else {
-            Err(EditError::NoMatch)
-        }
+        Ok(content.replace(&input.old_string, &input.new_string))
     }
 }
 
@@ -689,165 +654,6 @@ impl EditStrategy for WhitespaceNormalizedStrategy {
     }
 }
 
-/// Fuzzy match using Levenshtein distance
-struct LevenshteinStrategy;
-
-impl EditStrategy for LevenshteinStrategy {
-    fn name(&self) -> String {
-        "Levenshtein".to_string()
-    }
-
-    fn apply(&self, content: &str, input: &FileEditInput) -> Result<String, EditError> {
-        const THRESHOLD: f64 = 0.9; // 90% similarity
-
-        let mut best_match: Option<(usize, f64, String)> = None;
-
-        // Find the best fuzzy match
-        for (line_num, line) in content.lines().enumerate() {
-            let similarity = fuzzy_similarity(&input.old_string, line);
-            if similarity >= THRESHOLD {
-                if let Some((_, best_sim, _)) = best_match {
-                    if similarity > best_sim {
-                        best_match = Some((line_num, similarity, line.to_string()));
-                    }
-                } else {
-                    best_match = Some((line_num, similarity, line.to_string()));
-                }
-            }
-        }
-
-        if let Some((line_num, similarity, matched_line)) = best_match {
-            // Replace the matched line
-            let lines: Vec<&str> = content.lines().collect();
-            let mut new_lines = lines.clone();
-            new_lines[line_num] = &input.new_string;
-
-            let new_content = new_lines.join("\n");
-
-            Ok(new_content)
-        } else {
-            // Return closest match info
-            let mut closest: Option<(usize, f64, String)> = None;
-            for (line_num, line) in content.lines().enumerate() {
-                let similarity = fuzzy_similarity(&input.old_string, line);
-                if let Some((_, best_sim, _)) = closest {
-                    if similarity > best_sim {
-                        closest = Some((line_num, similarity, line.to_string()));
-                    }
-                } else {
-                    closest = Some((line_num, similarity, line.to_string()));
-                }
-            }
-
-            if let Some((line_num, similarity, matched_line)) = closest {
-                Err(EditError::ClosestMatch(ClosestMatchInfo {
-                    strategy: self.name(),
-                    similarity,
-                    line_number: line_num + 1, // 1-indexed
-                    matched_text: matched_line,
-                }))
-            } else {
-                Err(EditError::NoMatch)
-            }
-        }
-    }
-}
-
-/// Match and replace line by line
-struct LineByLineStrategy;
-
-impl EditStrategy for LineByLineStrategy {
-    fn name(&self) -> String {
-        "Line-by-line".to_string()
-    }
-
-    fn apply(&self, content: &str, input: &FileEditInput) -> Result<String, EditError> {
-        let old_lines: Vec<&str> = input.old_string.lines().collect();
-        let new_lines: Vec<&str> = input.new_string.lines().collect();
-
-        if old_lines.is_empty() {
-            return Err(EditError::NoMatch);
-        }
-
-        let content_lines: Vec<&str> = content.lines().collect();
-
-        // Find the starting line
-        for (i, &content_line) in content_lines.iter().enumerate() {
-            if content_line.trim() == old_lines[0].trim() {
-                // Check if subsequent lines match
-                let mut matches = true;
-                for j in 1..old_lines.len() {
-                    if i + j >= content_lines.len()
-                        || content_lines[i + j].trim() != old_lines[j].trim()
-                    {
-                        matches = false;
-                        break;
-                    }
-                }
-
-                if matches {
-                    // Replace the lines
-                    let mut new_content_lines = content_lines.clone();
-                    for j in 0..old_lines.len() {
-                        if i + j < new_content_lines.len() && j < new_lines.len() {
-                            new_content_lines[i + j] = new_lines[j];
-                        }
-                    }
-
-                    let new_content = new_content_lines.join("\n");
-                    return Ok(new_content);
-                }
-            }
-        }
-
-        Err(EditError::NoMatch)
-    }
-}
-
-/// Match using regular expression
-struct RegexStrategy;
-
-impl EditStrategy for RegexStrategy {
-    fn name(&self) -> String {
-        "Regex".to_string()
-    }
-
-    fn apply(&self, content: &str, input: &FileEditInput) -> Result<String, EditError> {
-        // Escape special regex characters in the old string to treat it as literal
-        let escaped = regex::escape(&input.old_string);
-
-        match regex::Regex::new(&escaped) {
-            Ok(re) => {
-                if re.is_match(content) {
-                    let new_content = re.replace_all(content, &input.new_string).to_string();
-                    Ok(new_content)
-                } else {
-                    Err(EditError::NoMatch)
-                }
-            }
-            Err(_) => Err(EditError::NoMatch),
-        }
-    }
-}
-
-/// Match using abstract syntax tree (language-specific)
-struct AstBasedStrategy;
-
-impl EditStrategy for AstBasedStrategy {
-    fn name(&self) -> String {
-        "AST-based".to_string()
-    }
-
-    fn apply(&self, content: &str, input: &FileEditInput) -> Result<String, EditError> {
-        // This is a placeholder for AST-based editing
-        // In a real implementation, this would parse the code into an AST
-        // and perform intelligent matching based on code structure
-
-        // For now, fall back to simple strategy
-        SimpleStrategy.apply(content, input)
-    }
-}
-
 /// Generate a simple unified diff between two strings
 fn generate_diff(old_content: &str, new_content: &str) -> String {
     // This is a simplified diff generation
@@ -898,6 +704,23 @@ fn normalize_whitespace(text: &str) -> String {
         .join(" ")
 }
 
+/// Find the line most similar to the first line of `old_string`, as a hint for failed edits
+fn closest_line(content: &str, old_string: &str) -> Option<ClosestMatchInfo> {
+    let needle = old_string.lines().next()?;
+
+    content
+        .lines()
+        .enumerate()
+        .map(|(index, line)| (index, line, fuzzy_similarity(needle, line)))
+        .max_by(|a, b| a.2.total_cmp(&b.2))
+        .map(|(index, line, similarity)| ClosestMatchInfo {
+            strategy: "Line-similarity".to_string(),
+            similarity,
+            line_number: index + 1,
+            matched_text: line.to_string(),
+        })
+}
+
 /// Calculate fuzzy similarity between two strings (0.0 to 1.0)
 fn fuzzy_similarity(a: &str, b: &str) -> f64 {
     if a == b {
@@ -934,6 +757,65 @@ fn fuzzy_similarity(a: &str, b: &str) -> f64 {
 mod tests {
     use super::*;
 
+    fn edit_in_temp(
+        content: &str,
+        old: &str,
+        new: &str,
+        replace_all: bool,
+    ) -> (FileEditOutput, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f.txt");
+        std::fs::write(&path, content).unwrap();
+        let output = FileEditTool::edit_file(&FileEditInput {
+            file_path: path.to_string_lossy().to_string(),
+            old_string: old.to_string(),
+            new_string: new.to_string(),
+            start_line: None,
+            end_line: None,
+            replace_all,
+        })
+        .unwrap();
+        (output, std::fs::read_to_string(&path).unwrap())
+    }
+
+    #[test]
+    fn duplicate_exact_match_is_rejected_without_replace_all() {
+        let (output, after) = edit_in_temp("a\nb\na\n", "a", "z", false);
+        assert!(!output.success);
+        assert!(output.error.unwrap().contains("multiple matches"));
+        assert_eq!(after, "a\nb\na\n");
+    }
+
+    #[test]
+    fn replace_all_replaces_every_exact_match() {
+        let (output, after) = edit_in_temp("a\nb\na\n", "a", "z", true);
+        assert!(output.success);
+        assert_eq!(after, "z\nb\nz\n");
+    }
+
+    #[test]
+    fn unique_exact_match_is_replaced() {
+        let (output, after) = edit_in_temp("a\nb\nc\n", "b", "z", false);
+        assert!(output.success);
+        assert_eq!(output.strategy_used.as_deref(), Some("Simple"));
+        assert_eq!(after, "a\nz\nc\n");
+    }
+
+    #[test]
+    fn failed_edit_reports_closest_line() {
+        let (output, after) = edit_in_temp(
+            "let value = compute(1);\nreturn value;\n",
+            "let value = compute(2);",
+            "x",
+            false,
+        );
+        assert!(!output.success);
+        let closest = output.closest_match.expect("closest match reported");
+        assert_eq!(closest.line_number, 1);
+        assert_eq!(closest.matched_text, "let value = compute(1);");
+        assert_eq!(after, "let value = compute(1);\nreturn value;\n");
+    }
+
     #[test]
     fn test_simple_strategy() {
         let content = "Hello world\nThis is a test\nGoodbye world";
@@ -946,7 +828,7 @@ mod tests {
             replace_all: false,
         };
 
-        let result = SimpleStrategy.apply(content, &input);
+        let result = SimpleStrategy { replace_all: false }.apply(content, &input);
         assert!(result.is_ok());
     }
 
