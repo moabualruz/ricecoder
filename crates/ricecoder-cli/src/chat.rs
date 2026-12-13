@@ -259,3 +259,94 @@ impl ChatSession {
         &self.history
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::test_support::FakeProvider;
+
+    fn session_with(p: Arc<FakeProvider>) -> ChatSession {
+        let mut s = ChatSession::new("fake".into(), "m1".into());
+        s.set_provider(p);
+        s
+    }
+
+    #[test]
+    fn new_session_is_empty() {
+        let s = ChatSession::new("p".into(), "m".into());
+        assert_eq!(s.provider, "p");
+        assert_eq!(s.model, "m");
+        assert!(s.get_history().is_empty());
+        assert!(s.get_provider_instance().is_none());
+    }
+
+    #[test]
+    fn add_message_appends_in_order() {
+        let mut s = ChatSession::new("p".into(), "m".into());
+        s.add_message("user".into(), "hi".into());
+        s.add_message("assistant".into(), "yo".into());
+        let h = s.get_history();
+        assert_eq!((h[0].role.as_str(), h[0].content.as_str()), ("user", "hi"));
+        assert_eq!(h[1].role, "assistant");
+    }
+
+    #[test]
+    fn provider_instance_round_trips() {
+        let mut s = ChatSession::new("p".into(), "m".into());
+        s.set_provider(Arc::new(FakeProvider::streaming(&[])));
+        assert_eq!(s.get_provider_instance().unwrap().id(), "fake");
+    }
+
+    #[tokio::test]
+    async fn send_without_provider_fails() {
+        let s = ChatSession::new("p".into(), "m".into());
+        let err = s.send_message_to_provider_async("x").await.unwrap_err();
+        assert!(matches!(err, CliError::Provider(m) if m == "Provider not initialized"));
+    }
+
+    #[tokio::test]
+    async fn streamed_chunks_are_concatenated_and_history_sent() {
+        let p = Arc::new(FakeProvider::streaming(&["Hel", "lo"]));
+        let mut s = session_with(p.clone());
+        s.add_message("user".into(), "hi".into());
+        let out = s.send_message_to_provider_async("hi").await.unwrap();
+        assert_eq!(out, "Hello");
+        let reqs = p.requests.lock().unwrap();
+        assert_eq!(reqs.len(), 1);
+        assert_eq!(reqs[0].model, "m1");
+        assert!(reqs[0].stream);
+        assert_eq!(reqs[0].messages[0].content, "hi");
+        assert_eq!(reqs[0].messages[0].role, "user");
+    }
+
+    #[tokio::test]
+    async fn stream_error_maps_to_provider_error() {
+        let mut fake = FakeProvider::streaming(&["a"]);
+        fake.chunks.push(Err("boom".into()));
+        let s = session_with(Arc::new(fake));
+        let err = s.send_message_to_provider_async("x").await.unwrap_err();
+        assert!(err.to_string().contains("Streaming error"), "{err}");
+        assert!(err.to_string().contains("boom"));
+    }
+
+    #[tokio::test]
+    async fn falls_back_to_non_streaming_chat() {
+        let p = Arc::new(FakeProvider::chat_only(Ok("ok")));
+        let s = session_with(p.clone());
+        assert_eq!(s.send_message_to_provider_async("x").await.unwrap(), "ok");
+        let reqs = p.requests.lock().unwrap();
+        assert_eq!(reqs.len(), 2);
+        assert!(reqs[0].stream);
+        assert!(!reqs[1].stream);
+    }
+
+    #[tokio::test]
+    async fn fallback_failure_is_reported() {
+        let s = session_with(Arc::new(FakeProvider::chat_only(Err("down"))));
+        let err = s.send_message_to_provider_async("x").await.unwrap_err();
+        assert!(err.to_string().contains("Chat request failed"), "{err}");
+        assert!(err.to_string().contains("down"));
+    }
+}

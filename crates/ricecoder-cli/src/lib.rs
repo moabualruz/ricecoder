@@ -14,6 +14,8 @@ pub mod output;
 pub mod progress;
 pub mod router;
 pub mod sync_utils;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 pub use accessibility::{AccessibilityFeatures, AccessibilitySettings, KeyboardShortcuts};
 pub use branding::{BrandingManager, TerminalCapabilities};
