@@ -181,12 +181,14 @@ impl ChunkProducer {
         let mut chunks = Vec::new();
         let mut current_lines = Vec::new();
         let mut start_line = 0u32;
+        let mut unemitted_lines = 0usize;
 
         for (line_idx, line) in content.lines().enumerate() {
             if current_lines.is_empty() {
                 start_line = line_idx as u32 + 1;
             }
             current_lines.push(line);
+            unemitted_lines += 1;
             let token_count = tokenizer::count_tokens(current_lines.join("\n").as_str());
             if token_count
                 >= self
@@ -206,6 +208,7 @@ impl ChunkProducer {
                 )?;
                 *chunk_id += 1;
                 chunks.push(chunk);
+                unemitted_lines = 0;
                 if self.config.chunk_overlap_tokens > 0 {
                     current_lines = current_lines
                         .into_iter()
@@ -215,13 +218,14 @@ impl ChunkProducer {
                         .into_iter()
                         .rev()
                         .collect();
+                    start_line = line_idx as u32 + 2 - current_lines.len() as u32;
                 } else {
                     current_lines.clear();
                 }
             }
         }
 
-        if !current_lines.is_empty() {
+        if unemitted_lines > 0 {
             let end_line = (start_line as usize + current_lines.len()) as u32 - 1;
             let text = current_lines.join("\n");
             let chunk = self.build_chunk(
