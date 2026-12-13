@@ -27,7 +27,7 @@ impl SearchExecutor {
         self.auth
             .authenticate(endpoint, credentials)
             .await
-            .map_err(GatewayError::Authentication)?;
+            .map_err(GatewayError::from)?;
         self.handler
             .process_request(request)
             .await
