@@ -34,3 +34,25 @@ pub fn create_progress_bar(total: u64, message: &str) -> ProgressBar {
     pb.set_message(message.to_string());
     pb
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn progress_bar_tracks_position_and_message() {
+        let pb = create_progress_bar(10, "work");
+        assert_eq!(pb.length(), Some(10));
+        assert_eq!(pb.message(), "work");
+        pb.inc(3);
+        assert_eq!(pb.position(), 3);
+        pb.finish_and_clear();
+    }
+
+    #[test]
+    fn spinner_carries_message() {
+        let s = create_spinner("loading");
+        assert_eq!(s.message(), "loading");
+        s.finish_and_clear();
+    }
+}

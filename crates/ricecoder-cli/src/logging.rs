@@ -70,3 +70,37 @@ pub fn debug(message: &str) {
 pub fn info(message: &str) {
     log_at_level(VerbosityLevel::Normal, message);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn verbosity_levels_follow_flags_and_gate_output() {
+        init_logging(false, true);
+        assert_eq!(VerbosityLevel::current(), VerbosityLevel::Quiet);
+        assert!(VerbosityLevel::Quiet.should_output());
+        assert!(!VerbosityLevel::Normal.should_output());
+
+        init_logging(false, false);
+        assert_eq!(VerbosityLevel::current(), VerbosityLevel::Normal);
+        assert!(VerbosityLevel::Normal.should_output());
+        assert!(!VerbosityLevel::Verbose.should_output());
+
+        init_logging(true, false);
+        assert_eq!(VerbosityLevel::current(), VerbosityLevel::Verbose);
+        assert!(VerbosityLevel::Verbose.should_output());
+
+        init_logging(true, true);
+        assert_eq!(VerbosityLevel::current(), VerbosityLevel::Quiet);
+
+        VerbosityLevel::set(VerbosityLevel::VeryVerbose);
+        assert_eq!(VerbosityLevel::current(), VerbosityLevel::VeryVerbose);
+        debug("d");
+        info("i");
+        log_at_level(VerbosityLevel::VeryVerbose, "x");
+
+        init_logging(false, false);
+        assert!(VerbosityLevel::Quiet < VerbosityLevel::VeryVerbose);
+    }
+}

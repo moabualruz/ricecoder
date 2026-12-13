@@ -58,7 +58,7 @@ impl RedactionFilter {
                         r"(?i)(OPENAI|ANTHROPIC|GOOGLE|GROQ|MISTRAL)_API_KEY\s*=\s*[^\s,;]+",
                     )
                     .unwrap(),
-                    replacement: "$1_API_KEY=[REDACTED]".to_string(),
+                    replacement: "${1}_API_KEY=[REDACTED]".to_string(),
                 },
             ],
         }

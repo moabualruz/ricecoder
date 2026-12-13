@@ -36,3 +36,26 @@ impl Command for VersionCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_info_mentions_package_version_and_profile() {
+        let info = VersionCommand::get_version_info();
+        assert!(info.starts_with(&format!("RiceCoder v{}", env!("CARGO_PKG_VERSION"))));
+        assert!(info.contains("Build Information:"));
+        let profile = if cfg!(debug_assertions) {
+            "debug"
+        } else {
+            "release"
+        };
+        assert!(info.contains(&format!("Profile: {profile}")));
+    }
+
+    #[tokio::test]
+    async fn execute_succeeds() {
+        VersionCommand::new().execute().await.unwrap();
+    }
+}

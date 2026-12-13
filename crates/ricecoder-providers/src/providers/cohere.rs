@@ -20,6 +20,7 @@ use crate::{
 pub struct CohereProvider {
     api_key: String,
     client: Arc<Client>,
+    base_url: String,
     token_counter: Arc<TokenCounter>,
     models: Vec<ModelInfo>,
 }
@@ -53,9 +54,16 @@ impl CohereProvider {
         Ok(Self {
             api_key,
             client,
+            base_url: "https://api.cohere.ai/v1".to_string(),
             token_counter: Arc::new(TokenCounter::new()),
             models,
         })
+    }
+
+    /// Override the API base URL (for proxies and loopback test servers)
+    pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.base_url = base_url.into().trim_end_matches('/').to_string();
+        self
     }
 
     /// Get the authorization header value
@@ -135,7 +143,7 @@ impl Provider for CohereProvider {
 
         let response = self
             .client
-            .post("https://api.cohere.ai/v1/generate")
+            .post(format!("{}/generate", self.base_url))
             .header("Authorization", self.get_auth_header())
             .header("Content-Type", "application/json")
             .json(&cohere_request)

@@ -71,7 +71,7 @@ pub enum ServiceLifetime {
 
 /// Service descriptor containing registration information
 struct ServiceDescriptor {
-    factory: Box<dyn Fn(&DIContainer) -> DIResult<Arc<dyn Any + Send + Sync>> + Send + Sync>,
+    factory: Arc<dyn Fn(&DIContainer) -> DIResult<Arc<dyn Any + Send + Sync>> + Send + Sync>,
     lifetime: ServiceLifetime,
     instance: Option<Arc<dyn Any + Send + Sync>>,
     health_check:
@@ -182,7 +182,7 @@ impl DIContainer {
             });
         }
 
-        let wrapped_factory = Box::new(
+        let wrapped_factory = Arc::new(
             move |container: &DIContainer| -> DIResult<Arc<dyn Any + Send + Sync>> {
                 let result = factory(container)?;
                 Ok(result as Arc<dyn Any + Send + Sync>)
@@ -217,7 +217,7 @@ impl DIContainer {
             });
         }
 
-        let wrapped_factory = Box::new(
+        let wrapped_factory = Arc::new(
             move |container: &DIContainer| -> DIResult<Arc<dyn Any + Send + Sync>> {
                 let result = factory(container)?;
                 Ok(result as Arc<dyn Any + Send + Sync>)
@@ -255,7 +255,7 @@ impl DIContainer {
             });
         }
 
-        let wrapped_factory = Box::new(
+        let wrapped_factory = Arc::new(
             move |container: &DIContainer| -> DIResult<Arc<dyn Any + Send + Sync>> {
                 let result = factory(container)?;
                 Ok(result as Arc<dyn Any + Send + Sync>)
@@ -291,7 +291,7 @@ impl DIContainer {
             });
         }
 
-        let wrapped_factory = Box::new(
+        let wrapped_factory = Arc::new(
             move |container: &DIContainer| -> DIResult<Arc<dyn Any + Send + Sync>> {
                 let result = factory(container)?;
                 Ok(result as Arc<dyn Any + Send + Sync>)
@@ -330,38 +330,51 @@ impl DIContainer {
         T: Send + Sync + 'static,
     {
         let type_id = TypeId::of::<T>();
-        let mut services = self.services.write().unwrap();
 
-        let descriptor =
-            services
-                .get_mut(&type_id)
-                .ok_or_else(|| DIError::ServiceNotRegistered {
-                    service_type: std::any::type_name::<T>().to_string(),
-                })?;
+        // The registry lock must not be held while a factory runs: factories
+        // resolve their own dependencies from this container.
+        let (factory, lifetime) = {
+            let services = self.services.read().unwrap();
+            let descriptor =
+                services
+                    .get(&type_id)
+                    .ok_or_else(|| DIError::ServiceNotRegistered {
+                        service_type: std::any::type_name::<T>().to_string(),
+                    })?;
 
-        match descriptor.lifetime {
-            ServiceLifetime::Singleton => {
+            if descriptor.lifetime == ServiceLifetime::Singleton {
                 if let Some(instance) = &descriptor.instance {
-                    // Try to downcast the existing instance
                     if let Ok(downcasted) = instance.clone().downcast::<T>() {
                         return Ok(downcasted);
                     }
                 }
+            }
+            (descriptor.factory.clone(), descriptor.lifetime)
+        };
 
-                // Create new instance
-                let instance = (descriptor.factory)(self)?;
+        match lifetime {
+            ServiceLifetime::Singleton => {
+                let instance = factory(self)?;
                 let downcasted =
                     instance
                         .downcast::<T>()
                         .map_err(|_| DIError::InvalidServiceType {
                             message: "Service type mismatch during downcast".to_string(),
                         })?;
-                descriptor.instance = Some(downcasted.clone());
+                let mut services = self.services.write().unwrap();
+                if let Some(descriptor) = services.get_mut(&type_id) {
+                    if let Some(existing) = &descriptor.instance {
+                        if let Ok(existing) = existing.clone().downcast::<T>() {
+                            return Ok(existing);
+                        }
+                    }
+                    descriptor.instance = Some(downcasted.clone());
+                }
                 Ok(downcasted)
             }
             ServiceLifetime::Transient => {
                 // Always create new instance
-                let instance = (descriptor.factory)(self)?;
+                let instance = factory(self)?;
                 instance
                     .downcast::<T>()
                     .map_err(|_| DIError::InvalidServiceType {
@@ -377,7 +390,7 @@ impl DIContainer {
                     }
 
                     // Create new scoped instance
-                    let instance = (descriptor.factory)(self)?;
+                    let instance = factory(self)?;
                     let downcasted =
                         instance
                             .downcast::<T>()
@@ -433,7 +446,7 @@ impl DIContainer {
 
         // Create a factory that returns the pre-created instance
         let instance = entry.instance;
-        let wrapped_factory = Box::new(
+        let wrapped_factory = Arc::new(
             move |_container: &DIContainer| -> DIResult<Arc<dyn Any + Send + Sync>> {
                 Ok(instance.clone())
             },

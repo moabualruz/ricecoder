@@ -1,3 +1,4 @@
+use crate::sync_utils::SafeLockable;
 /// Memory optimization utilities for ricecoder
 ///
 /// This module provides utilities for optimizing memory usage, including:
@@ -5,10 +6,8 @@
 /// - Clone reduction patterns
 /// - Streaming utilities for large data
 /// - Memory pooling
-
 use std::sync::Arc;
 use tracing::{debug, info};
-use crate::sync_utils::SafeLockable;
 
 /// Memory usage statistics
 #[derive(Debug, Clone, Copy)]
@@ -89,7 +88,7 @@ impl StringIntern {
     /// Intern a string (returns shared reference)
     pub fn intern(&self, s: &str) -> Arc<str> {
         let mut map = self.strings.safe_lock_or_default("StringIntern::intern");
-        
+
         if let Some(interned) = map.get(s) {
             Arc::clone(interned)
         } else {
@@ -101,7 +100,9 @@ impl StringIntern {
 
     /// Get statistics
     pub fn stats(&self) -> usize {
-        self.strings.safe_lock_or_default("StringIntern::stats").len()
+        self.strings
+            .safe_lock_or_default("StringIntern::stats")
+            .len()
     }
 
     /// Clear all interned strings
@@ -142,7 +143,8 @@ impl<T: Send + Sync + 'static> ObjectPool<T> {
     /// Return object to pool
     pub fn return_object(&self, obj: T) {
         if let Some(mut pool) = self.pool.safe_lock_optional("ObjectPool::return_object") {
-            if pool.len() < 100 {  // Limit pool size
+            if pool.len() < 100 {
+                // Limit pool size
                 pool.push(obj);
             }
         }
@@ -209,7 +211,7 @@ impl StreamingBuffer {
 
 impl Default for StreamingBuffer {
     fn default() -> Self {
-        Self::new(8192)  // 8KB default
+        Self::new(8192) // 8KB default
     }
 }
 
@@ -532,13 +534,13 @@ pub mod patterns {
     use super::*;
 
     /// Pattern 1: Use references instead of clones
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// let config_copy = config.clone();
     /// process(&config_copy);
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// process(&config);
@@ -548,14 +550,14 @@ pub mod patterns {
     }
 
     /// Pattern 2: Use Arc for shared ownership
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// let data = vec![1, 2, 3];
     /// let data1 = data.clone();
     /// let data2 = data.clone();
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// let data = Arc::new(vec![1, 2, 3]);
@@ -567,13 +569,13 @@ pub mod patterns {
     }
 
     /// Pattern 3: Stream large files instead of loading into memory
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// let content = std::fs::read_to_string(path)?;
     /// for line in content.lines() { ... }
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// let file = std::fs::File::open(path)?;
@@ -585,13 +587,13 @@ pub mod patterns {
     }
 
     /// Pattern 4: Use string interning for duplicate strings
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// let s1 = "provider".to_string();
     /// let s2 = "provider".to_string();
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// let intern = StringIntern::new();
@@ -603,7 +605,7 @@ pub mod patterns {
     }
 
     /// Pattern 5: Use object pooling for temporary objects
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// for item in items {
@@ -611,7 +613,7 @@ pub mod patterns {
     ///     process(item, buffer);
     /// }
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// let pool = ObjectPool::new(Vec::new);
@@ -626,7 +628,7 @@ pub mod patterns {
     }
 
     /// Pattern 6: Use compact data structures
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// struct FileInfo {
@@ -635,7 +637,7 @@ pub mod patterns {
     ///     modified: DateTime,
     /// }
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// struct FileInfo {
@@ -649,14 +651,14 @@ pub mod patterns {
     }
 
     /// Pattern 7: Use lazy evaluation
-    /// 
+    ///
     /// Before:
     /// ```ignore
     /// let files: Vec<_> = read_dir(path)?
     ///     .map(|e| analyze_file(&e.path()?))
     ///     .collect()?;
     /// ```
-    /// 
+    ///
     /// After:
     /// ```ignore
     /// let files = read_dir(path)?
@@ -681,10 +683,10 @@ mod tests {
     #[test]
     fn test_string_intern() {
         let intern = StringIntern::new();
-        
+
         let s1 = intern.intern("test");
         let s2 = intern.intern("test");
-        
+
         // Both should point to same data
         assert_eq!(s1.as_ptr(), s2.as_ptr());
         assert_eq!(intern.stats(), 1);
@@ -693,12 +695,12 @@ mod tests {
     #[test]
     fn test_object_pool() {
         let pool = ObjectPool::new(Vec::<u8>::new);
-        
+
         let mut obj1 = pool.get();
         obj1.push(1);
-        
+
         pool.return_object(obj1);
-        
+
         let obj2 = pool.get();
         assert_eq!(obj2.len(), 1);
         assert_eq!(pool.size(), 0);
@@ -707,13 +709,13 @@ mod tests {
     #[test]
     fn test_streaming_buffer() {
         let mut buffer = StreamingBuffer::new(1024);
-        
+
         assert!(buffer.is_empty());
         assert_eq!(buffer.capacity(), 1024);
-        
+
         buffer.as_mut().push(1);
         assert_eq!(buffer.len(), 1);
-        
+
         buffer.clear();
         assert!(buffer.is_empty());
     }
@@ -721,10 +723,10 @@ mod tests {
     #[test]
     fn test_memory_optimization_report() {
         let mut report = MemoryOptimizationReport::new();
-        
+
         report.add_opportunity("Reduce clones".to_string(), 1024 * 1024);
         report.add_opportunity("Stream files".to_string(), 512 * 1024);
-        
+
         assert_eq!(report.opportunities.len(), 2);
         assert_eq!(report.estimated_savings, 1536 * 1024);
     }

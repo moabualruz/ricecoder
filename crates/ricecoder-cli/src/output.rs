@@ -216,3 +216,90 @@ pub fn print_info(msg: &str) {
     let style = OutputStyle::default();
     println!("{}", style.info(msg));
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plain() -> OutputStyle {
+        OutputStyle { use_colors: false }
+    }
+
+    #[test]
+    fn plain_status_messages() {
+        let s = plain();
+        assert_eq!(s.success("done"), "✓ done");
+        assert_eq!(s.error("bad"), "✗ bad");
+        assert_eq!(s.warning("hmm"), "⚠\thmm");
+        assert_eq!(s.info("fyi"), "ℹ fyi");
+        assert_eq!(s.number(42), "42");
+        assert_eq!(s.code("x = 1"), "x = 1");
+        assert_eq!(s.code_block("fn main() {}", "rust"), "fn main() {}");
+        assert_eq!(s.prompt(">"), "> ");
+        assert_eq!(s.header("Title"), "Title");
+    }
+
+    #[test]
+    fn plain_composite_messages() {
+        let s = plain();
+        assert_eq!(
+            s.error_with_suggestion("boom", "retry"),
+            "✗ boom\nℹ Suggestion: retry"
+        );
+        assert_eq!(
+            s.error_with_context("boom", "file.rs"),
+            "✗ boom\nℹ Context: file.rs"
+        );
+        assert_eq!(s.error_verbose("boom", "detail"), "✗ boom\ndetail");
+        assert_eq!(s.error_with_suggestions("boom", &[]), "✗ boom");
+        assert_eq!(
+            s.error_with_suggestions("boom", &["a", "b"]),
+            "✗ boom\n\n💡 Suggestions:\n  1. a\n  2. b"
+        );
+    }
+
+    #[test]
+    fn plain_layout_helpers() {
+        let s = plain();
+        assert_eq!(s.section("Abc"), "\nAbc\n───");
+        assert_eq!(s.list_item("one"), "  • one");
+        assert_eq!(s.numbered_item(3, "three"), "  3. three");
+        assert_eq!(s.key_value("k", "v"), "  k: v");
+        assert_eq!(s.tip("t"), "💡 t");
+        assert_eq!(s.link("site", "http://x"), "site (http://x)");
+    }
+
+    #[test]
+    fn colored_variants_keep_message_text() {
+        let s = OutputStyle { use_colors: true };
+        for (out, text) in [
+            (s.success("ok-msg"), "ok-msg"),
+            (s.error("err-msg"), "err-msg"),
+            (s.warning("warn-msg"), "warn-msg"),
+            (s.info("info-msg"), "info-msg"),
+            (s.number(7), "7"),
+            (s.code("code-x"), "code-x"),
+            (s.prompt("p>"), "p>"),
+            (s.header("hdr"), "hdr"),
+            (s.section("sec"), "sec"),
+            (s.key_value("key", "val"), "val"),
+            (s.tip("tip-x"), "tip-x"),
+            (s.link("lnk", "http://u"), "http://u"),
+        ] {
+            assert!(out.contains(text), "{out:?} lacks {text:?}");
+        }
+        for lang in [
+            "rust", "rs", "python", "py", "js", "ts", "json", "yaml", "yml", "zzz",
+        ] {
+            assert!(s.code_block("body", lang).contains("body"));
+        }
+    }
+
+    #[test]
+    fn print_helpers_do_not_panic() {
+        print_success("a");
+        print_error("b");
+        print_warning("c");
+        print_info("d");
+    }
+}

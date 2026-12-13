@@ -35,6 +35,14 @@ impl CustomCommandsStorage {
         })
     }
 
+    /// Create storage rooted at explicit paths instead of the resolved ones
+    pub fn with_paths(global_path: PathBuf, project_path: Option<PathBuf>) -> Self {
+        Self {
+            global_path,
+            project_path,
+        }
+    }
+
     /// Get the commands directory path
     fn commands_dir(&self, use_project: bool) -> PathBuf {
         if use_project {
@@ -187,5 +195,97 @@ impl Default for CustomCommandsStorage {
                 project_path: None,
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::TempDir;
+
+    use super::*;
+
+    fn cmd(id: &str) -> CommandDefinition {
+        CommandDefinition::new(id, id, "echo hi").with_description("desc")
+    }
+
+    fn storage(global: &TempDir, project: Option<&TempDir>) -> CustomCommandsStorage {
+        CustomCommandsStorage::with_paths(
+            global.path().to_path_buf(),
+            project.map(|p| p.path().to_path_buf()),
+        )
+    }
+
+    #[test]
+    fn accessors_return_configured_paths() {
+        let g = TempDir::new().unwrap();
+        let p = TempDir::new().unwrap();
+        let s = storage(&g, Some(&p));
+        assert_eq!(s.global_path(), g.path());
+        assert_eq!(s.project_path().unwrap(), p.path());
+        assert!(storage(&g, None).project_path().is_none());
+    }
+
+    #[test]
+    fn save_goes_to_project_when_present_else_global() {
+        let g = TempDir::new().unwrap();
+        let p = TempDir::new().unwrap();
+        let path = storage(&g, Some(&p)).save_command(&cmd("a")).unwrap();
+        assert_eq!(path, p.path().join("commands/a.json"));
+        assert!(path.is_file());
+
+        let path = storage(&g, None).save_command(&cmd("b")).unwrap();
+        assert_eq!(path, g.path().join("commands/b.json"));
+        let body: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        assert_eq!(body["commands"][0]["id"], "b");
+    }
+
+    #[test]
+    fn load_all_round_trips_and_project_wins_dedup() {
+        let g = TempDir::new().unwrap();
+        let p = TempDir::new().unwrap();
+        let s = storage(&g, Some(&p));
+        storage(&g, None).save_command(&cmd("glob")).unwrap();
+        s.save_command(&cmd("proj")).unwrap();
+        let reg = s.load_all().unwrap();
+        let mut ids: Vec<_> = reg.list_all().into_iter().map(|c| c.id).collect();
+        ids.sort();
+        assert_eq!(ids, vec!["glob", "proj"]);
+    }
+
+    #[test]
+    fn load_skips_unparsable_and_unrelated_files() {
+        let g = TempDir::new().unwrap();
+        let dir = g.path().join("commands");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("broken.json"), "{nope").unwrap();
+        std::fs::write(dir.join("notes.txt"), "ignore").unwrap();
+        std::fs::create_dir(dir.join("sub.json")).unwrap();
+        let s = storage(&g, None);
+        s.save_command(&cmd("ok")).unwrap();
+        let reg = s.load_all().unwrap();
+        assert_eq!(reg.list_all().len(), 1);
+    }
+
+    #[test]
+    fn load_all_without_directories_is_empty() {
+        let g = TempDir::new().unwrap();
+        assert!(storage(&g, None).load_all().unwrap().list_all().is_empty());
+    }
+
+    #[test]
+    fn delete_prefers_project_then_global_then_errors() {
+        let g = TempDir::new().unwrap();
+        let p = TempDir::new().unwrap();
+        let s = storage(&g, Some(&p));
+        let gpath = storage(&g, None).save_command(&cmd("x")).unwrap();
+        let ppath = s.save_command(&cmd("x")).unwrap();
+        s.delete_command("x").unwrap();
+        assert!(!ppath.exists() && gpath.exists());
+        s.delete_command("x").unwrap();
+        assert!(!gpath.exists());
+        let err = s.delete_command("x").unwrap_err();
+        assert!(matches!(err, CliError::InvalidArgument { .. }));
+        assert!(err.to_string().contains("'x' not found"));
     }
 }

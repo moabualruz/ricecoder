@@ -532,3 +532,265 @@ pub fn create_enterprise_scheduler() -> TaskScheduler {
 pub fn create_enterprise_spawner() -> ResourceAwareSpawner {
     ResourceAwareSpawner::new(16, 8192) // 16 CPU cores, 8GB memory
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use tokio::sync::Notify;
+
+    use super::*;
+
+    fn quick_task(id: &str, priority: TaskPriority, counter: Arc<AtomicUsize>) -> PrioritizedTask {
+        PrioritizedTask::new(
+            id.to_string(),
+            priority,
+            move || {
+                let counter = counter.clone();
+                async move {
+                    counter.fetch_add(1, Ordering::SeqCst);
+                }
+            },
+            HashMap::new(),
+        )
+    }
+
+    fn gated_task(id: &str, gate: Arc<Notify>, counter: Arc<AtomicUsize>) -> PrioritizedTask {
+        PrioritizedTask::new(
+            id.to_string(),
+            TaskPriority::Normal,
+            move || {
+                let gate = gate.clone();
+                let counter = counter.clone();
+                async move {
+                    gate.notified().await;
+                    counter.fetch_add(1, Ordering::SeqCst);
+                }
+            },
+            HashMap::new(),
+        )
+    }
+
+    async fn yield_until<F: Fn() -> bool>(cond: F) {
+        for _ in 0..10_000 {
+            if cond() {
+                return;
+            }
+            tokio::task::yield_now().await;
+        }
+        panic!("condition never became true");
+    }
+
+    #[test]
+    fn priorities_order_critical_first() {
+        assert!(TaskPriority::Critical < TaskPriority::High);
+        assert!(TaskPriority::High < TaskPriority::Normal);
+        assert!(TaskPriority::Normal < TaskPriority::Low);
+    }
+
+    #[test]
+    fn prioritized_task_records_metadata() {
+        let mut meta = HashMap::new();
+        meta.insert("k".to_string(), "v".to_string());
+        let t = PrioritizedTask::new("id".into(), TaskPriority::High, || async {}, meta);
+        assert_eq!(t.id, "id");
+        assert_eq!(t.priority, TaskPriority::High);
+        assert_eq!(t.metadata["k"], "v");
+    }
+
+    #[tokio::test]
+    async fn scheduled_task_runs_and_can_be_awaited() {
+        let s = TaskScheduler::new(2, 10);
+        let gate = Arc::new(Notify::new());
+        let ran = Arc::new(AtomicUsize::new(0));
+        let id = s
+            .schedule_task(gated_task("t1", gate.clone(), ran.clone()))
+            .await
+            .unwrap();
+        assert_eq!(id, "t1");
+        let stats = s.stats().await;
+        assert_eq!((stats.active_tasks, stats.queued_tasks), (1, 0));
+        assert_eq!(stats.available_permits, 1);
+        gate.notify_one();
+        s.wait_for_task("t1").await.unwrap();
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        yield_until(|| s.concurrency_limit.available_permits() == 2).await;
+    }
+
+    #[tokio::test]
+    async fn waiting_for_unknown_task_fails() {
+        let s = TaskScheduler::new(1, 1);
+        assert!(matches!(
+            s.wait_for_task("nope").await,
+            Err(TaskSchedulerError::TaskNotFound)
+        ));
+    }
+
+    #[tokio::test]
+    async fn full_queue_rejects_new_tasks() {
+        let s = TaskScheduler::new(1, 0);
+        let err = s
+            .schedule_task(quick_task("a", TaskPriority::Low, Arc::default()))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, TaskSchedulerError::QueueFull));
+        assert_eq!(err.to_string(), "Task queue is full");
+    }
+
+    #[tokio::test]
+    async fn cancel_aborts_running_task_and_frees_permit() {
+        let s = TaskScheduler::new(1, 10);
+        let ran = Arc::new(AtomicUsize::new(0));
+        s.schedule_task(gated_task("run", Arc::new(Notify::new()), ran.clone()))
+            .await
+            .unwrap();
+        assert_eq!(s.stats().await.available_permits, 0);
+        assert!(s.cancel_task("run").await.unwrap());
+        yield_until(|| s.concurrency_limit.available_permits() == 1).await;
+        assert_eq!(ran.load(Ordering::SeqCst), 0);
+        assert!(matches!(
+            s.cancel_task("run").await,
+            Err(TaskSchedulerError::TaskNotFound)
+        ));
+    }
+
+    #[tokio::test]
+    async fn cancel_removes_queued_task() {
+        let s = Arc::new(TaskScheduler::new(1, 10));
+        let gate = Arc::new(Notify::new());
+        let ran = Arc::new(AtomicUsize::new(0));
+        s.schedule_task(gated_task("first", gate.clone(), ran.clone()))
+            .await
+            .unwrap();
+
+        let (scheduled, ()) = tokio::join!(
+            s.schedule_task(quick_task("second", TaskPriority::High, ran.clone())),
+            async {
+                yield_until(|| {
+                    s.task_queue
+                        .try_read()
+                        .map(|q| q.values().map(|v| v.len()).sum::<usize>() == 1)
+                        .unwrap_or(false)
+                })
+                .await;
+                assert!(s.cancel_task("second").await.unwrap());
+                gate.notify_one();
+            }
+        );
+        assert_eq!(scheduled.unwrap(), "second");
+        s.wait_for_task("first").await.ok();
+        assert_eq!(s.stats().await.queued_tasks, 0);
+        assert_eq!(ran.load(Ordering::SeqCst), 1, "cancelled task must not run");
+    }
+
+    #[tokio::test]
+    async fn shutdown_waits_for_active_tasks() {
+        let s = TaskScheduler::new(2, 10);
+        let gate = Arc::new(Notify::new());
+        let ran = Arc::new(AtomicUsize::new(0));
+        s.schedule_task(gated_task("a", gate.clone(), ran.clone()))
+            .await
+            .unwrap();
+        gate.notify_one();
+        s.shutdown().await.unwrap();
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        let stats = s.stats().await;
+        assert_eq!((stats.active_tasks, stats.queued_tasks), (0, 0));
+    }
+
+    #[tokio::test]
+    async fn pipeline_processes_in_order() {
+        let p = AsyncPipeline::new(2).add_stage(|n: u32| async move { n * 10 });
+        assert_eq!(
+            p.process_batch(vec![1, 2, 3]).await.unwrap(),
+            vec![10, 20, 30]
+        );
+        assert!(p.process_batch(vec![]).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pipeline_without_stage_errors() {
+        let p: AsyncPipeline<u32, u32> = AsyncPipeline::new(1);
+        let err = p.process_batch(vec![1]).await.unwrap_err();
+        assert!(matches!(err, AsyncPipelineError::NoProcessors));
+        assert_eq!(err.to_string(), "No processors configured in pipeline");
+        assert!(p.process_batch(vec![]).await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn pipeline_reports_panicking_stage() {
+        let p = AsyncPipeline::new(1).add_stage(|_: u32| async move {
+            if true {
+                panic!("stage failure");
+            }
+            0u32
+        });
+        let err = p.process_batch(vec![1]).await.unwrap_err();
+        assert!(matches!(err, AsyncPipelineError::TaskPanic));
+    }
+
+    #[tokio::test]
+    async fn spawner_tracks_and_releases_resources() {
+        let sp = ResourceAwareSpawner::new(4, 100);
+        let gate = Arc::new(Notify::new());
+        let g = gate.clone();
+        let handle = sp
+            .spawn_task("job".into(), 2, 30, move || async move {
+                g.notified().await;
+            })
+            .await
+            .unwrap();
+        let u = sp.current_usage().await;
+        assert_eq!(
+            (
+                u.used_cpu_cores,
+                u.available_cpu_cores,
+                u.used_memory_mb,
+                u.available_memory_mb,
+                u.active_tasks
+            ),
+            (2, 2, 30, 70, 1)
+        );
+        gate.notify_one();
+        handle.await.unwrap();
+        let u = sp.current_usage().await;
+        assert_eq!(
+            (
+                u.used_cpu_cores,
+                u.available_cpu_cores,
+                u.used_memory_mb,
+                u.available_memory_mb,
+                u.active_tasks
+            ),
+            (0, 4, 0, 100, 0)
+        );
+    }
+
+    #[tokio::test]
+    async fn spawner_allows_zero_resource_tasks() {
+        let sp = ResourceAwareSpawner::new(1, 1);
+        let ran = Arc::new(AtomicUsize::new(0));
+        let r = ran.clone();
+        sp.spawn_task("free".into(), 0, 0, move || async move {
+            r.fetch_add(1, Ordering::SeqCst);
+        })
+        .await
+        .unwrap()
+        .await
+        .unwrap();
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        assert_eq!(sp.current_usage().await.available_cpu_cores, 1);
+    }
+
+    #[tokio::test]
+    async fn enterprise_factories_use_documented_limits() {
+        let s = create_enterprise_scheduler();
+        assert_eq!(s.stats().await.available_permits, 50);
+        let u = create_enterprise_spawner().current_usage().await;
+        assert_eq!((u.available_cpu_cores, u.available_memory_mb), (16, 8192));
+        assert_eq!(
+            ResourceAwareSpawnerError::ResourceLimitExceeded.to_string(),
+            "Resource limit exceeded"
+        );
+    }
+}

@@ -364,3 +364,201 @@ impl Command for ChatCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use serial_test::serial;
+
+    use super::*;
+    use crate::test_support::FakeProvider;
+
+    fn cmd(provider: Option<&str>, message: Option<&str>) -> ChatCommand {
+        ChatCommand::new(
+            message.map(str::to_string),
+            provider.map(str::to_string),
+            Some("model-x".into()),
+        )
+    }
+
+    const KEY_VARS: &[&str] = &[
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GEMINI_API_KEY",
+        "COHERE_API_KEY",
+        "TOGETHER_API_KEY",
+        "REPLICATE_API_TOKEN",
+        "GCP_PROJECT_ID",
+        "GOOGLE_CLOUD_PROJECT",
+        "GOOGLE_ACCESS_TOKEN",
+        "GCP_ACCESS_TOKEN",
+        "DASHSCOPE_API_KEY",
+        "QWEN_API_KEY",
+        "ZEN_API_KEY",
+        "RICECODER_API_KEY",
+    ];
+
+    fn clear_keys() {
+        for v in KEY_VARS {
+            std::env::remove_var(v);
+        }
+    }
+
+    #[test]
+    fn explicit_provider_and_model_win_over_config() {
+        let c = cmd(Some("openai"), None);
+        assert_eq!(c.get_provider().unwrap(), "openai");
+        assert_eq!(c.get_model().unwrap(), "model-x");
+    }
+
+    #[test]
+    fn validate_provider_rejects_empty_only() {
+        let c = cmd(None, None);
+        assert!(c.validate_provider("anything").is_ok());
+        let err = c.validate_provider("").unwrap_err();
+        assert!(matches!(err, CliError::Provider(_)));
+    }
+
+    #[test]
+    fn knowledge_base_placeholder_is_loaded() {
+        assert_eq!(
+            cmd(None, None).load_knowledge_base().unwrap(),
+            vec!["kb_loaded"]
+        );
+    }
+
+    #[tokio::test]
+    async fn initial_message_records_both_turns() {
+        let p = Arc::new(FakeProvider::streaming(&["a", "b"]));
+        let mut session = ChatSession::new("fake".into(), "m".into());
+        session.set_provider(p);
+        cmd(Some("fake"), Some("hello"))
+            .process_initial_message("hello", &mut session)
+            .await
+            .unwrap();
+        let h = session.get_history();
+        assert_eq!(h.len(), 2);
+        assert_eq!(
+            (h[0].role.as_str(), h[0].content.as_str()),
+            ("user", "hello")
+        );
+        assert_eq!(
+            (h[1].role.as_str(), h[1].content.as_str()),
+            ("assistant", "ab")
+        );
+    }
+
+    #[tokio::test]
+    async fn send_requires_initialized_provider() {
+        let session = ChatSession::new("p".into(), "m".into());
+        let err = cmd(Some("p"), None)
+            .send_to_provider("x", &session)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("Provider not initialized"));
+    }
+
+    #[tokio::test]
+    async fn send_falls_back_and_surfaces_errors() {
+        let mut session = ChatSession::new("p".into(), "m".into());
+        session.set_provider(Arc::new(FakeProvider::chat_only(Ok("plain"))));
+        let out = cmd(Some("p"), None)
+            .send_to_provider("x", &session)
+            .await
+            .unwrap();
+        assert_eq!(out, "plain");
+
+        session.set_provider(Arc::new(FakeProvider::chat_only(Err("nope"))));
+        let err = cmd(Some("p"), None)
+            .send_to_provider("x", &session)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("Chat request failed"));
+
+        let mut bad = FakeProvider::streaming(&[]);
+        bad.chunks.push(Err("mid".into()));
+        session.set_provider(Arc::new(bad));
+        let err = cmd(Some("p"), None)
+            .send_to_provider("x", &session)
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("Streaming error"));
+    }
+
+    #[tokio::test]
+    async fn chat_loop_with_message_processes_it() {
+        let mut session = ChatSession::new("fake".into(), "m".into());
+        session.set_provider(Arc::new(FakeProvider::streaming(&["ok"])));
+        cmd(Some("fake"), Some("ping"))
+            .run_chat_loop(&mut session)
+            .await
+            .unwrap();
+        assert_eq!(session.get_history().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn unsupported_provider_is_rejected() {
+        let err = cmd(Some("bogus"), None)
+            .create_provider()
+            .await
+            .err()
+            .unwrap();
+        assert!(err.to_string().contains("Unsupported provider: 'bogus'"));
+    }
+
+    #[tokio::test]
+    #[serial(env)]
+    async fn missing_credentials_are_reported_per_provider() {
+        clear_keys();
+        for (name, var) in [
+            ("anthropic", "ANTHROPIC_API_KEY"),
+            ("openai", "OPENAI_API_KEY"),
+            ("google", "GOOGLE_API_KEY"),
+            ("cohere", "COHERE_API_KEY"),
+            ("together", "TOGETHER_API_KEY"),
+            ("replicate", "REPLICATE_API_TOKEN"),
+            ("gcp_vertex", "GCP_PROJECT_ID"),
+            ("qwen", "DASHSCOPE_API_KEY"),
+        ] {
+            let err = cmd(Some(name), None).create_provider().await.err().unwrap();
+            assert!(err.to_string().contains(var), "{name}: {err}");
+        }
+    }
+
+    #[tokio::test]
+    #[serial(env)]
+    async fn providers_are_built_from_dummy_credentials() {
+        clear_keys();
+        for v in [
+            "ANTHROPIC_API_KEY",
+            "OPENAI_API_KEY",
+            "GOOGLE_API_KEY",
+            "COHERE_API_KEY",
+            "TOGETHER_API_KEY",
+            "REPLICATE_API_TOKEN",
+            "DASHSCOPE_API_KEY",
+            "GCP_PROJECT_ID",
+            "GOOGLE_ACCESS_TOKEN",
+        ] {
+            std::env::set_var(v, "test-key");
+        }
+        for (name, id) in [
+            ("anthropic", "anthropic"),
+            ("openai", "openai"),
+            ("google", "google"),
+            ("cohere", "cohere"),
+            ("together", "together"),
+            ("replicate", "replicate"),
+            ("vertex", "gcp-vertex"),
+            ("qwen", "qwen"),
+            ("zen", "zen"),
+        ] {
+            let p = cmd(Some(name), None).create_provider().await;
+            let p = p.unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!(!p.id().is_empty(), "{name} / {id}");
+        }
+        clear_keys();
+    }
+}

@@ -310,7 +310,7 @@ struct GoogleGenerationConfig {
 #[derive(Debug, Deserialize)]
 struct GoogleChatResponse {
     candidates: Vec<GoogleCandidate>,
-    #[serde(default)]
+    #[serde(default, alias = "usageMetadata")]
     usage_metadata: Option<GoogleUsageMetadata>,
 }
 
@@ -318,13 +318,17 @@ struct GoogleChatResponse {
 #[derive(Debug, Deserialize)]
 struct GoogleCandidate {
     content: Option<GoogleContent>,
+    #[serde(alias = "finishReason")]
     finish_reason: Option<String>,
 }
 
 /// Google API usage metadata
 #[derive(Debug, Deserialize)]
 struct GoogleUsageMetadata {
+    #[serde(alias = "promptTokenCount")]
     prompt_token_count: usize,
+    #[serde(alias = "candidatesTokenCount")]
     candidates_token_count: usize,
+    #[serde(alias = "totalTokenCount")]
     total_token_count: usize,
 }

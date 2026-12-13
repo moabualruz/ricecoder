@@ -90,6 +90,7 @@ codegen-units = 1
 proptest = { workspace = true }
 tokio-test = { workspace = true }
 tempfile = { workspace = true }
+serial_test = { workspace = true }
 
 # Include configuration files in the crate
 [package.metadata.cargo-dist]

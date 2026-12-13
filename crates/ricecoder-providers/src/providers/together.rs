@@ -20,6 +20,7 @@ use crate::{
 pub struct TogetherProvider {
     api_key: String,
     client: Arc<Client>,
+    base_url: String,
     token_counter: Arc<TokenCounter>,
     models: Vec<ModelInfo>,
 }
@@ -53,9 +54,16 @@ impl TogetherProvider {
         Ok(Self {
             api_key,
             client,
+            base_url: "https://api.together.xyz".to_string(),
             token_counter: Arc::new(TokenCounter::new()),
             models,
         })
+    }
+
+    /// Override the API base URL (for proxies and loopback test servers)
+    pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.base_url = base_url.into().trim_end_matches('/').to_string();
+        self
     }
 
     /// Get the authorization header value
@@ -132,7 +140,7 @@ impl Provider for TogetherProvider {
 
         let response = self
             .client
-            .post("https://api.together.xyz/inference")
+            .post(format!("{}/inference", self.base_url))
             .header("Authorization", self.get_auth_header())
             .header("Content-Type", "application/json")
             .json(&together_request)
