@@ -10,7 +10,7 @@ use ricecoder_security::{
 };
 use ricecoder_sessions::{
     share::ShareActivityType, DataClassification, EnterpriseSharingPolicy, Message, MessageRole,
-    Session, SessionContext, SessionError, SessionMode, ShareService, SharePermissions,
+    Session, SessionContext, SessionError, SessionMode, SharePermissions, ShareService,
 };
 
 const BASE: &str = "https://share.example.test";
@@ -102,7 +102,10 @@ fn share_url_validation_rejects_foreign_malformed_and_non_uuid_urls() {
     let id = uuid::Uuid::new_v4();
     for (url, needle) in [
         ("::::", "Invalid share URL"),
-        (&format!("https://evil.test/share/{id}"), "unauthorized domain"),
+        (
+            &format!("https://evil.test/share/{id}"),
+            "unauthorized domain",
+        ),
         (&format!("{BASE}/other/{id}"), "format"),
         (&format!("{BASE}/share/{id}/extra"), "format"),
         (&format!("{BASE}/share/not-a-uuid"), "share ID"),
@@ -124,7 +127,12 @@ async fn get_share_distinguishes_missing_and_expired() {
         Err(SessionError::ShareNotFound(id)) if id == "nope"
     ));
     let expired = svc
-        .generate_share_link("s", perms(true, true), Some(Duration::seconds(-5)), &admin())
+        .generate_share_link(
+            "s",
+            perms(true, true),
+            Some(Duration::seconds(-5)),
+            &admin(),
+        )
         .await
         .unwrap();
     assert!(matches!(
@@ -146,7 +154,12 @@ async fn listing_hides_expired_shares_and_cleanup_removes_them() {
         .await
         .unwrap();
     let _gone = svc
-        .generate_share_link("A", perms(true, true), Some(Duration::seconds(-1)), &admin())
+        .generate_share_link(
+            "A",
+            perms(true, true),
+            Some(Duration::seconds(-1)),
+            &admin(),
+        )
         .await
         .unwrap();
     let b = svc
@@ -154,7 +167,12 @@ async fn listing_hides_expired_shares_and_cleanup_removes_them() {
         .await
         .unwrap();
 
-    let mut ids: Vec<String> = svc.list_shares().unwrap().into_iter().map(|s| s.id).collect();
+    let mut ids: Vec<String> = svc
+        .list_shares()
+        .unwrap()
+        .into_iter()
+        .map(|s| s.id)
+        .collect();
     ids.sort();
     let mut expected = vec![a.id.clone(), b.id.clone()];
     expected.sort();
@@ -275,7 +293,10 @@ async fn url_lookup_counts_url_accesses() {
     assert_eq!(data.total_url_accesses, 2);
     assert_eq!(data.total_share_accesses, 2);
     assert_eq!(data.top_accessed_sessions, vec![("A".to_string(), 2)]);
-    assert!(svc.get_share_by_url("https://evil.test/share/x").await.is_err());
+    assert!(svc
+        .get_share_by_url("https://evil.test/share/x")
+        .await
+        .is_err());
 }
 
 #[tokio::test]
@@ -297,7 +318,8 @@ async fn analytics_track_creation_permissions_activity_and_reset() {
         Some(&2)
     );
     assert_eq!(
-        data.shares_by_permissions.get("ro=true,hist=false,ctx=true"),
+        data.shares_by_permissions
+            .get("ro=true,hist=false,ctx=true"),
         Some(&1)
     );
     assert_eq!(data.recent_activity.len(), 3);
@@ -352,7 +374,8 @@ async fn permission_checks_follow_roles_and_classification() {
     let anon = principal("x", &[]);
 
     assert!(matches!(
-        svc.generate_share_link("A", perms(true, true), None, &anon).await,
+        svc.generate_share_link("A", perms(true, true), None, &anon)
+            .await,
         Err(SessionError::PermissionDenied(_))
     ));
     svc.generate_share_link("A", perms(true, true), None, &sharer)
@@ -493,15 +516,23 @@ fn governance_defaults_depend_on_the_role() {
     let svc = ShareService::with_access_control(BASE.into(), sharer_access());
     let data = serde_json::json!({"session_id": "s"});
 
-    let admin_policy = svc.apply_governance_policies(&admin(), &data, None).unwrap();
+    let admin_policy = svc
+        .apply_governance_policies(&admin(), &data, None)
+        .unwrap();
     assert_eq!(admin_policy.max_expiration_days, Some(365));
-    assert_eq!(admin_policy.data_classification, DataClassification::Confidential);
+    assert_eq!(
+        admin_policy.data_classification,
+        DataClassification::Confidential
+    );
 
     let user_policy = svc
         .apply_governance_policies(&principal("s", &["sharer"]), &data, None)
         .unwrap();
     assert_eq!(user_policy.max_expiration_days, Some(90));
-    assert_eq!(user_policy.data_classification, DataClassification::Internal);
+    assert_eq!(
+        user_policy.data_classification,
+        DataClassification::Internal
+    );
     assert!(user_policy.compliance_logging);
 
     assert!(matches!(
@@ -516,7 +547,9 @@ fn governance_flags_sensitive_content_and_honours_requested_policy() {
     let sharer = principal("s", &["sharer"]);
 
     let sensitive = serde_json::json!({"content": "my password is hunter2"});
-    let p = svc.apply_governance_policies(&sharer, &sensitive, None).unwrap();
+    let p = svc
+        .apply_governance_policies(&sharer, &sensitive, None)
+        .unwrap();
     assert_eq!(p.data_classification, DataClassification::Confidential);
     assert!(p.requires_approval);
 
@@ -573,25 +606,32 @@ async fn enterprise_mode_encrypts_session_data_and_applies_governance() {
     assert!(share.encrypted_session_data.is_some());
     let p = share.policy.clone().unwrap();
     assert_eq!(p.max_expiration_days, Some(365));
-    assert!(share.expires_at.is_some(), "governance default expiry applies");
+    assert!(
+        share.expires_at.is_some(),
+        "governance default expiry applies"
+    );
 
-    let records = storage.query_records(AuditQuery::default(), 10).await.unwrap();
+    let records = storage
+        .query_records(AuditQuery::default(), 10)
+        .await
+        .unwrap();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].metadata["encryption_used"], true);
     assert_eq!(records[0].metadata["governance_applied"], true);
     assert_eq!(records[0].metadata["policy_applied"], true);
 
     let cloned = svc.clone();
-    assert!(!cloned.has_enterprise_features(), "clones drop the key manager");
+    assert!(
+        !cloned.has_enterprise_features(),
+        "clones drop the key manager"
+    );
 }
 
 #[tokio::test]
 async fn full_share_lifecycle_is_audited() {
     let storage = Arc::new(MemoryAuditStorage::new());
-    let svc = ShareService::with_audit_logging(
-        BASE.into(),
-        Arc::new(AuditLogger::new(storage.clone())),
-    );
+    let svc =
+        ShareService::with_audit_logging(BASE.into(), Arc::new(AuditLogger::new(storage.clone())));
     let s = session_with_data();
     let share = svc
         .generate_share_link(&s.id, perms(true, true), None, &admin())
@@ -601,7 +641,9 @@ async fn full_share_lifecycle_is_audited() {
     svc.import_shared_session(&share.id, &s, Some("imp".into()))
         .await
         .unwrap();
-    svc.revoke_share(&share.id, Some("rev".into())).await.unwrap();
+    svc.revoke_share(&share.id, Some("rev".into()))
+        .await
+        .unwrap();
 
     assert_eq!(
         actions(&storage).await,

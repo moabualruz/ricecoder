@@ -5,7 +5,11 @@ use ricecoder_sessions::{
 };
 
 fn ctx() -> SessionContext {
-    SessionContext::new("test".into(), "test-model-without-pricing".into(), SessionMode::Chat)
+    SessionContext::new(
+        "test".into(),
+        "test-model-without-pricing".into(),
+        SessionMode::Chat,
+    )
 }
 
 async fn settle() {

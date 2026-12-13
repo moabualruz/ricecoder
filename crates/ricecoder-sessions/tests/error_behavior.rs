@@ -7,23 +7,50 @@ use ricecoder_sessions::SessionError;
 fn display_messages_name_the_failure() {
     let cases = [
         (SessionError::NotFound("a".into()), "Session not found: a"),
-        (SessionError::AlreadyExists("a".into()), "Session already exists: a"),
+        (
+            SessionError::AlreadyExists("a".into()),
+            "Session already exists: a",
+        ),
         (SessionError::Invalid("a".into()), "Invalid session: a"),
         (
             SessionError::LimitReached { max: 3 },
             "Session limit reached: maximum 3 sessions allowed",
         ),
         (SessionError::StorageError("a".into()), "Storage error: a"),
-        (SessionError::ConfigError("a".into()), "Configuration error: a"),
-        (SessionError::ShareNotFound("a".into()), "Share not found: a"),
+        (
+            SessionError::ConfigError("a".into()),
+            "Configuration error: a",
+        ),
+        (
+            SessionError::ShareNotFound("a".into()),
+            "Share not found: a",
+        ),
         (SessionError::ShareExpired("a".into()), "Share expired: a"),
-        (SessionError::PermissionDenied("a".into()), "Permission denied: a"),
-        (SessionError::AgentError("a".into()), "Background agent error: a"),
-        (SessionError::TokenEstimation("a".into()), "Token estimation error: a"),
+        (
+            SessionError::PermissionDenied("a".into()),
+            "Permission denied: a",
+        ),
+        (
+            SessionError::AgentError("a".into()),
+            "Background agent error: a",
+        ),
+        (
+            SessionError::TokenEstimation("a".into()),
+            "Token estimation error: a",
+        ),
         (SessionError::SessionBusy("a".into()), "Session is busy: a"),
-        (SessionError::LockError("a".into()), "Lock acquisition failed: a"),
-        (SessionError::CorruptedFile("a".into()), "File corruption detected: a"),
-        (SessionError::SnapshotFailed("a".into()), "Snapshot operation failed: a"),
+        (
+            SessionError::LockError("a".into()),
+            "Lock acquisition failed: a",
+        ),
+        (
+            SessionError::CorruptedFile("a".into()),
+            "File corruption detected: a",
+        ),
+        (
+            SessionError::SnapshotFailed("a".into()),
+            "Snapshot operation failed: a",
+        ),
         (SessionError::SnapshotDisabled, "Snapshots are disabled"),
     ];
     for (err, text) in cases {
@@ -37,7 +64,9 @@ fn io_and_json_errors_convert_with_their_prefix() {
     assert!(matches!(&io, SessionError::IoError(_)));
     assert_eq!(io.to_string(), "IO error: gone");
 
-    let json: SessionError = serde_json::from_str::<serde_json::Value>("{").unwrap_err().into();
+    let json: SessionError = serde_json::from_str::<serde_json::Value>("{")
+        .unwrap_err()
+        .into();
     assert!(matches!(&json, SessionError::JsonError(_)));
     assert!(json.to_string().starts_with("JSON error: "));
 }

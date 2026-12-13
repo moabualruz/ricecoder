@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use ricecoder_sessions::models::{
     ApiError, CacheTokens, CompletedTime, FilePart, FilePartSource, LegacyAssistantMetadata,
     LegacyMessage, LegacyMessageMetadata, LegacyMessagePart, LegacyPathMetadata,
-    LegacyTimeMetadata, LegacyToolInvocation, LegacyTokenMetadata, LspPosition, LspRange,
+    LegacyTimeMetadata, LegacyTokenMetadata, LegacyToolInvocation, LspPosition, LspRange,
     MessagePart, SourceExcerpt, TextExcerpt, TimeRange, TimeStamp, TokenBreakdown, ToolState,
 };
 use ricecoder_sessions::{
@@ -105,12 +105,13 @@ fn full_content_renders_legacy_parts() {
     msg.add_error("boom");
     msg.add_tool_invocation("grep", json!({"q": "x"}));
     msg.add_tool_result("grep", json!("found"), ToolStatus::Complete, 12);
-    msg.parts.push(MessagePart::FileReference(FileReferencePart {
-        path: "src/lib.rs".into(),
-        size: 10,
-        content: None,
-        line_range: Some((1, 2)),
-    }));
+    msg.parts
+        .push(MessagePart::FileReference(FileReferencePart {
+            path: "src/lib.rs".into(),
+            size: 10,
+            content: None,
+            line_range: Some((1, 2)),
+        }));
     msg.parts.push(MessagePart::Image(ImagePart {
         path: None,
         data: None,
@@ -243,10 +244,7 @@ fn full_content_renders_v2_parts() {
     assert_eq!(lines[7], "\u{1F4CB} Subtask (worker) - do it");
     assert_eq!(lines[8], "\u{1F4E6} Compaction (auto: true)");
     assert_eq!(lines[9], "\u{1F4C4} File: unknown (text/plain)");
-    assert_eq!(
-        lines[10],
-        "\u{1F517} Source: Title - https://example.test"
-    );
+    assert_eq!(lines[10], "\u{1F517} Source: Title - https://example.test");
 }
 
 #[test]
@@ -389,7 +387,13 @@ fn api_error_uses_wire_names_and_round_trips() {
     assert_eq!(v["statusCode"], 429);
     assert_eq!(v["isRetryable"], true);
     let back: ApiError = serde_json::from_value(v).unwrap();
-    assert!(matches!(back, ApiError::ApiError { status_code: Some(429), .. }));
+    assert!(matches!(
+        back,
+        ApiError::ApiError {
+            status_code: Some(429),
+            ..
+        }
+    ));
 
     let auth = ApiError::ProviderAuthError {
         provider_id: "openai".into(),
@@ -428,7 +432,10 @@ fn tool_state_is_tagged_by_lowercase_status() {
                 input: input.clone(),
                 title: Some("t".into()),
                 metadata: None,
-                time: TimeRange { start: 1, end: None },
+                time: TimeRange {
+                    start: 1,
+                    end: None,
+                },
             },
             "running",
         ),
@@ -450,8 +457,14 @@ fn tool_state_is_tagged_by_lowercase_status() {
                     source: Some(FilePartSource::Symbol {
                         path: "p".into(),
                         range: LspRange {
-                            start: LspPosition { line: 1, character: 2 },
-                            end: LspPosition { line: 3, character: 4 },
+                            start: LspPosition {
+                                line: 1,
+                                character: 2,
+                            },
+                            end: LspPosition {
+                                line: 3,
+                                character: 4,
+                            },
                         },
                         name: "n".into(),
                         kind: 12,
@@ -470,7 +483,10 @@ fn tool_state_is_tagged_by_lowercase_status() {
                 input,
                 error: "e".into(),
                 metadata: None,
-                time: TimeRange { start: 1, end: Some(2) },
+                time: TimeRange {
+                    start: 1,
+                    end: Some(2),
+                },
             },
             "error",
         ),
@@ -629,7 +645,10 @@ fn legacy_parts_convert_to_v2_parts_with_ids() {
             ..
         } => {
             assert_eq!(call_id, "c1");
-            assert_eq!(serde_json::from_str::<Value>(raw).unwrap(), json!({"path": "/tmp"}));
+            assert_eq!(
+                serde_json::from_str::<Value>(raw).unwrap(),
+                json!({"path": "/tmp"})
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -637,7 +656,10 @@ fn legacy_parts_convert_to_v2_parts_with_ids() {
         MessagePart::Tool {
             state:
                 ToolState::Completed {
-                    output, title, time, ..
+                    output,
+                    title,
+                    time,
+                    ..
                 },
             ..
         } => {
@@ -649,9 +671,14 @@ fn legacy_parts_convert_to_v2_parts_with_ids() {
     }
     assert!(matches!(
         &msg.parts[4],
-        MessagePart::Tool { state: ToolState::Pending { .. }, .. }
+        MessagePart::Tool {
+            state: ToolState::Pending { .. },
+            ..
+        }
     ));
-    assert!(matches!(&msg.parts[5], MessagePart::SourceUrl { source_id, .. } if source_id == "src"));
+    assert!(
+        matches!(&msg.parts[5], MessagePart::SourceUrl { source_id, .. } if source_id == "src")
+    );
     assert!(matches!(&msg.parts[6], MessagePart::File { mime, .. } if mime == "text/plain"));
     assert!(matches!(&msg.parts[7], MessagePart::StepStart { .. }));
 }
@@ -719,7 +746,9 @@ fn session_serde_round_trip_preserves_history() {
     session
         .history
         .push(Message::new(MessageRole::User, "question".into()));
-    session.background_agents.push(BackgroundAgent::new("x".into(), None));
+    session
+        .background_agents
+        .push(BackgroundAgent::new("x".into(), None));
     let json = serde_json::to_string(&session).unwrap();
     let back: Session = serde_json::from_str(&json).unwrap();
     assert_eq!(back.id, session.id);

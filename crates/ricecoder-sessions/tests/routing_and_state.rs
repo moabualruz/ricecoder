@@ -21,7 +21,10 @@ fn router_first_session_is_active_and_messages_route_to_it() {
         r.route_to_active_session("hi"),
         Err(SessionError::Invalid(_))
     ));
-    assert!(matches!(r.get_active_session(), Err(SessionError::Invalid(_))));
+    assert!(matches!(
+        r.get_active_session(),
+        Err(SessionError::Invalid(_))
+    ));
     assert!(matches!(
         r.get_active_session_token_usage(),
         Err(SessionError::Invalid(_))
@@ -42,7 +45,10 @@ fn router_first_session_is_active_and_messages_route_to_it() {
     assert!(r.get_session(&b.id).unwrap().history.is_empty());
 
     let msg_id = stored.history[0].id.clone();
-    assert_eq!(r.get_message_session(&msg_id).as_deref(), Some(a.id.as_str()));
+    assert_eq!(
+        r.get_message_session(&msg_id).as_deref(),
+        Some(a.id.as_str())
+    );
     assert!(r.verify_message_in_session(&msg_id, &a.id));
     assert!(!r.verify_message_in_session(&msg_id, &b.id));
     assert!(!r.verify_message_in_session("ghost", &a.id));
@@ -85,7 +91,10 @@ fn router_records_completions_as_assistant_messages() {
     assert_eq!(s.history[1].content(), "an answer");
     let usage = r.get_session_token_usage(&a.id).unwrap();
     assert!(usage.prompt_tokens > 0 && usage.completion_tokens > 0);
-    assert_eq!(usage.total_tokens, usage.prompt_tokens + usage.completion_tokens);
+    assert_eq!(
+        usage.total_tokens,
+        usage.prompt_tokens + usage.completion_tokens
+    );
 
     assert!(r.record_completion("nope", "x").is_err());
     assert!(r.get_session_token_usage("nope").is_err());
@@ -157,7 +166,10 @@ fn tui_sessions_get_sequential_ids_and_accumulate_content() {
 #[test]
 fn tui_missing_sessions_report_not_found() {
     let mut m = TuiSessionManager::new();
-    assert!(matches!(m.delete_session("x"), Err(SessionError::NotFound(_))));
+    assert!(matches!(
+        m.delete_session("x"),
+        Err(SessionError::NotFound(_))
+    ));
     assert!(m.rename_session("x", "n".into()).is_err());
     assert!(m.add_content_to_session("x", "c").is_err());
     let id = m.create_session("s".into()).unwrap();
@@ -264,7 +276,12 @@ fn integration_adds_messages_with_token_metadata() {
     assert!(i.add_message_to_session("nope", "x").is_err());
 
     i.record_completion_tokens(7).unwrap();
-    assert_eq!(i.get_active_session_token_usage().unwrap().completion_tokens, 7);
+    assert_eq!(
+        i.get_active_session_token_usage()
+            .unwrap()
+            .completion_tokens,
+        7
+    );
 }
 
 #[test]

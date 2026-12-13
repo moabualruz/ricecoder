@@ -31,7 +31,9 @@ fn default_policy_values() {
 #[test]
 fn backoff_doubles_and_is_capped_without_headers() {
     let p = RetryPolicy::default();
-    let ms: Vec<u128> = (1..=6).map(|a| p.calculate_delay(a, None).as_millis()).collect();
+    let ms: Vec<u128> = (1..=6)
+        .map(|a| p.calculate_delay(a, None).as_millis())
+        .collect();
     assert_eq!(ms, vec![2000, 4000, 8000, 16000, 30000, 30000]);
     let no_headers = RetryableError {
         message: "x".into(),
@@ -74,7 +76,10 @@ fn retry_after_accepts_http_dates_in_the_future() {
     let when = std::time::SystemTime::now() + Duration::from_secs(120);
     let e = err_with(&[("retry-after", &httpdate::fmt_http_date(when))]);
     let d = p.calculate_delay(1, Some(&e));
-    assert!(d > Duration::from_secs(100) && d <= Duration::from_secs(120), "{d:?}");
+    assert!(
+        d > Duration::from_secs(100) && d <= Duration::from_secs(120),
+        "{d:?}"
+    );
 }
 
 #[test]
@@ -153,7 +158,10 @@ async fn sleep_waits_for_the_computed_delay_on_a_paused_clock() {
     let start = tokio::time::Instant::now();
     p.sleep(1, Some(&e)).await;
     let elapsed = start.elapsed();
-    assert!(elapsed >= Duration::from_millis(250) && elapsed < Duration::from_millis(300), "{elapsed:?}");
+    assert!(
+        elapsed >= Duration::from_millis(250) && elapsed < Duration::from_millis(300),
+        "{elapsed:?}"
+    );
 }
 
 // ---------- RuntimeStateManager ----------

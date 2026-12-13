@@ -145,7 +145,10 @@ async fn diff_full_skips_content_of_binary_files() {
     let diffs = f.mgr.diff_full(&h1, &h2).await.unwrap();
     assert_eq!(diffs.len(), 1);
     assert_eq!(diffs[0].file, PathBuf::from("blob.bin"));
-    assert_eq!((diffs[0].before.as_str(), diffs[0].after.as_str()), ("", ""));
+    assert_eq!(
+        (diffs[0].before.as_str(), diffs[0].after.as_str()),
+        ("", "")
+    );
     assert_eq!((diffs[0].additions, diffs[0].deletions), (0, 0));
 }
 
@@ -157,7 +160,10 @@ async fn restore_rewrites_files_to_the_snapshot_content() {
 
     std::fs::write(f.work.join("a.txt"), "damaged").unwrap();
     f.mgr.restore(&h).await.unwrap();
-    assert_eq!(std::fs::read_to_string(f.work.join("a.txt")).unwrap(), "original");
+    assert_eq!(
+        std::fs::read_to_string(f.work.join("a.txt")).unwrap(),
+        "original"
+    );
 }
 
 #[tokio::test]
@@ -185,7 +191,10 @@ async fn revert_restores_modified_files_and_deletes_files_created_later() {
     assert_eq!(patch.files.len(), 2);
 
     f.mgr.revert(&[patch]).await.unwrap();
-    assert_eq!(std::fs::read_to_string(f.work.join("a.txt")).unwrap(), "original");
+    assert_eq!(
+        std::fs::read_to_string(f.work.join("a.txt")).unwrap(),
+        "original"
+    );
     assert!(!f.work.join("new.txt").exists());
 }
 
@@ -205,5 +214,8 @@ async fn revert_handles_each_file_once_and_tolerates_empty_patches() {
         patch,
     ];
     f.mgr.revert(&twice).await.unwrap();
-    assert_eq!(std::fs::read_to_string(f.work.join("a.txt")).unwrap(), "original");
+    assert_eq!(
+        std::fs::read_to_string(f.work.join("a.txt")).unwrap(),
+        "original"
+    );
 }

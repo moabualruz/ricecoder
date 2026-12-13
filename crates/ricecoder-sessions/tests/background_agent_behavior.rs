@@ -1,10 +1,6 @@
 //! Background agent lifecycle, on a paused tokio clock so no real time passes.
 
-
-
-use ricecoder_sessions::{
-    AgentStatus, BackgroundAgent, BackgroundAgentManager, SessionError,
-};
+use ricecoder_sessions::{AgentStatus, BackgroundAgent, BackgroundAgentManager, SessionError};
 
 fn agent(kind: &str) -> BackgroundAgent {
     BackgroundAgent::new(kind.into(), Some("task".into()))
@@ -62,7 +58,10 @@ async fn pausing_only_applies_to_running_agents() {
     let m = BackgroundAgentManager::new();
     let id = m.start_agent(agent("a")).await.unwrap();
     m.pause_agent(&id).await.unwrap();
-    assert_eq!(m.get_agent_status(&id).await.unwrap(), AgentStatus::Cancelled);
+    assert_eq!(
+        m.get_agent_status(&id).await.unwrap(),
+        AgentStatus::Cancelled
+    );
     let err = m.pause_agent(&id).await.unwrap_err();
     assert!(matches!(err, SessionError::AgentError(msg) if msg.contains("Cancelled")));
 }
@@ -88,6 +87,9 @@ async fn multiple_agents_are_tracked_independently() {
     let b = m.start_agent(agent("b")).await.unwrap();
     assert_eq!(m.list_agents().await.len(), 2);
     m.cancel_agent(&a).await.unwrap();
-    assert_eq!(m.get_agent_status(&a).await.unwrap(), AgentStatus::Cancelled);
+    assert_eq!(
+        m.get_agent_status(&a).await.unwrap(),
+        AgentStatus::Cancelled
+    );
     assert_eq!(m.wait_for_agent(&b).await.unwrap(), AgentStatus::Completed);
 }

@@ -147,13 +147,20 @@ fn scrolling_is_bounded_and_windows_the_visible_sessions() {
         w.scroll_down();
     }
     assert_eq!(w.scroll_offset, 3, "5 sessions, 2 visible");
-    let names: Vec<_> = w.visible_sessions().iter().map(|s| s.name.clone()).collect();
+    let names: Vec<_> = w
+        .visible_sessions()
+        .iter()
+        .map(|s| s.name.clone())
+        .collect();
     assert_eq!(names, vec!["s3", "s4"]);
     w.scroll_up();
     assert_eq!(w.scroll_offset, 2);
 
     w.clear();
-    assert_eq!((w.session_count(), w.selected_index(), w.scroll_offset), (0, 0, 0));
+    assert_eq!(
+        (w.session_count(), w.selected_index(), w.scroll_offset),
+        (0, 0, 0)
+    );
 }
 
 #[test]

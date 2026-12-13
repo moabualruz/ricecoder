@@ -14,8 +14,10 @@ fn session(name: &str) -> Session {
         name.into(),
         SessionContext::new("p".into(), "m".into(), SessionMode::Code),
     );
-    s.history
-        .push(Message::new(MessageRole::User, format!("hello from {name}")));
+    s.history.push(Message::new(
+        MessageRole::User,
+        format!("hello from {name}"),
+    ));
     s
 }
 
@@ -182,7 +184,9 @@ async fn standard_encryption_round_trips_and_hides_plaintext() {
 #[tokio::test]
 async fn enterprise_encryption_round_trips_with_wrapped_customer_key() {
     let (_tmp, mut store) = store();
-    store.enable_enterprise_encryption("enterprise-password").unwrap();
+    store
+        .enable_enterprise_encryption("enterprise-password")
+        .unwrap();
     let s = session("ent");
     store.save(&s).await.unwrap();
     let raw = fs::read_to_string(store.sessions_dir().join(format!("{}.json", s.id))).unwrap();
@@ -345,13 +349,13 @@ async fn backup_and_restore_round_trip_without_encryption() {
     fs::remove_file(store.archive_dir().join(format!("{}.json", b.id))).unwrap();
     assert!(!store.exists(&a.id));
 
-    let restored = store.restore_enterprise_backup(&backup, None).await.unwrap();
+    let restored = store
+        .restore_enterprise_backup(&backup, None)
+        .await
+        .unwrap();
     assert!(restored > 0);
     assert_eq!(store.load(&a.id).await.unwrap().name, "alpha");
-    assert!(store
-        .archive_dir()
-        .join(format!("{}.json", b.id))
-        .is_file());
+    assert!(store.archive_dir().join(format!("{}.json", b.id)).is_file());
 }
 
 #[tokio::test]
@@ -393,7 +397,10 @@ impl BackupDirExt for SessionStore {
 async fn restore_from_missing_or_garbage_backup_fails() {
     let (tmp, store) = store();
     let missing = tmp.path().join("nope.tar.gz");
-    assert!(store.restore_enterprise_backup(&missing, None).await.is_err());
+    assert!(store
+        .restore_enterprise_backup(&missing, None)
+        .await
+        .is_err());
     let garbage = tmp.path().join("garbage.tar.gz");
     fs::write(&garbage, "not a tarball").unwrap();
     assert!(matches!(
@@ -409,10 +416,12 @@ async fn restore_with_wrong_key_is_rejected() {
     store.save(&session("s")).await.unwrap();
     let backup = store.create_enterprise_backup("wk").await.unwrap();
 
-    let mut other =
-        SessionStore::with_dirs(tmp.path().join("s2"), tmp.path().join("a2")).unwrap();
+    let mut other = SessionStore::with_dirs(tmp.path().join("s2"), tmp.path().join("a2")).unwrap();
     other.enable_encryption("different-password").unwrap();
-    assert!(other.restore_enterprise_backup(&backup, None).await.is_err());
+    assert!(other
+        .restore_enterprise_backup(&backup, None)
+        .await
+        .is_err());
 }
 
 #[tokio::test]

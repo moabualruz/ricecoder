@@ -190,7 +190,10 @@ fn token_usage_accumulates_with_default_pricing() {
     // default pricing: 1500 / 1M input, 2000 / 1M output
     let expected = 1000.0 / 1e6 * 1500.0 + 500.0 / 1e6 * 2000.0;
     assert!((usage.estimated_cost - expected).abs() < 1e-9);
-    assert_eq!(m.get_active_session_token_usage().unwrap().total_tokens, 1500);
+    assert_eq!(
+        m.get_active_session_token_usage().unwrap().total_tokens,
+        1500
+    );
 }
 
 #[test]
@@ -232,8 +235,13 @@ fn estimating_tokens_counts_characters_and_uses_the_given_model() {
     assert_eq!(est.model, MODEL);
     assert_eq!(est.characters, 11);
     assert_eq!(est.tokens, 2);
-    assert!(est.estimated_cost.is_none(), "no pricing for the test model");
-    let est = m.estimate_tokens_with_model("hello world", "other").unwrap();
+    assert!(
+        est.estimated_cost.is_none(),
+        "no pricing for the test model"
+    );
+    let est = m
+        .estimate_tokens_with_model("hello world", "other")
+        .unwrap();
     assert_eq!(est.model, "other");
     let _ = s;
 }
@@ -287,7 +295,12 @@ fn titles_mention_tools_when_present() {
     assert_eq!(m.generate_session_title(&s.id).unwrap(), "Tool Usage: grep");
 
     let mut msg = Message::new(MessageRole::User, "fix the bug".into());
-    msg.add_tool_result("bash", serde_json::json!(1), ricecoder_sessions::ToolStatus::Complete, 1);
+    msg.add_tool_result(
+        "bash",
+        serde_json::json!(1),
+        ricecoder_sessions::ToolStatus::Complete,
+        1,
+    );
     s.history.push(msg);
     m.update_session(s.clone()).unwrap();
     let title = m.generate_session_title(&s.id).unwrap();
@@ -302,7 +315,6 @@ fn long_first_message_titles_are_truncated_with_ellipsis() {
     let title = m.generate_session_title(&id).unwrap();
     assert_eq!(title, format!("{}...", "x".repeat(47)));
 }
-
 
 #[test]
 fn summary_collects_topics_tools_and_files() {
@@ -343,10 +355,17 @@ fn summary_collects_topics_tools_and_files() {
     assert_eq!(summary.message_count, 5);
     assert_eq!(
         summary.topics,
-        vec!["Bug Fixes", "Code Refactoring", "Feature Development", "Testing"]
+        vec![
+            "Bug Fixes",
+            "Code Refactoring",
+            "Feature Development",
+            "Testing"
+        ]
     );
     assert!(summary.tools_used.contains("grep") && summary.tools_used.contains("cat"));
-    assert!(summary.files_modified.contains(std::path::Path::new("src/a.rs")));
+    assert!(summary
+        .files_modified
+        .contains(std::path::Path::new("src/a.rs")));
     assert!(summary.duration >= Duration::zero());
     assert!(m.generate_session_summary("nope").is_err());
 }
@@ -405,7 +424,12 @@ async fn share_unshare_round_trip_respects_roles() {
         include_context: false,
     };
     let share = m
-        .share(&s.id, perms.clone(), Some(Duration::hours(1)), &principal("a", "admin"))
+        .share(
+            &s.id,
+            perms.clone(),
+            Some(Duration::hours(1)),
+            &principal("a", "admin"),
+        )
         .await
         .unwrap();
     assert_eq!(share.session_id, s.id);
@@ -424,7 +448,8 @@ async fn share_unshare_round_trip_respects_roles() {
     ));
 
     assert!(matches!(
-        m.share("missing", perms.clone(), None, &principal("a", "admin")).await,
+        m.share("missing", perms.clone(), None, &principal("a", "admin"))
+            .await,
         Err(SessionError::NotFound(_))
     ));
     assert!(matches!(
@@ -437,7 +462,8 @@ async fn share_unshare_round_trip_respects_roles() {
 async fn created_sessions_are_persisted_and_reloaded_by_a_new_manager() {
     let (tmp, mut m) = stored_manager(5);
     let mut s = m.create_session("durable".into(), ctx()).unwrap();
-    s.history.push(Message::new(MessageRole::User, "remember me".into()));
+    s.history
+        .push(Message::new(MessageRole::User, "remember me".into()));
     m.update_session(s.clone()).unwrap();
     settle().await;
     assert!(tmp
@@ -464,8 +490,16 @@ async fn deleting_archives_the_persisted_file() {
     settle().await;
     m.delete_session(&s.id).unwrap();
     settle().await;
-    assert!(!tmp.path().join("sessions").join(format!("{}.json", s.id)).exists());
-    assert!(tmp.path().join("archive").join(format!("{}.json", s.id)).is_file());
+    assert!(!tmp
+        .path()
+        .join("sessions")
+        .join(format!("{}.json", s.id))
+        .exists());
+    assert!(tmp
+        .path()
+        .join("archive")
+        .join(format!("{}.json", s.id))
+        .is_file());
 }
 
 #[tokio::test]

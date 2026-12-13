@@ -51,7 +51,9 @@ fn estimates_count_tokens_characters_and_cost() {
     // 1M USD per 1M tokens: cost equals the token count
     assert!((est.estimated_cost.unwrap() - 2.0).abs() < 1e-9);
 
-    let none = e.estimate_tokens("hello world", Some("no-pricing")).unwrap();
+    let none = e
+        .estimate_tokens("hello world", Some("no-pricing"))
+        .unwrap();
     assert!(none.estimated_cost.is_none());
     let default_model = e.estimate_tokens("", None).unwrap();
     assert_eq!(default_model.tokens, 0);
@@ -71,7 +73,9 @@ fn gpt_prefixed_models_use_their_own_tokenizer_and_unknown_ones_fall_back() {
     let gpt4 = e.estimate_tokens("hello world", Some("gpt-4")).unwrap();
     let other = e.estimate_tokens("hello world", Some("claude-x")).unwrap();
     assert_eq!(gpt4.tokens, other.tokens);
-    let prefixed = e.estimate_tokens("hello world", Some("gpt-4-turbo-custom")).unwrap();
+    let prefixed = e
+        .estimate_tokens("hello world", Some("gpt-4-turbo-custom"))
+        .unwrap();
     assert_eq!(prefixed.tokens, gpt4.tokens);
 }
 
@@ -83,12 +87,20 @@ fn conversation_estimates_include_role_prefixes() {
         Message::new(MessageRole::Assistant, "world".into()),
     ];
     let est = e.estimate_conversation_tokens(&msgs, Some("m")).unwrap();
-    assert_eq!(est.characters, "user: hello\nassistant: world".chars().count());
+    assert_eq!(
+        est.characters,
+        "user: hello\nassistant: world".chars().count()
+    );
     let direct = e
         .estimate_tokens("user: hello\nassistant: world", Some("m"))
         .unwrap();
     assert_eq!(est.tokens, direct.tokens);
-    assert_eq!(e.estimate_conversation_tokens(&[], Some("m")).unwrap().tokens, 0);
+    assert_eq!(
+        e.estimate_conversation_tokens(&[], Some("m"))
+            .unwrap()
+            .tokens,
+        0
+    );
 }
 
 #[test]
@@ -101,7 +113,10 @@ fn limit_status_thresholds_are_75_and_90_percent() {
     assert_eq!(e.check_token_limits(899, "m"), TokenLimitStatus::Warning);
     assert_eq!(e.check_token_limits(900, "m"), TokenLimitStatus::Critical);
     assert_eq!(e.check_token_limits(5000, "m"), TokenLimitStatus::Critical);
-    assert_eq!(e.check_token_limits(1, "unpriced"), TokenLimitStatus::Unknown);
+    assert_eq!(
+        e.check_token_limits(1, "unpriced"),
+        TokenLimitStatus::Unknown
+    );
     assert!(e.get_pricing("m").is_some());
     assert!(e.get_pricing("unpriced").is_none());
 }
@@ -113,7 +128,12 @@ fn limit_status_has_distinct_colors_and_symbols() {
     assert_eq!(Warning.color(), "yellow");
     assert_eq!(Critical.color(), "red");
     assert_eq!(Unknown.color(), "gray");
-    let symbols = [Normal.symbol(), Warning.symbol(), Critical.symbol(), Unknown.symbol()];
+    let symbols = [
+        Normal.symbol(),
+        Warning.symbol(),
+        Critical.symbol(),
+        Unknown.symbol(),
+    ];
     for (i, a) in symbols.iter().enumerate() {
         for b in &symbols[i + 1..] {
             assert_ne!(a, b);
@@ -140,7 +160,11 @@ fn tracker_accumulates_tokens_and_cost_per_category() {
     assert_eq!(u.model, "m");
     assert_eq!(u.token_limit, 1000);
     let expected = 100.0 + 100.0 + 5.0 + 5.0 + 10.0;
-    assert!((u.estimated_cost - expected).abs() < 1e-6, "{}", u.estimated_cost);
+    assert!(
+        (u.estimated_cost - expected).abs() < 1e-6,
+        "{}",
+        u.estimated_cost
+    );
     assert!((t.usage_percentage() - 16.9).abs() < 1e-9);
 }
 
@@ -208,5 +232,8 @@ fn estimate_and_usage_types_serialize() {
     let v = serde_json::to_value(t.current_usage()).unwrap();
     assert_eq!(v["total_tokens"], 0);
     let p = serde_json::to_value(ModelPricing::default()).unwrap();
-    assert!(p.get("cache_read_per_1m").is_none(), "None fields are skipped");
+    assert!(
+        p.get("cache_read_per_1m").is_none(),
+        "None fields are skipped"
+    );
 }

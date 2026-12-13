@@ -77,7 +77,10 @@ async fn tool_call_goes_pending_running_completed() {
         name: "grep".into(),
     })
     .await;
-    assert!(matches!(p.tool_state("t1"), Some(ToolState::Pending { .. })));
+    assert!(matches!(
+        p.tool_state("t1"),
+        Some(ToolState::Pending { .. })
+    ));
 
     let r = p
         .process_event(StreamEvent::ToolCallInput {
@@ -92,7 +95,10 @@ async fn tool_call_goes_pending_running_completed() {
         }
         other => panic!("{other:?}"),
     }
-    assert!(matches!(p.tool_state("t1"), Some(ToolState::Running { .. })));
+    assert!(matches!(
+        p.tool_state("t1"),
+        Some(ToolState::Running { .. })
+    ));
 
     assert!(matches!(
         p.process_event(StreamEvent::ToolResult {
@@ -195,7 +201,10 @@ async fn three_identical_calls_in_a_row_trip_the_doom_loop_guard() {
     let mut p = processor();
     for i in 0..3 {
         let r = call(&mut p, &format!("t{i}"), r#"{"same":true}"#).await;
-        assert!(matches!(r, ProcessResult::ToolCallRequired { .. }), "call {i}");
+        assert!(
+            matches!(r, ProcessResult::ToolCallRequired { .. }),
+            "call {i}"
+        );
     }
     let r = call(&mut p, "t3", r#"{"same":true}"#).await;
     assert!(matches!(
@@ -224,7 +233,10 @@ fn doom_loop_needs_the_most_recent_calls_to_match() {
     p.record_tool_call("t", &other);
     p.record_tool_call("t", &same);
     p.record_tool_call("t", &same);
-    assert!(!p.is_doom_loop("t", &same), "an unrelated call breaks the run");
+    assert!(
+        !p.is_doom_loop("t", &same),
+        "an unrelated call breaks the run"
+    );
     p.record_tool_call("t", &same);
     assert!(p.is_doom_loop("t", &same));
     assert!(!p.is_doom_loop("other-tool", &same));
@@ -299,6 +311,7 @@ fn stream_events_use_kebab_case_tags() {
     })
     .unwrap();
     assert_eq!(v["reason"], "content-filter");
-    let back: StreamEvent = serde_json::from_value(json!({"type": "text-delta", "text": "x"})).unwrap();
+    let back: StreamEvent =
+        serde_json::from_value(json!({"type": "text-delta", "text": "x"})).unwrap();
     assert!(matches!(back, StreamEvent::TextDelta { text } if text == "x"));
 }

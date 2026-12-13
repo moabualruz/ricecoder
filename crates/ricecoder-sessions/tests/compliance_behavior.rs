@@ -122,7 +122,9 @@ async fn export_formats_use_matching_extensions_and_envelopes() {
         .await
         .unwrap();
     assert_eq!(csv.extension().unwrap(), "csv");
-    assert!(fs::read_to_string(&csv).unwrap().starts_with("field1,field2"));
+    assert!(fs::read_to_string(&csv)
+        .unwrap()
+        .starts_with("field1,field2"));
 
     let pdf = m
         .process_data_export(export_request("c", DataExportFormat::Pdf))
@@ -157,9 +159,15 @@ async fn export_without_audit_logger_still_succeeds() {
 async fn erasure_requires_data_types_or_erase_all() {
     let env = env();
     let m = manager(&env);
-    let err = m.process_data_erasure(erasure(vec![], false)).await.unwrap_err();
+    let err = m
+        .process_data_erasure(erasure(vec![], false))
+        .await
+        .unwrap_err();
     assert!(matches!(err, SessionError::Invalid(msg) if msg.contains("data types")));
-    assert!(audit_records(&env).await.is_empty(), "rejected requests are not logged");
+    assert!(
+        audit_records(&env).await.is_empty(),
+        "rejected requests are not logged"
+    );
 }
 
 #[tokio::test]
@@ -167,7 +175,10 @@ async fn erasure_requests_are_logged_with_reason_and_types() {
     let env = env();
     let m = manager(&env);
     let n = m
-        .process_data_erasure(erasure(vec![DataType::Sessions, DataType::AuditLogs], false))
+        .process_data_erasure(erasure(
+            vec![DataType::Sessions, DataType::AuditLogs],
+            false,
+        ))
         .await
         .unwrap();
     assert_eq!(n, 0);
@@ -175,7 +186,11 @@ async fn erasure_requests_are_logged_with_reason_and_types() {
     assert_eq!(n, 0);
     let n = m
         .process_data_erasure(erasure(
-            vec![DataType::SharingHistory, DataType::UserPreferences, DataType::All],
+            vec![
+                DataType::SharingHistory,
+                DataType::UserPreferences,
+                DataType::All,
+            ],
             false,
         ))
         .await
@@ -236,7 +251,10 @@ async fn retention_removes_expired_sessions_and_logs_a_warning() {
     );
     env.store.save(&old).await.unwrap();
     env.store.save(&fresh).await.unwrap();
-    backdate_days(&env.store.sessions_dir().join(format!("{}.json", old.id)), 40);
+    backdate_days(
+        &env.store.sessions_dir().join(format!("{}.json", old.id)),
+        40,
+    );
 
     let m = manager(&env).with_retention_policy(short_policy(30, true));
     assert_eq!(m.apply_retention_policies().await.unwrap(), 1);
@@ -263,13 +281,19 @@ async fn retention_is_a_no_op_when_auto_delete_is_off() {
         SessionContext::new("p".into(), "m".into(), SessionMode::Chat),
     );
     env.store.save(&s).await.unwrap();
-    backdate_days(&env.store.sessions_dir().join(format!("{}.json", s.id)), 400);
+    backdate_days(
+        &env.store.sessions_dir().join(format!("{}.json", s.id)),
+        400,
+    );
 
     let m = manager(&env).with_retention_policy(short_policy(30, false));
     assert_eq!(m.apply_retention_policies().await.unwrap(), 0);
     assert!(env.store.exists(&s.id));
     let records = audit_records(&env).await;
-    assert_eq!(records[0].metadata["compliance_event"]["alert_level"], "Info");
+    assert_eq!(
+        records[0].metadata["compliance_event"]["alert_level"],
+        "Info"
+    );
 }
 
 #[test]
@@ -281,11 +305,20 @@ fn consent_is_granted_by_default() {
 #[tokio::test]
 async fn privacy_report_embeds_policy_and_settings() {
     let env = env();
-    let report = manager(&env).generate_privacy_report("carol").await.unwrap();
+    let report = manager(&env)
+        .generate_privacy_report("carol")
+        .await
+        .unwrap();
     assert_eq!(report["user_id"], "carol");
     assert_eq!(report["compliance_status"], "compliant");
     assert_eq!(report["sessions_count"], 0);
-    assert_eq!(report["data_retention_policy"]["session_data_retention_days"], 2555);
-    assert_eq!(report["privacy_settings"]["enable_consent_management"], true);
+    assert_eq!(
+        report["data_retention_policy"]["session_data_retention_days"],
+        2555
+    );
+    assert_eq!(
+        report["privacy_settings"]["enable_consent_management"],
+        true
+    );
     assert!(report["last_activity"].is_string());
 }

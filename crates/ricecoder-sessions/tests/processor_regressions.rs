@@ -3,7 +3,12 @@
 use ricecoder_sessions::{ProcessResult, SessionProcessor, StreamEvent};
 use tokio_util::sync::CancellationToken;
 
-async fn start_and_input(p: &mut SessionProcessor, id: &str, name: &str, input: &str) -> ProcessResult {
+async fn start_and_input(
+    p: &mut SessionProcessor,
+    id: &str,
+    name: &str,
+    input: &str,
+) -> ProcessResult {
     p.process_event(StreamEvent::ToolCallStart {
         id: id.into(),
         name: name.into(),
