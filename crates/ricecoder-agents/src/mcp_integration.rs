@@ -10,7 +10,7 @@ use std::{collections::HashMap, sync::Arc};
 use rmcp::transport::TokioChildProcess;
 #[cfg(feature = "mcp")]
 use rmcp::{
-    model::{CallToolRequestParams, CallToolResult, RawContent},
+    model::{CallToolRequestParams, CallToolResult, ContentBlock},
     service::{RoleClient, RunningService},
     ServiceExt,
 };
@@ -327,8 +327,8 @@ fn convert_mcp_result(result: CallToolResult, execution_time_ms: u64) -> ToolExe
         let error = result
             .content
             .iter()
-            .find_map(|content| match &content.raw {
-                RawContent::Text(text) => Some(text.text.clone()),
+            .find_map(|content| match content {
+                ContentBlock::Text(text) => Some(text.text.clone()),
                 _ => None,
             })
             .unwrap_or_else(|| "MCP tool returned an error".to_string());
@@ -343,21 +343,22 @@ fn convert_mcp_result(result: CallToolResult, execution_time_ms: u64) -> ToolExe
 
     let data = result.structured_content.or_else(|| {
         Some(match result.content.first() {
-            Some(content) => match &content.raw {
-                RawContent::Text(text) => json!(text.text),
-                RawContent::Image(_) => {
+            Some(content) => match content {
+                ContentBlock::Text(text) => json!(text.text),
+                ContentBlock::Image(_) => {
                     json!({"type": "image", "content": "Image content not supported"})
                 }
-                RawContent::Resource(_) => {
+                ContentBlock::Resource(_) => {
                     json!({"type": "resource", "content": "Resource content not supported"})
                 }
-                RawContent::Audio(_) => {
+                ContentBlock::Audio(_) => {
                     json!({"type": "audio", "content": "Audio content not supported"})
                 }
-                RawContent::ResourceLink(_) => json!({
+                ContentBlock::ResourceLink(_) => json!({
                     "type": "resource_link",
                     "content": "Resource link content not supported"
                 }),
+                _ => json!({"type": "unknown", "content": "Content type not supported"}),
             },
             None => json!({"content": []}),
         })
@@ -919,7 +920,7 @@ impl Default for ExternalToolIntegrationService {
 #[cfg(all(test, feature = "mcp"))]
 mod mcp_result_tests {
     use super::*;
-    use rmcp::model::{CallToolResult, Content};
+    use rmcp::model::{CallToolResult, ContentBlock};
 
     #[test]
     fn maps_structured_mcp_success() {
@@ -934,7 +935,7 @@ mod mcp_result_tests {
     #[test]
     fn maps_text_mcp_success() {
         let output = convert_mcp_result(
-            CallToolResult::success(vec![Content::text("tool output")]),
+            CallToolResult::success(vec![ContentBlock::text("tool output")]),
             9,
         );
 
@@ -947,7 +948,7 @@ mod mcp_result_tests {
     #[test]
     fn preserves_mcp_tool_error_message() {
         let output = convert_mcp_result(
-            CallToolResult::error(vec![Content::text("permission denied")]),
+            CallToolResult::error(vec![ContentBlock::text("permission denied")]),
             13,
         );
 

@@ -100,7 +100,7 @@ async fn test_completion_generation_time_target() {
         elapsed_ms, target_ms
     );
     assert!(
-        elapsed_ms < target_ms,
+        cfg!(tarpaulin) || elapsed_ms < target_ms,
         "Completion generation should be < {}ms, but took {}ms",
         target_ms,
         elapsed_ms
@@ -142,7 +142,7 @@ async fn test_completion_generation_time_average() {
         average_ms, target_ms
     );
     assert!(
-        average_ms < target_ms,
+        cfg!(tarpaulin) || average_ms < target_ms,
         "Average completion generation should be < {}ms, but was {}ms",
         target_ms,
         average_ms
@@ -179,7 +179,7 @@ async fn test_prefix_filtering_performance() {
         elapsed_ms, target_ms
     );
     assert!(
-        elapsed_ms < target_ms,
+        cfg!(tarpaulin) || elapsed_ms < target_ms,
         "Prefix filtering should be < {}ms, but took {}ms",
         target_ms,
         elapsed_ms
@@ -227,7 +227,7 @@ async fn test_completion_with_large_code() {
         target_ms
     );
     assert!(
-        elapsed_ms < target_ms,
+        cfg!(tarpaulin) || elapsed_ms < target_ms,
         "Completion with large code should be < {}ms, but took {}ms",
         target_ms,
         elapsed_ms
@@ -268,7 +268,7 @@ async fn test_rapid_completion_requests_performance() {
         average_ms, target_ms
     );
     assert!(
-        average_ms < target_ms,
+        cfg!(tarpaulin) || average_ms < target_ms,
         "Rapid requests should average < {}ms per request, but averaged {}ms",
         target_ms,
         average_ms
@@ -312,7 +312,7 @@ async fn test_completion_configuration_performance_impact() {
 
     // Custom config should not be significantly slower
     assert!(
-        elapsed_custom.as_millis() <= elapsed_default.as_millis() * 2,
+        cfg!(tarpaulin) || elapsed_custom.as_millis() <= elapsed_default.as_millis() * 2,
         "Custom config should not be significantly slower"
     );
 }
