@@ -188,15 +188,29 @@ fn emit_index_stats(
     Ok(())
 }
 
+// The index writer's background threads create and delete segment files while this walks the
+// directory, so a file that vanishes mid-walk is skipped instead of failing the whole measurement.
 fn directory_size(path: &Path) -> io::Result<u64> {
     let mut size: u64 = 0;
     for entry in WalkDir::new(path) {
-        let entry = entry?;
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(err) if is_not_found(err.io_error()) => continue,
+            Err(err) => return Err(err.into()),
+        };
         if entry.file_type().is_file() {
-            size = size.saturating_add(entry.metadata()?.len());
+            match entry.metadata() {
+                Ok(metadata) => size = size.saturating_add(metadata.len()),
+                Err(err) if is_not_found(err.io_error()) => continue,
+                Err(err) => return Err(err.into()),
+            }
         }
     }
     Ok(size)
+}
+
+fn is_not_found(err: Option<&io::Error>) -> bool {
+    err.is_some_and(|err| err.kind() == io::ErrorKind::NotFound)
 }
 
 #[cfg(test)]
@@ -208,6 +222,24 @@ mod tests {
     use crate::vector::observability::VectorTelemetry;
     use crate::{chunking::ChunkProducer, lexical::Bm25IndexBuilder};
     use std::sync::Arc;
+
+    #[test]
+    fn directory_size_sums_nested_files() {
+        let dir = tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("a/b")).unwrap();
+        std::fs::write(dir.path().join("top"), [0u8; 10]).unwrap();
+        std::fs::write(dir.path().join("a/b/deep"), [0u8; 32]).unwrap();
+        assert_eq!(directory_size(dir.path()).unwrap(), 42);
+    }
+
+    // A path that is gone yields the same NotFound walk error as a segment file the index writer
+    // deletes mid-walk; that must not fail the measurement (and drop the index metrics).
+    #[test]
+    fn directory_size_skips_entries_that_vanished() {
+        let dir = tempdir().unwrap();
+        let gone = dir.path().join("deleted-segment");
+        assert_eq!(directory_size(&gone).unwrap(), 0);
+    }
 
     #[tokio::test]
     async fn streams_and_indexes_repository() {
