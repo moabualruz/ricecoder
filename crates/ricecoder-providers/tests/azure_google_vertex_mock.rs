@@ -295,3 +295,35 @@ async fn vertex_errors_and_unsupported() {
     let dead = GcpVertexProvider::new("p".into(), "l".into(), "t".into(), vec![]).unwrap().with_endpoint("http://127.0.0.1:1/");
     assert!(matches!(dead.chat(request("gemini-1")).await.unwrap_err(), ProviderError::NetworkError(_)));
 }
+
+// Real Google APIs answer in camelCase (finishReason, usageMetadata, ...).
+
+#[tokio::test]
+async fn google_parses_camel_case_response_fields() {
+    let mut server = Server::new_async().await;
+    server
+        .mock("POST", Matcher::Any)
+        .with_body(json!({
+            "candidates": [{"content": {"role": "model", "parts": [{"text": "x"}]}, "finishReason": "MAX_TOKENS"}],
+            "usageMetadata": {"promptTokenCount": 3, "candidatesTokenCount": 4, "totalTokenCount": 7}
+        }).to_string())
+        .create_async()
+        .await;
+    let r = google(&server).chat(request("gem")).await.unwrap();
+    assert_eq!(r.finish_reason, FinishReason::Length);
+    assert_eq!((r.usage.prompt_tokens, r.usage.completion_tokens, r.usage.total_tokens), (3, 4, 7));
+}
+
+#[tokio::test]
+async fn vertex_parses_camel_case_finish_reason() {
+    let mut server = Server::new_async().await;
+    server
+        .mock("POST", Matcher::Any)
+        .with_body(json!({
+            "candidates": [{"content": {"role": "model", "parts": [{"text": "x"}]}, "finishReason": "MAX_TOKENS"}]
+        }).to_string())
+        .create_async()
+        .await;
+    let r = vertex(&server).chat(request("gemini-pro")).await.unwrap();
+    assert_eq!(r.finish_reason, FinishReason::Length);
+}

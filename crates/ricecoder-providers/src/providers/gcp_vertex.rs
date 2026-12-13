@@ -302,5 +302,6 @@ struct GeminiGenerateResponse {
 #[derive(Deserialize)]
 struct GeminiCandidate {
     content: Option<GeminiContent>,
+    #[serde(alias = "finishReason")]
     finish_reason: Option<String>,
 }
