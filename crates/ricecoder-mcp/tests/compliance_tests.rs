@@ -304,3 +304,26 @@ async fn monitoring_report_aggregates_and_assesses_health() {
         .await;
     assert!(mon.generate_monitoring_report(start, end).await.is_err());
 }
+
+#[tokio::test]
+async fn report_excludes_violations_after_the_period_end() {
+    let (m, _s) = monitor();
+    violate(
+        &m,
+        ComplianceReportType::Gdpr,
+        ViolationSeverity::Critical,
+        "now",
+    )
+    .await;
+    let r = m
+        .generate_report(
+            ComplianceReportType::Gdpr,
+            Utc::now() - Duration::days(2),
+            Utc::now() - Duration::days(1),
+        )
+        .await
+        .unwrap();
+    assert_eq!(r.total_violations, 0);
+    assert!(r.violations.is_empty());
+    assert!(matches!(r.compliance_status, ComplianceStatus::Compliant));
+}
