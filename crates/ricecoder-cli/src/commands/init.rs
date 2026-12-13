@@ -341,3 +341,116 @@ For more information, see: https://github.com/moabualruz/ricecoder/wiki
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use tempfile::TempDir;
+
+    use super::*;
+
+    fn path_of(dir: &TempDir) -> String {
+        dir.path().to_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn builder_sets_fields() {
+        let c = InitCommand::new(Some("p".into()))
+            .with_interactive(true)
+            .with_provider("openai".into())
+            .with_model(Some("gpt".into()))
+            .with_force(true);
+        assert_eq!(c.project_path.as_deref(), Some("p"));
+        assert!(c.interactive && c.force);
+        assert_eq!(c.provider, "openai");
+        assert_eq!(c.model.as_deref(), Some("gpt"));
+        let d = InitCommand::new(None);
+        assert_eq!(d.provider, "zen");
+        assert!(!d.interactive && !d.force && d.model.is_none());
+    }
+
+    #[tokio::test]
+    async fn creates_project_files_with_defaults() {
+        let dir = TempDir::new().unwrap();
+        InitCommand::new(Some(path_of(&dir)))
+            .execute()
+            .await
+            .unwrap();
+        let cfg = std::fs::read_to_string(dir.path().join(".agent/ricecoder.toml")).unwrap();
+        assert!(cfg.contains("name = \"My Project\""));
+        assert!(cfg.contains("default = \"zen\""));
+        assert!(!cfg.contains("model ="));
+        assert!(dir.path().join(".agent/example-spec.md").is_file());
+        let readme = std::fs::read_to_string(dir.path().join("README.md")).unwrap();
+        assert!(readme.starts_with("# My Project"));
+    }
+
+    #[tokio::test]
+    async fn provider_and_model_flags_reach_config() {
+        let dir = TempDir::new().unwrap();
+        InitCommand::new(Some(path_of(&dir)))
+            .with_provider("anthropic".into())
+            .with_model(Some("claude-x".into()))
+            .execute()
+            .await
+            .unwrap();
+        let cfg = std::fs::read_to_string(dir.path().join(".agent/ricecoder.toml")).unwrap();
+        assert!(cfg.contains("default = \"anthropic\""));
+        assert!(cfg.contains("model = \"claude-x\""));
+    }
+
+    #[tokio::test]
+    async fn existing_config_is_kept_unless_forced() {
+        let dir = TempDir::new().unwrap();
+        let cfg_path = dir.path().join(".agent/ricecoder.toml");
+        std::fs::create_dir_all(cfg_path.parent().unwrap()).unwrap();
+        std::fs::write(&cfg_path, "custom").unwrap();
+
+        InitCommand::new(Some(path_of(&dir)))
+            .execute()
+            .await
+            .unwrap();
+        assert_eq!(std::fs::read_to_string(&cfg_path).unwrap(), "custom");
+
+        InitCommand::new(Some(path_of(&dir)))
+            .with_force(true)
+            .execute()
+            .await
+            .unwrap();
+        assert!(std::fs::read_to_string(&cfg_path)
+            .unwrap()
+            .contains("[project]"));
+    }
+
+    #[tokio::test]
+    async fn interactive_without_tty_falls_back_to_defaults() {
+        if atty::is(atty::Stream::Stdin) {
+            return;
+        }
+        let dir = TempDir::new().unwrap();
+        InitCommand::new(Some(path_of(&dir)))
+            .with_interactive(true)
+            .execute()
+            .await
+            .unwrap();
+        assert!(dir.path().join(".agent/ricecoder.toml").is_file());
+    }
+
+    #[tokio::test]
+    async fn unwritable_target_returns_io_error() {
+        let dir = TempDir::new().unwrap();
+        let file = dir.path().join("afile");
+        std::fs::write(&file, "x").unwrap();
+        let err = InitCommand::new(Some(file.to_str().unwrap().into()))
+            .execute()
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CliError::Io(_)));
+    }
+
+    #[test]
+    fn welcome_and_guide_do_not_panic() {
+        let c = InitCommand::new(None);
+        c.show_welcome();
+        c.show_getting_started("some/dir");
+    }
+}
