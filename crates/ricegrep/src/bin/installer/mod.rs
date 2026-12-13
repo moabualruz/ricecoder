@@ -163,6 +163,9 @@ pub async fn run_install(args: InstallArgs) -> Result<()> {
                 String::new()
             };
             if !existing.contains("[mcp.servers.ricegrep]") {
+                if let Some(parent) = config_file.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
                 let new_content = existing + content;
                 std::fs::write(&config_file, new_content)?;
                 println!("Updated config at {}", config_file.display());
@@ -236,7 +239,7 @@ pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
         }
         "factory-droid" => {
             let config_file = config_root.join(".factory/settings.json");
-            remove_from_json_file(&config_file, "mcp.ricegrep")?;
+            remove_from_json_file(&config_file, "mcpServers.ricegrep")?;
             println!("Updated config at {}", config_file.display());
             println!("Uninstallation complete for {}", args.assistant);
             return Ok(());
@@ -247,3 +250,7 @@ pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../cov/installer_regression_tests.rs"]
+mod regression_tests;
