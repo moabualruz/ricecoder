@@ -56,6 +56,7 @@ pub struct FileStorage {
     base_path: std::path::PathBuf,
     retention_policy: RetentionPolicy,
     stats: std::sync::Mutex<StorageStats>,
+    io_lock: tokio::sync::Mutex<()>,
 }
 
 impl FileStorage {
@@ -80,6 +81,7 @@ impl FileStorage {
             base_path,
             retention_policy,
             stats: std::sync::Mutex::new(stats),
+            io_lock: tokio::sync::Mutex::new(()),
         })
     }
 
@@ -87,6 +89,59 @@ impl FileStorage {
     fn get_file_path(&self, date: &DateTime<Utc>) -> std::path::PathBuf {
         let date_str = date.format("%Y-%m-%d").to_string();
         self.base_path.join(format!("activity-{}.log", date_str))
+    }
+
+    /// List activity log files in the storage directory with the date in their name
+    fn log_files(&self) -> ActivityLogResult<Vec<(std::path::PathBuf, chrono::NaiveDate)>> {
+        let mut files = Vec::new();
+        for entry in std::fs::read_dir(&self.base_path)?.flatten() {
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            let Some(date_str) = name
+                .strip_prefix("activity-")
+                .and_then(|n| n.strip_suffix(".log"))
+            else {
+                continue;
+            };
+            if let Ok(date) = chrono::NaiveDate::parse_from_str(date_str, "%Y-%m-%d") {
+                files.push((entry.path(), date));
+            }
+        }
+        files.sort();
+        Ok(files)
+    }
+
+    /// Rewrite a log file keeping only events for which `keep` returns true.
+    ///
+    /// Lines that are not valid events are preserved. The file is replaced
+    /// atomically, or deleted when nothing remains. Returns the removed events.
+    async fn rewrite_file(
+        path: &std::path::Path,
+        keep: impl Fn(&ActivityEvent) -> bool,
+    ) -> ActivityLogResult<Vec<ActivityEvent>> {
+        let content = tokio::fs::read_to_string(path).await?;
+        let mut kept = String::new();
+        let mut removed = Vec::new();
+        for line in content.lines() {
+            match serde_json::from_str::<ActivityEvent>(line) {
+                Ok(event) if !keep(&event) => removed.push(event),
+                _ => {
+                    kept.push_str(line);
+                    kept.push('\n');
+                }
+            }
+        }
+        if removed.is_empty() {
+            return Ok(removed);
+        }
+        if kept.trim().is_empty() {
+            tokio::fs::remove_file(path).await?;
+        } else {
+            let tmp = path.with_extension("log.tmp");
+            tokio::fs::write(&tmp, kept).await?;
+            tokio::fs::rename(&tmp, path).await?;
+        }
+        Ok(removed)
     }
 
     /// Update storage statistics
@@ -114,8 +169,13 @@ impl FileStorage {
                 .map(|s| s.len() as u64)
                 .unwrap_or(100);
         } else {
-            // Removal logic would go here
             stats.total_events = stats.total_events.saturating_sub(1);
+            if let Some(count) = stats.events_by_category.get_mut(&event.category) {
+                *count = count.saturating_sub(1);
+            }
+            if let Some(count) = stats.events_by_level.get_mut(&event.level) {
+                *count = count.saturating_sub(1);
+            }
         }
     }
 }
@@ -127,6 +187,7 @@ impl LogStorage for FileStorage {
 
         // Serialize event
         let json_line = serde_json::to_string(event)? + "\n";
+        let _guard = self.io_lock.lock().await;
 
         // Append to file
         tokio::fs::OpenOptions::new()
@@ -179,40 +240,58 @@ impl LogStorage for FileStorage {
     }
 
     async fn delete_events(&self, filter: &EventFilter) -> ActivityLogResult<u64> {
-        // Simplified implementation - in practice, you'd need to rewrite files
-        // For now, just return 0 (no deletion implemented)
-        let _ = filter;
-        Ok(0)
+        let _guard = self.io_lock.lock().await;
+        let mut deleted = 0u64;
+        for (path, _) in self.log_files()? {
+            let removed = Self::rewrite_file(&path, |event| !filter.matches(event)).await?;
+            deleted += removed.len() as u64;
+            for event in &removed {
+                self.update_stats(event, false);
+            }
+        }
+        Ok(deleted)
     }
 
     async fn maintenance(&self) -> ActivityLogResult<()> {
-        let cutoff_date = Utc::now() - Duration::days(self.retention_policy.max_age_days as i64);
+        let _guard = self.io_lock.lock().await;
+        let now = Utc::now();
+        let cutoff = (now - Duration::days(self.retention_policy.max_age_days as i64)).date_naive();
+        let extended_cutoff = (now
+            - Duration::days(
+                self.retention_policy
+                    .extended_retention_days
+                    .max(self.retention_policy.max_age_days) as i64,
+            ))
+        .date_naive();
+        let extended = &self.retention_policy.extended_retention_categories;
 
-        // Remove old files
-        let mut removed_files = 0;
-        if let Ok(entries) = std::fs::read_dir(&self.base_path) {
-            for entry in entries.flatten() {
-                if let Ok(metadata) = entry.metadata() {
-                    if metadata.modified().is_ok() {
-                        // This is a simplified check - you'd need proper date parsing from filenames
-                        if let Some(filename) = entry.file_name().to_str() {
-                            if filename.starts_with("activity-") && filename.ends_with(".log") {
-                                // Check if file is older than retention period
-                                // (This is a placeholder - real implementation would parse dates)
-                                let _ = cutoff_date;
-                                removed_files += 1;
-                            }
-                        }
-                    }
-                }
+        let mut removed_events = 0u64;
+        let mut removed_files = 0u64;
+        for (path, date) in self.log_files()? {
+            if date >= cutoff {
+                continue;
+            }
+            let removed = if date < extended_cutoff {
+                Self::rewrite_file(&path, |_| false).await?
+            } else {
+                Self::rewrite_file(&path, |event| extended.contains(&event.category)).await?
+            };
+            removed_events += removed.len() as u64;
+            if !path.exists() {
+                removed_files += 1;
+            }
+            for event in &removed {
+                self.update_stats(event, false);
             }
         }
 
-        // Update maintenance timestamp
-        let mut stats = self.stats.lock().unwrap();
-        stats.last_maintenance = Some(Utc::now());
+        self.stats.lock().unwrap().last_maintenance = Some(now);
 
-        tracing::info!("Maintenance completed: {} old files removed", removed_files);
+        tracing::info!(
+            "Maintenance completed: {} files removed, {} events expired",
+            removed_files,
+            removed_events
+        );
         Ok(())
     }
 }
@@ -282,5 +361,153 @@ impl Default for RetentionPolicy {
             compress_old_logs: true,
             archive_destination: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::TimeZone;
+
+    use super::*;
+    use crate::events::{EventCategory, LogLevel};
+
+    fn event_at(timestamp: DateTime<Utc>, category: EventCategory, actor: &str) -> ActivityEvent {
+        let mut event = ActivityEvent::new(
+            LogLevel::Info,
+            category,
+            "act".to_string(),
+            actor.to_string(),
+            "res".to_string(),
+        );
+        event.timestamp = timestamp;
+        event
+    }
+
+    fn policy(max_age_days: u32, extended_days: u32) -> RetentionPolicy {
+        RetentionPolicy {
+            max_age_days,
+            extended_retention_categories: vec![EventCategory::Security],
+            extended_retention_days: extended_days,
+            ..RetentionPolicy::default()
+        }
+    }
+
+    fn log_files(dir: &std::path::Path) -> Vec<String> {
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[tokio::test]
+    async fn delete_events_removes_matching_events_and_reports_count() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = FileStorage::new(dir.path().to_path_buf(), policy(30, 365)).unwrap();
+        let now = Utc::now();
+        storage
+            .store_event(&event_at(now, EventCategory::System, "alice"))
+            .await
+            .unwrap();
+        storage
+            .store_event(&event_at(now, EventCategory::System, "alice"))
+            .await
+            .unwrap();
+        storage
+            .store_event(&event_at(now, EventCategory::System, "bob"))
+            .await
+            .unwrap();
+        // Older than the 7 day retrieval window: delete must still reach it.
+        storage
+            .store_event(&event_at(
+                now - Duration::days(20),
+                EventCategory::System,
+                "alice",
+            ))
+            .await
+            .unwrap();
+
+        let filter = EventFilter::new().with_actor("alice".to_string());
+        let deleted = storage.delete_events(&filter).await.unwrap();
+        assert_eq!(deleted, 3);
+
+        let remaining = storage
+            .retrieve_events(&EventFilter::new().with_limit(100))
+            .await
+            .unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].actor, "bob");
+        assert_eq!(storage.stats.lock().unwrap().total_events, 1);
+    }
+
+    #[tokio::test]
+    async fn delete_events_removes_file_when_it_becomes_empty() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = FileStorage::new(dir.path().to_path_buf(), policy(30, 365)).unwrap();
+        storage
+            .store_event(&event_at(Utc::now(), EventCategory::System, "alice"))
+            .await
+            .unwrap();
+        let deleted = storage.delete_events(&EventFilter::new()).await.unwrap();
+        assert_eq!(deleted, 1);
+        assert!(log_files(dir.path()).is_empty());
+    }
+
+    #[tokio::test]
+    async fn maintenance_removes_files_past_retention_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = FileStorage::new(dir.path().to_path_buf(), policy(30, 365)).unwrap();
+        let now = Utc::now();
+        let old = now - Duration::days(60);
+        storage
+            .store_event(&event_at(old, EventCategory::System, "a"))
+            .await
+            .unwrap();
+        storage
+            .store_event(&event_at(now, EventCategory::System, "a"))
+            .await
+            .unwrap();
+        std::fs::write(dir.path().join("notes.txt"), "keep").unwrap();
+
+        storage.maintenance().await.unwrap();
+
+        let names = log_files(dir.path());
+        assert_eq!(names.len(), 2, "{names:?}");
+        assert!(names.contains(&"notes.txt".to_string()));
+        assert!(!names.contains(&format!("activity-{}.log", old.format("%Y-%m-%d"))));
+        assert!(storage.stats.lock().unwrap().last_maintenance.is_some());
+    }
+
+    #[tokio::test]
+    async fn maintenance_keeps_extended_retention_categories_longer() {
+        let dir = tempfile::tempdir().unwrap();
+        let storage = FileStorage::new(dir.path().to_path_buf(), policy(30, 365)).unwrap();
+        let old = Utc::now() - Duration::days(60);
+        storage
+            .store_event(&event_at(old, EventCategory::System, "sys"))
+            .await
+            .unwrap();
+        storage
+            .store_event(&event_at(old, EventCategory::Security, "sec"))
+            .await
+            .unwrap();
+        let ancient = Utc.with_ymd_and_hms(2000, 1, 1, 0, 0, 0).unwrap();
+        storage
+            .store_event(&event_at(ancient, EventCategory::Security, "sec"))
+            .await
+            .unwrap();
+
+        storage.maintenance().await.unwrap();
+
+        let content = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|e| std::fs::read_to_string(e.path()).unwrap())
+            .collect::<String>();
+        assert!(content.contains("\"sec\""));
+        assert!(!content.contains("\"sys\""));
+        assert_eq!(log_files(dir.path()).len(), 1);
     }
 }
