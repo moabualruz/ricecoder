@@ -154,11 +154,9 @@ impl TraversalUtils {
             .unwrap_or(0)
     }
 
-    /// Extract text from a range of nodes
+    /// Concatenate the text of the given nodes in the order provided
     pub fn extract_text(nodes: &[&ASTNode]) -> String {
-        let mut texts: Vec<&str> = nodes.iter().map(|node| node.text.as_str()).collect();
-        texts.sort_by_key(|text| text.as_ptr()); // Sort by memory address for consistent ordering
-        texts.join("")
+        nodes.iter().map(|node| node.text.as_str()).collect()
     }
 
     fn collect_nodes<'a, F>(node: &'a ASTNode, predicate: &F, result: &mut Vec<&'a ASTNode>)
@@ -410,5 +408,37 @@ impl std::fmt::Display for TreeAnalysisStats {
             self.average_branch_factor
         )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(text: &str) -> ASTNode {
+        ASTNode::new(
+            NodeType::Program,
+            Range::point(Position::new(0, 0)),
+            text.to_string(),
+        )
+    }
+
+    #[test]
+    fn extract_text_keeps_node_order() {
+        let nodes: Vec<ASTNode> = ["a", "b", "c", "d", "e", "f", "g", "h"]
+            .iter()
+            .map(|t| node(t))
+            .collect();
+
+        let forward: Vec<&ASTNode> = nodes.iter().collect();
+        let reversed: Vec<&ASTNode> = nodes.iter().rev().collect();
+
+        assert_eq!(TraversalUtils::extract_text(&forward), "abcdefgh");
+        assert_eq!(TraversalUtils::extract_text(&reversed), "hgfedcba");
+    }
+
+    #[test]
+    fn extract_text_of_empty_slice_is_empty() {
+        assert_eq!(TraversalUtils::extract_text(&[]), "");
     }
 }
