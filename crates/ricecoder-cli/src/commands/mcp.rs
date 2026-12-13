@@ -60,12 +60,22 @@ pub struct McpServerConfig {
 /// MCP command handler
 pub struct McpCommand {
     action: McpAction,
+    config_dir: Option<std::path::PathBuf>,
 }
 
 impl McpCommand {
     /// Create a new MCP command
     pub fn new(action: McpAction) -> Self {
-        Self { action }
+        Self {
+            action,
+            config_dir: None,
+        }
+    }
+
+    /// Store server configuration under `dir` instead of `~/.ricecoder/mcp`
+    pub fn with_config_dir(mut self, dir: impl Into<std::path::PathBuf>) -> Self {
+        self.config_dir = Some(dir.into());
+        self
     }
 
     /// Get the MCP configuration directory
@@ -83,14 +93,13 @@ impl McpCommand {
     }
 
     /// Get the MCP servers configuration file
-    fn servers_config_file() -> CliResult<std::path::PathBuf> {
-        let config_dir = Self::mcp_config_dir()?;
-        Ok(config_dir.join("servers.json"))
+    fn servers_config_file(dir: &std::path::Path) -> std::path::PathBuf {
+        dir.join("servers.json")
     }
 
     /// Load MCP server configurations
-    fn load_servers() -> CliResult<HashMap<String, McpServerConfig>> {
-        let config_file = Self::servers_config_file()?;
+    fn load_servers(dir: &std::path::Path) -> CliResult<HashMap<String, McpServerConfig>> {
+        let config_file = Self::servers_config_file(dir);
 
         if !config_file.exists() {
             return Ok(HashMap::new());
@@ -112,8 +121,11 @@ impl McpCommand {
     }
 
     /// Save MCP server configurations
-    fn save_servers(servers: &HashMap<String, McpServerConfig>) -> CliResult<()> {
-        let config_file = Self::servers_config_file()?;
+    fn save_servers(
+        dir: &std::path::Path,
+        servers: &HashMap<String, McpServerConfig>,
+    ) -> CliResult<()> {
+        let config_file = Self::servers_config_file(dir);
 
         let content = serde_json::to_string_pretty(servers).map_err(|e| {
             CliError::Internal(format!("Failed to serialize MCP servers config: {}", e))
@@ -130,30 +142,43 @@ impl McpCommand {
 #[async_trait::async_trait]
 impl Command for McpCommand {
     async fn execute(&self) -> CliResult<()> {
+        let owned_dir;
+        let dir: &std::path::Path = match &self.config_dir {
+            Some(d) => {
+                std::fs::create_dir_all(d).map_err(|e| {
+                    CliError::Internal(format!("Failed to create MCP config directory: {}", e))
+                })?;
+                d
+            }
+            None => {
+                owned_dir = Self::mcp_config_dir()?;
+                &owned_dir
+            }
+        };
         match &self.action {
-            McpAction::List => list_servers(),
+            McpAction::List => list_servers(dir),
             McpAction::Add {
                 name,
                 command,
                 args,
-            } => add_server(name, command, args.clone()),
-            McpAction::Remove { name } => remove_server(name),
-            McpAction::Info { name } => show_server_info(name),
-            McpAction::Test { name } => test_server(name),
-            McpAction::Tools => list_tools(),
+            } => add_server(dir, name, command, args.clone()),
+            McpAction::Remove { name } => remove_server(dir, name),
+            McpAction::Info { name } => show_server_info(dir, name),
+            McpAction::Test { name } => test_server(dir, name),
+            McpAction::Tools => list_tools(dir),
             McpAction::Execute {
                 server,
                 tool,
                 parameters,
-            } => execute_tool(server, tool, parameters),
-            McpAction::Status => show_status(),
+            } => execute_tool(dir, server, tool, parameters),
+            McpAction::Status => show_status(dir),
         }
     }
 }
 
 /// List all configured MCP servers
-fn list_servers() -> CliResult<()> {
-    let servers = McpCommand::load_servers()?;
+fn list_servers(dir: &std::path::Path) -> CliResult<()> {
+    let servers = McpCommand::load_servers(dir)?;
 
     if servers.is_empty() {
         println!("No MCP servers configured.");
@@ -187,8 +212,13 @@ fn list_servers() -> CliResult<()> {
 }
 
 /// Add a new MCP server
-fn add_server(name: &str, command: &str, args: Vec<String>) -> CliResult<()> {
-    let mut servers = McpCommand::load_servers()?;
+fn add_server(
+    dir: &std::path::Path,
+    name: &str,
+    command: &str,
+    args: Vec<String>,
+) -> CliResult<()> {
+    let mut servers = McpCommand::load_servers(dir)?;
 
     if servers.contains_key(name) {
         return Err(CliError::Internal(format!(
@@ -207,7 +237,7 @@ fn add_server(name: &str, command: &str, args: Vec<String>) -> CliResult<()> {
     };
 
     servers.insert(name.to_string(), server);
-    McpCommand::save_servers(&servers)?;
+    McpCommand::save_servers(dir, &servers)?;
 
     println!("Added MCP server: {}", name);
     println!("  Command: {}", command);
@@ -217,8 +247,8 @@ fn add_server(name: &str, command: &str, args: Vec<String>) -> CliResult<()> {
 }
 
 /// Remove an MCP server
-fn remove_server(name: &str) -> CliResult<()> {
-    let mut servers = McpCommand::load_servers()?;
+fn remove_server(dir: &std::path::Path, name: &str) -> CliResult<()> {
+    let mut servers = McpCommand::load_servers(dir)?;
 
     if !servers.contains_key(name) {
         return Err(CliError::Internal(format!(
@@ -228,15 +258,15 @@ fn remove_server(name: &str) -> CliResult<()> {
     }
 
     servers.remove(name);
-    McpCommand::save_servers(&servers)?;
+    McpCommand::save_servers(dir, &servers)?;
 
     println!("Removed MCP server: {}", name);
     Ok(())
 }
 
 /// Show MCP server information
-fn show_server_info(name: &str) -> CliResult<()> {
-    let servers = McpCommand::load_servers()?;
+fn show_server_info(dir: &std::path::Path, name: &str) -> CliResult<()> {
+    let servers = McpCommand::load_servers(dir)?;
 
     let server = servers
         .get(name)
@@ -265,8 +295,8 @@ fn show_server_info(name: &str) -> CliResult<()> {
 }
 
 /// Test MCP server connection
-fn test_server(name: &str) -> CliResult<()> {
-    let mut servers = McpCommand::load_servers()?;
+fn test_server(dir: &std::path::Path, name: &str) -> CliResult<()> {
+    let mut servers = McpCommand::load_servers(dir)?;
 
     let server = servers
         .get_mut(name)
@@ -290,7 +320,7 @@ fn test_server(name: &str) -> CliResult<()> {
         "unhealthy".to_string()
     };
 
-    McpCommand::save_servers(&servers)?;
+    McpCommand::save_servers(dir, &servers)?;
 
     if is_healthy {
         println!("✅ Server '{}' is healthy", name);
@@ -321,8 +351,8 @@ fn simulate_health_check(_command: &str, _args: &[String]) -> bool {
 }
 
 /// List available tools from all MCP servers
-fn list_tools() -> CliResult<()> {
-    let servers = McpCommand::load_servers()?;
+fn list_tools(dir: &std::path::Path) -> CliResult<()> {
+    let servers = McpCommand::load_servers(dir)?;
 
     if servers.is_empty() {
         println!("No MCP servers configured.");
@@ -381,8 +411,13 @@ fn get_mock_tools_for_server(server_name: &str) -> Vec<String> {
 }
 
 /// Execute a tool from an MCP server
-fn execute_tool(server: &str, tool: &str, parameters: &serde_json::Value) -> CliResult<()> {
-    let servers = McpCommand::load_servers()?;
+fn execute_tool(
+    dir: &std::path::Path,
+    server: &str,
+    tool: &str,
+    parameters: &serde_json::Value,
+) -> CliResult<()> {
+    let servers = McpCommand::load_servers(dir)?;
 
     let server_config = servers
         .get(server)
@@ -454,8 +489,8 @@ fn simulate_tool_execution(
 }
 
 /// Show MCP status and health
-fn show_status() -> CliResult<()> {
-    let servers = McpCommand::load_servers()?;
+fn show_status(dir: &std::path::Path) -> CliResult<()> {
+    let servers = McpCommand::load_servers(dir)?;
 
     println!("MCP Status");
     println!("==========");
@@ -510,4 +545,238 @@ fn show_status() -> CliResult<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+    use tempfile::TempDir;
+
+    use super::*;
+
+    fn cmd(dir: &TempDir, action: McpAction) -> McpCommand {
+        McpCommand::new(action).with_config_dir(dir.path())
+    }
+
+    fn add(name: &str, args: &[&str]) -> McpAction {
+        McpAction::Add {
+            name: name.to_string(),
+            command: "npx".to_string(),
+            args: args.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[tokio::test]
+    async fn list_on_empty_dir_succeeds_and_creates_nothing_to_load() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, McpAction::List).execute().await.unwrap();
+        assert!(McpCommand::load_servers(dir.path()).unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn add_persists_server_with_defaults() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, add("fs", &["-y", "server"]))
+            .execute()
+            .await
+            .unwrap();
+        let servers = McpCommand::load_servers(dir.path()).unwrap();
+        let s = &servers["fs"];
+        assert_eq!(s.name, "fs");
+        assert_eq!(s.command, "npx");
+        assert_eq!(s.args, vec!["-y", "server"]);
+        assert!(s.enabled);
+        assert_eq!(s.health_status, "unknown");
+        assert!(s.last_health_check.is_none());
+    }
+
+    #[tokio::test]
+    async fn add_duplicate_is_rejected() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, add("fs", &[])).execute().await.unwrap();
+        let err = cmd(&dir, add("fs", &[])).execute().await.unwrap_err();
+        assert!(err.to_string().contains("already exists"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn remove_deletes_and_missing_errors() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, add("a", &[])).execute().await.unwrap();
+        cmd(&dir, McpAction::Remove { name: "a".into() })
+            .execute()
+            .await
+            .unwrap();
+        assert!(McpCommand::load_servers(dir.path()).unwrap().is_empty());
+        let err = cmd(&dir, McpAction::Remove { name: "a".into() })
+            .execute()
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("not found"));
+    }
+
+    #[tokio::test]
+    async fn info_known_and_unknown() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, add("a", &["x"])).execute().await.unwrap();
+        cmd(&dir, McpAction::Info { name: "a".into() })
+            .execute()
+            .await
+            .unwrap();
+        let err = cmd(&dir, McpAction::Info { name: "zz".into() })
+            .execute()
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("'zz' not found"));
+    }
+
+    #[tokio::test]
+    async fn info_with_previous_health_check_succeeds() {
+        let dir = TempDir::new().unwrap();
+        let mut servers = HashMap::new();
+        servers.insert(
+            "a".to_string(),
+            McpServerConfig {
+                name: "a".into(),
+                command: "c".into(),
+                args: vec![],
+                enabled: false,
+                last_health_check: Some(1),
+                health_status: "healthy".into(),
+            },
+        );
+        McpCommand::save_servers(dir.path(), &servers).unwrap();
+        cmd(&dir, McpAction::Info { name: "a".into() })
+            .execute()
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn test_action_records_health_result() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, add("a", &[])).execute().await.unwrap();
+        cmd(&dir, McpAction::Test { name: "a".into() })
+            .execute()
+            .await
+            .unwrap();
+        let s = &McpCommand::load_servers(dir.path()).unwrap()["a"];
+        assert!(s.health_status == "healthy" || s.health_status == "unhealthy");
+        assert!(s.last_health_check.is_some());
+        let err = cmd(
+            &dir,
+            McpAction::Test {
+                name: "nope".into(),
+            },
+        )
+        .execute()
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("not found"));
+    }
+
+    #[test]
+    fn mock_tools_per_server() {
+        assert_eq!(
+            get_mock_tools_for_server("filesystem"),
+            vec!["read_file", "write_file", "list_dir", "create_dir"]
+        );
+        assert_eq!(
+            get_mock_tools_for_server("git"),
+            vec!["status", "commit", "push", "pull"]
+        );
+        assert_eq!(
+            get_mock_tools_for_server("web"),
+            vec!["fetch_url", "search", "scrape"]
+        );
+        assert_eq!(get_mock_tools_for_server("other"), vec!["echo", "help"]);
+    }
+
+    #[test]
+    fn simulated_tool_results() {
+        let p = json!({});
+        let r = simulate_tool_execution("filesystem", "read_file", &p);
+        assert_eq!(r["content"], "This is mock file content");
+        let r = simulate_tool_execution("git", "status", &p);
+        assert_eq!(r["branch"], "main");
+        let r = simulate_tool_execution("web", "fetch_url", &p);
+        assert_eq!(r["status"], 200);
+        let r = simulate_tool_execution("x", "y", &p);
+        assert_eq!(r["message"], "Executed y on x");
+        assert_eq!(r["success"], true);
+    }
+
+    #[tokio::test]
+    async fn tools_and_status_handle_empty_and_populated() {
+        let dir = TempDir::new().unwrap();
+        cmd(&dir, McpAction::Tools).execute().await.unwrap();
+        cmd(&dir, McpAction::Status).execute().await.unwrap();
+
+        let mut servers = HashMap::new();
+        for (name, enabled, health) in [
+            ("h", true, "healthy"),
+            ("u", true, "unhealthy"),
+            ("d", false, "unknown"),
+            ("q", true, "weird"),
+        ] {
+            servers.insert(
+                name.to_string(),
+                McpServerConfig {
+                    name: name.into(),
+                    command: "c".into(),
+                    args: vec!["a".into()],
+                    enabled,
+                    last_health_check: None,
+                    health_status: health.into(),
+                },
+            );
+        }
+        McpCommand::save_servers(dir.path(), &servers).unwrap();
+        cmd(&dir, McpAction::List).execute().await.unwrap();
+        cmd(&dir, McpAction::Tools).execute().await.unwrap();
+        cmd(&dir, McpAction::Status).execute().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn execute_tool_checks_server_state() {
+        let dir = TempDir::new().unwrap();
+        let exec = |server: &str| McpAction::Execute {
+            server: server.to_string(),
+            tool: "echo".to_string(),
+            parameters: json!({"a": 1}),
+        };
+        let err = cmd(&dir, exec("missing")).execute().await.unwrap_err();
+        assert!(err.to_string().contains("not found"));
+
+        cmd(&dir, add("on", &[])).execute().await.unwrap();
+        cmd(&dir, exec("on")).execute().await.unwrap();
+
+        let mut servers = McpCommand::load_servers(dir.path()).unwrap();
+        servers.get_mut("on").unwrap().enabled = false;
+        McpCommand::save_servers(dir.path(), &servers).unwrap();
+        let err = cmd(&dir, exec("on")).execute().await.unwrap_err();
+        assert!(err.to_string().contains("disabled"));
+    }
+
+    #[test]
+    fn load_handles_blank_and_corrupt_files() {
+        let dir = TempDir::new().unwrap();
+        let file = McpCommand::servers_config_file(dir.path());
+        std::fs::write(&file, "  \n").unwrap();
+        assert!(McpCommand::load_servers(dir.path()).unwrap().is_empty());
+        std::fs::write(&file, "{not json").unwrap();
+        let err = McpCommand::load_servers(dir.path()).unwrap_err();
+        assert!(err.to_string().contains("Failed to parse"));
+    }
+
+    #[test]
+    fn config_dir_override_is_created() {
+        let dir = TempDir::new().unwrap();
+        let nested = dir.path().join("a/b");
+        let c = McpCommand::new(McpAction::List).with_config_dir(&nested);
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        rt.block_on(c.execute()).unwrap();
+        assert!(nested.is_dir());
+    }
 }
