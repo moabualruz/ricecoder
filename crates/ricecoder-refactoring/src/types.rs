@@ -56,8 +56,23 @@ pub struct RefactoringOptions {
     pub auto_rollback_on_failure: bool,
     /// Run tests after refactoring
     pub run_tests_after: bool,
+    /// New symbol name, required by rename refactorings
+    pub new_name: Option<String>,
     /// Additional options as key-value pairs
     pub extra: HashMap<String, String>,
+}
+
+impl Refactoring {
+    /// New symbol name for a rename, or an error when none was provided
+    pub fn require_new_name(&self) -> crate::error::Result<&str> {
+        match self.options.new_name.as_deref() {
+            Some(name) if !name.is_empty() => Ok(name),
+            _ => Err(crate::error::RefactoringError::RefactoringFailed(format!(
+                "rename of '{}' requires options.new_name",
+                self.target.symbol
+            ))),
+        }
+    }
 }
 
 impl Default for RefactoringOptions {
@@ -66,6 +81,7 @@ impl Default for RefactoringOptions {
             dry_run: false,
             auto_rollback_on_failure: true,
             run_tests_after: false,
+            new_name: None,
             extra: HashMap::new(),
         }
     }
