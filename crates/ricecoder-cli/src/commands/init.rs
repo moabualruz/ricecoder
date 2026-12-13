@@ -302,14 +302,14 @@ For more information, see: https://github.com/moabualruz/ricecoder/wiki
 ## Documentation
 
 - [RiceCoder Documentation](https://github.com/moabualruz/ricecoder/wiki/docs)
-- [Configuration Guide](https://github.com/moabualruz/ricecoder/wiki
-- [Specification Guide](https://github.com/moabualruz/ricecoder/wiki
+- [Configuration Guide](https://github.com/moabualruz/ricecoder/wiki)
+- [Specification Guide](https://github.com/moabualruz/ricecoder/wiki)
 
 ## Support
 
 - [GitHub Issues](https://github.com/ricecoder/ricecoder/issues)
 - [Discussions](https://github.com/ricecoder/ricecoder/discussions)
-- [Troubleshooting](https://github.com/moabualruz/ricecoder/wiki
+- [Troubleshooting](https://github.com/moabualruz/ricecoder/wiki)
 "#,
             project_name, project_description
         );
@@ -452,5 +452,23 @@ mod tests {
         let c = InitCommand::new(None);
         c.show_welcome();
         c.show_getting_started("some/dir");
+    }
+
+    #[test]
+    fn readme_markdown_links_are_balanced() {
+        let dir = TempDir::new().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        rt.block_on(InitCommand::new(Some(path_of(&dir))).execute())
+            .unwrap();
+        let readme = std::fs::read_to_string(dir.path().join("README.md")).unwrap();
+        for line in readme.lines().filter(|l| l.contains("](")) {
+            assert_eq!(
+                line.matches('(').count(),
+                line.matches(')').count(),
+                "unbalanced link: {line}"
+            );
+        }
     }
 }
