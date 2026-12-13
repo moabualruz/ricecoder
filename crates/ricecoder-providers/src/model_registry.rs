@@ -110,22 +110,30 @@ impl ModelRegistry {
 
         // Attempt async fetch (we need to block here since load_models is sync)
         let api_models = match tokio::runtime::Handle::try_current() {
-            Ok(handle) => match handle.block_on(fetcher.fetch_with_cache()) {
-                Ok(models) => {
-                    tracing::info!(
-                        "Successfully fetched {} models from models.dev API",
-                        models.len()
-                    );
-                    models
+            Ok(handle)
+                if handle.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread =>
+            {
+                tracing::warn!("Cannot block on a current-thread runtime, using local models only");
+                return Ok(local_models);
+            }
+            Ok(handle) => {
+                match tokio::task::block_in_place(|| handle.block_on(fetcher.fetch_with_cache())) {
+                    Ok(models) => {
+                        tracing::info!(
+                            "Successfully fetched {} models from models.dev API",
+                            models.len()
+                        );
+                        models
+                    }
+                    Err(e) => {
+                        tracing::warn!(
+                            "Failed to fetch from models.dev API, using local models only: {}",
+                            e
+                        );
+                        return Ok(local_models);
+                    }
                 }
-                Err(e) => {
-                    tracing::warn!(
-                        "Failed to fetch from models.dev API, using local models only: {}",
-                        e
-                    );
-                    return Ok(local_models);
-                }
-            },
+            }
             Err(_) => {
                 tracing::warn!("No tokio runtime available, using local models only");
                 return Ok(local_models);
