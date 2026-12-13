@@ -324,3 +324,66 @@ impl Command for ComplianceCommand {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn run(action: ComplianceAction) -> CliResult<()> {
+        ComplianceCommand::new(action).execute().await
+    }
+
+    #[test]
+    fn creates_monitors() {
+        assert!(ComplianceCommand::create_monitor().is_ok());
+        let _ = ComplianceCommand::create_enterprise_monitor();
+    }
+
+    #[test]
+    fn check_known_standards_return_outcome() {
+        let cmd = ComplianceCommand::new(ComplianceAction::Validate);
+        for t in [
+            ComplianceReportType::Soc2Type2,
+            ComplianceReportType::Gdpr,
+            ComplianceReportType::Hipaa,
+        ] {
+            let label = format!("{t:?}");
+            assert!(cmd.check_compliance(&t).is_ok(), "{label}");
+        }
+    }
+
+    #[test]
+    fn custom_standard_check_is_a_noop_success() {
+        let cmd = ComplianceCommand::new(ComplianceAction::Validate);
+        cmd.check_compliance(&ComplianceReportType::Custom("acme".into()))
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn validate_succeeds_when_all_standards_pass() {
+        run(ComplianceAction::Validate).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn report_runs_for_each_standard() {
+        for t in [
+            ComplianceReportType::Soc2Type2,
+            ComplianceReportType::Gdpr,
+            ComplianceReportType::Hipaa,
+            ComplianceReportType::Custom("x".into()),
+        ] {
+            let label = format!("{t:?}");
+            let r = run(ComplianceAction::Report(t)).await;
+            assert!(r.is_ok(), "{label}: {:?}", r.err().map(|e| e.to_string()));
+        }
+    }
+
+    #[tokio::test]
+    async fn check_action_and_docs_and_monitor() {
+        run(ComplianceAction::Check(ComplianceReportType::Gdpr))
+            .await
+            .unwrap();
+        run(ComplianceAction::Docs).await.unwrap();
+        run(ComplianceAction::Monitor).await.unwrap();
+    }
+}

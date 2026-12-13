@@ -365,3 +365,101 @@ impl Command for SessionsCommand {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn run(action: SessionsAction) -> CliResult<()> {
+        SessionsCommand::new(action).execute().await
+    }
+
+    #[test]
+    fn timestamp_formats_utc_and_clamps_invalid() {
+        assert_eq!(format_timestamp(0), "1970-01-01 00:00:00");
+        assert_eq!(format_timestamp(1_700_000_000), "2023-11-14 22:13:20");
+        assert_eq!(format_timestamp(i64::MAX), "1970-01-01 00:00:00");
+    }
+
+    #[tokio::test]
+    async fn create_rejects_invalid_names() {
+        for (name, needle) in [
+            ("", "cannot be empty"),
+            ("   ", "cannot be empty"),
+            ("bad name", "alphanumeric"),
+            ("a/b", "alphanumeric"),
+        ] {
+            let err = run(SessionsAction::Create { name: name.into() })
+                .await
+                .unwrap_err();
+            assert!(err.to_string().contains(needle), "{name:?}: {err}");
+        }
+        let long = "a".repeat(101);
+        let err = run(SessionsAction::Create { name: long })
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("too long"));
+    }
+
+    #[tokio::test]
+    async fn create_accepts_valid_names_at_limit() {
+        run(SessionsAction::Create {
+            name: "my_s-1".into(),
+        })
+        .await
+        .unwrap();
+        run(SessionsAction::Create {
+            name: "a".repeat(100),
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn remaining_actions_complete() {
+        let actions = vec![
+            SessionsAction::List,
+            SessionsAction::Delete { id: "1".into() },
+            SessionsAction::Rename {
+                id: "1".into(),
+                name: "n".into(),
+            },
+            SessionsAction::Switch { id: "1".into() },
+            SessionsAction::Info { id: "1".into() },
+            SessionsAction::Share {
+                expires_in: Some(60),
+                no_history: true,
+                no_context: false,
+            },
+            SessionsAction::ShareList,
+            SessionsAction::ShareRevoke {
+                share_id: "s".into(),
+            },
+            SessionsAction::ShareInfo {
+                share_id: "s".into(),
+            },
+            SessionsAction::ShareView {
+                share_id: "s".into(),
+            },
+            SessionsAction::Export {
+                id: "1".into(),
+                file: "f.json".into(),
+            },
+            SessionsAction::Import {
+                file: "f.json".into(),
+                name: Some("x".into()),
+            },
+        ];
+        for a in actions {
+            let label = format!("{a:?}");
+            assert!(run(a).await.is_ok(), "{label}");
+        }
+    }
+
+    #[test]
+    fn use_cases_are_reported_unavailable() {
+        let cmd = SessionsCommand::new(SessionsAction::List);
+        let err = cmd.get_use_cases().err().unwrap();
+        assert!(err.to_string().contains("not yet implemented"));
+    }
+}
