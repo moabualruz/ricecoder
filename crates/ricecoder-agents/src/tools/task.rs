@@ -109,16 +109,10 @@ pub struct TaskTool {
     cached_description: Arc<RwLock<String>>,
 }
 
-/// Handle to a running task
+/// Handle to a running task, keyed in `TaskTool::tasks` by its child session ID
 struct TaskHandle {
-    /// Task ID
-    id: String,
-    /// Session ID for this task
-    session_id: String,
     /// Abort sender
     abort_tx: tokio::sync::watch::Sender<bool>,
-    /// Join handle
-    handle: tokio::task::JoinHandle<Result<TaskResult>>,
 }
 
 /// Trait for session management
@@ -520,6 +514,14 @@ When using the Task tool, you must specify a subagent_type parameter to select w
             }
         });
 
+        // Register as running so cancel_task and get_task_status can find it
+        self.tasks.write().await.insert(
+            session_id.clone(),
+            TaskHandle {
+                abort_tx: abort_tx.clone(),
+            },
+        );
+
         // Execute prompt in session
         let output = session_mgr
             .execute_prompt(
@@ -532,7 +534,14 @@ When using the Task tool, you must specify a subagent_type parameter to select w
                 progress_tx,
                 abort_rx,
             )
-            .await?;
+            .await;
+
+        self.tasks.write().await.remove(&session_id);
+        let aborted = *abort_tx.borrow();
+        let output = output?;
+        if aborted {
+            return Err(AgentError::TaskAborted);
+        }
 
         // Wait for progress tracking to finish
         drop(abort_tx); // Signal completion
@@ -580,10 +589,9 @@ When using the Task tool, you must specify a subagent_type parameter to select w
 
     /// Cancel a running task
     pub async fn cancel_task(&self, task_id: &str) -> Result<()> {
-        let mut tasks = self.tasks.write().await;
-        if let Some(task) = tasks.remove(task_id) {
+        let tasks = self.tasks.read().await;
+        if let Some(task) = tasks.get(task_id) {
             let _ = task.abort_tx.send(true);
-            task.handle.abort();
             Ok(())
         } else {
             Err(AgentError::NotFound(format!("Task not found: {}", task_id)))
@@ -755,5 +763,105 @@ mod tests {
         assert_eq!(metadata.name, "Task");
         assert!(metadata.available);
         assert!(metadata.description.contains("Launch a new agent"));
+    }
+
+    struct BlockingSessionManager {
+        started: tokio::sync::Notify,
+    }
+
+    #[async_trait]
+    impl SessionManager for BlockingSessionManager {
+        async fn create_child_session(&self, _parent_id: &str, _title: &str) -> Result<String> {
+            Ok("child-1".to_string())
+        }
+
+        async fn get_or_create_session(
+            &self,
+            _session_id: Option<&str>,
+            _parent_id: &str,
+            _title: &str,
+        ) -> Result<String> {
+            Ok("child-1".to_string())
+        }
+
+        async fn execute_prompt(
+            &self,
+            _session_id: &str,
+            _message_id: &str,
+            _prompt: &str,
+            _agent: &str,
+            _model: &ModelConfig,
+            _tools: &HashMap<String, bool>,
+            _progress_tx: mpsc::UnboundedSender<TaskProgress>,
+            mut abort_rx: tokio::sync::watch::Receiver<bool>,
+        ) -> Result<String> {
+            self.started.notify_one();
+            while !*abort_rx.borrow() {
+                if abort_rx.changed().await.is_err() {
+                    break;
+                }
+            }
+            Err(AgentError::TaskAborted)
+        }
+
+        async fn get_session_messages(&self, _session_id: &str) -> Result<Vec<Value>> {
+            Ok(vec![])
+        }
+    }
+
+    fn test_context() -> TaskExecutionContext {
+        TaskExecutionContext {
+            session_id: "parent".to_string(),
+            message_id: "msg".to_string(),
+            model: ModelConfig {
+                model_id: "m".to_string(),
+                provider_id: "p".to_string(),
+            },
+            metadata_callback: Arc::new(|_| {}),
+            abort_rx: None,
+        }
+    }
+
+    fn test_params() -> TaskParams {
+        TaskParams {
+            description: "work".to_string(),
+            prompt: "do it".to_string(),
+            subagent_type: "general".to_string(),
+            session_id: None,
+            command: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_running_task_is_tracked_and_cancellable() {
+        let tool = Arc::new(TaskTool::new());
+        let mgr = Arc::new(BlockingSessionManager {
+            started: tokio::sync::Notify::new(),
+        });
+        tool.set_session_manager(mgr.clone()).await;
+
+        let runner = Arc::clone(&tool);
+        let join =
+            tokio::spawn(async move { runner.execute_task(test_params(), test_context()).await });
+        mgr.started.notified().await;
+
+        assert_eq!(tool.get_task_status("child-1").await.unwrap(), "running");
+        tool.cancel_task("child-1").await.unwrap();
+
+        let result = join.await.unwrap();
+        assert!(matches!(result, Err(AgentError::TaskAborted)));
+        assert!(matches!(
+            tool.get_task_status("child-1").await,
+            Err(AgentError::NotFound(_))
+        ));
+    }
+
+    #[tokio::test]
+    async fn test_unknown_task_is_not_found() {
+        let tool = TaskTool::new();
+        assert!(matches!(
+            tool.cancel_task("nope").await,
+            Err(AgentError::NotFound(_))
+        ));
     }
 }

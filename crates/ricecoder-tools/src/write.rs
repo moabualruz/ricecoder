@@ -28,6 +28,7 @@ use ricecoder_files::writer::SafeWriter;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use thiserror::Error;
 
 const MAX_DIAGNOSTICS_PER_FILE: usize = 20;
@@ -125,32 +126,42 @@ pub enum PermissionResult {
 }
 
 /// Session file tracking for must-read-before-overwrite
+///
+/// Clones share the same underlying state, so a read tool and a write tool
+/// holding clones of one tracker observe each other's reads.
+#[derive(Clone)]
 pub struct FileTimeTracker {
     /// Files read in current session (filepath → read timestamp)
-    read_files: HashMap<PathBuf, std::time::SystemTime>,
+    read_files: Arc<Mutex<HashMap<PathBuf, std::time::SystemTime>>>,
 }
 
 impl FileTimeTracker {
     pub fn new() -> Self {
         Self {
-            read_files: HashMap::new(),
+            read_files: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
     /// Record that a file was read
-    pub fn record_read(&mut self, path: &Path) {
-        self.read_files
+    pub fn record_read(&self, path: &Path) {
+        self.lock()
             .insert(path.to_path_buf(), std::time::SystemTime::now());
     }
 
     /// Check if file was read before (must-read-before-overwrite)
     pub fn was_read(&self, path: &Path) -> bool {
-        self.read_files.contains_key(path)
+        self.lock().contains_key(path)
     }
 
     /// Reset tracking for path
-    pub fn clear_path(&mut self, path: &Path) {
-        self.read_files.remove(path);
+    pub fn clear_path(&self, path: &Path) {
+        self.lock().remove(path);
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<PathBuf, std::time::SystemTime>> {
+        self.read_files
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 
@@ -170,10 +181,15 @@ pub struct WriteTool {
 impl WriteTool {
     /// Create new write tool
     pub fn new(workspace_root: PathBuf) -> Self {
+        Self::with_tracker(workspace_root, FileTimeTracker::new())
+    }
+
+    /// Create a write tool that shares read tracking with other tools
+    pub fn with_tracker(workspace_root: PathBuf, file_tracker: FileTimeTracker) -> Self {
         Self {
             writer: SafeWriter::new(),
             workspace_root,
-            file_tracker: FileTimeTracker::new(),
+            file_tracker,
         }
     }
 
