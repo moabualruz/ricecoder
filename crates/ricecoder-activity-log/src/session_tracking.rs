@@ -29,6 +29,8 @@ pub struct SessionActivity {
     pub events_by_category: HashMap<EventCategory, u64>,
     /// Events by level
     pub events_by_level: HashMap<LogLevel, u64>,
+    /// Event count per resource
+    pub resource_counts: HashMap<String, u64>,
     /// Most active resource
     pub top_resource: Option<String>,
     /// Session duration in seconds
@@ -82,6 +84,7 @@ impl SessionTracker {
             event_count: 0,
             events_by_category: HashMap::new(),
             events_by_level: HashMap::new(),
+            resource_counts: HashMap::new(),
             top_resource: None,
             duration_seconds: 0,
             events_per_minute: 0.0,
@@ -211,18 +214,24 @@ impl SessionTracker {
 
     /// Update the top resource for a session
     fn update_top_resource(activity: &mut SessionActivity, resource: &str) {
-        let mut resource_counts: HashMap<String, u64> = HashMap::new();
+        let count = {
+            let count = activity
+                .resource_counts
+                .entry(resource.to_string())
+                .or_insert(0);
+            *count += 1;
+            *count
+        };
 
-        // This is a simplified implementation - in practice, you'd track counts
-        // For now, just set the current resource as top if it's different
-        let mut resource_counts: HashMap<String, u64> = HashMap::new();
-        *resource_counts.entry(resource.to_string()).or_insert(0) += 1;
+        let top_count = activity
+            .top_resource
+            .as_ref()
+            .and_then(|top| activity.resource_counts.get(top))
+            .copied()
+            .unwrap_or(0);
 
-        if let Some(current_top) = &activity.top_resource {
-            if current_top != resource {
-                activity.top_resource = Some(resource.to_string());
-            }
-        } else {
+        // Ties keep the current top so the result is stable.
+        if count > top_count {
             activity.top_resource = Some(resource.to_string());
         }
     }
@@ -255,7 +264,7 @@ impl SessionTracker {
             .events_by_category
             .get(&EventCategory::Security)
             .unwrap_or(&0);
-        score += (*security_events as u8).min(20);
+        score += (*security_events).min(20) as u8;
 
         // Long duration with high activity might indicate automated behavior
         if activity.duration_seconds > 3600 && activity.events_per_minute > 20.0 {
@@ -284,5 +293,72 @@ pub struct SessionStats {
 impl Default for SessionTracker {
     fn default() -> Self {
         Self::new(1000) // Default to 1000 concurrent sessions
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(category: EventCategory, resource: &str) -> ActivityEvent {
+        ActivityEvent::new(
+            LogLevel::Info,
+            category,
+            "act".to_string(),
+            "user".to_string(),
+            resource.to_string(),
+        )
+    }
+
+    #[tokio::test]
+    async fn top_resource_is_most_active_not_most_recent() {
+        let tracker = SessionTracker::new(10);
+        tracker
+            .start_session("s".to_string(), "u".to_string())
+            .await
+            .unwrap();
+        for resource in ["a", "a", "a", "b"] {
+            tracker
+                .record_activity("s", &event(EventCategory::System, resource))
+                .await
+                .unwrap();
+        }
+        let activity = tracker.get_session_activity("s").await.unwrap();
+        assert_eq!(activity.top_resource.as_deref(), Some("a"));
+    }
+
+    #[tokio::test]
+    async fn top_resource_switches_once_another_resource_overtakes() {
+        let tracker = SessionTracker::new(10);
+        tracker
+            .start_session("s".to_string(), "u".to_string())
+            .await
+            .unwrap();
+        for resource in ["a", "b", "b"] {
+            tracker
+                .record_activity("s", &event(EventCategory::System, resource))
+                .await
+                .unwrap();
+        }
+        let activity = tracker.get_session_activity("s").await.unwrap();
+        assert_eq!(activity.top_resource.as_deref(), Some("b"));
+    }
+
+    #[tokio::test]
+    async fn risk_score_does_not_wrap_with_many_security_events() {
+        let tracker = SessionTracker::new(10);
+        tracker
+            .start_session("s".to_string(), "u".to_string())
+            .await
+            .unwrap();
+        // 256 security events wrapped to 0 with an `as u8` cast.
+        for _ in 0..256 {
+            tracker
+                .record_activity("s", &event(EventCategory::Security, "r"))
+                .await
+                .unwrap();
+        }
+        let activity = tracker.get_session_activity("s").await.unwrap();
+        assert!(activity.risk_score >= 20, "risk {}", activity.risk_score);
     }
 }

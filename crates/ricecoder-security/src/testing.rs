@@ -337,11 +337,15 @@ impl SecurityValidator for DefaultSecurityValidator {
             .encrypt(&nonce, data.as_bytes())
             .map_err(|e| anyhow::anyhow!("Encryption failed: {}", e))?;
 
-        // Combine nonce and ciphertext
-        let mut encrypted_data = nonce.to_vec();
-        encrypted_data.extend_from_slice(&ciphertext);
-
         let key_id = format!("key-{}", Uuid::new_v4());
+        let key_id_len =
+            u8::try_from(key_id.len()).map_err(|_| anyhow::anyhow!("Key id too long"))?;
+
+        // Layout: key id length (1 byte) | key id | nonce (12 bytes) | ciphertext
+        let mut encrypted_data = vec![key_id_len];
+        encrypted_data.extend_from_slice(key_id.as_bytes());
+        encrypted_data.extend_from_slice(&nonce);
+        encrypted_data.extend_from_slice(&ciphertext);
 
         // Store key for decryption (in production, use proper key management)
         self.encryption_keys
@@ -362,20 +366,23 @@ impl SecurityValidator for DefaultSecurityValidator {
             Aes256Gcm, Key, Nonce,
         };
 
-        if encrypted_data.len() < 12 {
+        let (&key_id_len, rest) = encrypted_data
+            .split_first()
+            .ok_or_else(|| anyhow::anyhow!("Invalid encrypted data"))?;
+        let key_id_len = key_id_len as usize;
+        if rest.len() < key_id_len + 12 {
             return Err(anyhow::anyhow!("Invalid encrypted data"));
         }
+        let (key_id, rest) = rest.split_at(key_id_len);
+        let key_id =
+            std::str::from_utf8(key_id).map_err(|_| anyhow::anyhow!("Invalid encrypted data"))?;
+        let (nonce, ciphertext) = rest.split_at(12);
+        let nonce = Nonce::from_slice(nonce);
 
-        let nonce = Nonce::from_slice(&encrypted_data[..12]);
-        let ciphertext = &encrypted_data[12..];
-
-        // In production, retrieve key by ID from secure storage
-        // For this implementation, we'll assume the key is available
         let keys = self.encryption_keys.read().await;
         let key_bytes = keys
-            .values()
-            .next()
-            .ok_or_else(|| anyhow::anyhow!("No encryption key available"))?;
+            .get(key_id)
+            .ok_or_else(|| anyhow::anyhow!("Unknown encryption key: {}", key_id))?;
         let key = Key::<Aes256Gcm>::from_slice(key_bytes);
         let cipher = Aes256Gcm::new(key);
 
@@ -560,5 +567,52 @@ impl SecurityValidator for DefaultSecurityValidator {
             .replace("<", "&lt;")
             .replace(">", "&gt;");
         Ok(sanitized)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn decrypt_round_trips_with_multiple_stored_keys() {
+        let validator = DefaultSecurityValidator::new();
+        let first = validator.encrypt_data("first secret").await.unwrap();
+        let second = validator.encrypt_data("second secret").await.unwrap();
+        assert_ne!(first.key_id, second.key_id);
+
+        assert_eq!(
+            validator.decrypt_data(&first.data).await.unwrap(),
+            "first secret"
+        );
+        assert_eq!(
+            validator.decrypt_data(&second.data).await.unwrap(),
+            "second secret"
+        );
+    }
+
+    #[tokio::test]
+    async fn ciphertext_embeds_the_key_id() {
+        let validator = DefaultSecurityValidator::new();
+        let result = validator.encrypt_data("data").await.unwrap();
+        let id = result.key_id.as_bytes();
+        assert_eq!(result.data[0] as usize, id.len());
+        assert_eq!(&result.data[1..1 + id.len()], id);
+    }
+
+    #[tokio::test]
+    async fn decrypt_fails_for_unknown_key_id() {
+        let validator = DefaultSecurityValidator::new();
+        let result = validator.encrypt_data("data").await.unwrap();
+        validator.rotate_encryption_keys().await.unwrap();
+        let err = validator.decrypt_data(&result.data).await.unwrap_err();
+        assert!(err.to_string().contains("Unknown encryption key"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn decrypt_rejects_malformed_input() {
+        let validator = DefaultSecurityValidator::new();
+        assert!(validator.decrypt_data(&[]).await.is_err());
+        assert!(validator.decrypt_data(&[200, 1, 2, 3]).await.is_err());
     }
 }
