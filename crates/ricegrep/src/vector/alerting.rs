@@ -764,3 +764,7 @@ mod tests {
         assert!(summary.resolved_at.is_some());
     }
 }
+
+#[cfg(test)]
+#[path = "alerting_tests.rs"]
+mod coverage_tests;
