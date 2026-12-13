@@ -805,7 +805,7 @@ mod tests {
     use crate::models::SessionMode;
 
     fn manager_with_session() -> (SessionManager, String) {
-        let mut manager = SessionManager::new(usize::MAX);
+        let mut manager = SessionManager::with_store(usize::MAX, None);
         manager.store = None;
         manager.sessions.clear();
         let context = SessionContext::new("openai".into(), "gpt-4".into(), SessionMode::Chat);
