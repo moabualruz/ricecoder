@@ -300,8 +300,8 @@ impl Default for StdioTransport {
 
 /// Async stdio transport for LSP messages
 pub struct AsyncStdioTransport {
-    reader: Box<dyn tokio::io::AsyncBufRead + Send + Unpin>,
-    writer: Box<dyn tokio::io::AsyncWrite + Send + Unpin>,
+    reader: Box<dyn tokio::io::AsyncBufRead + Send + Sync + Unpin>,
+    writer: Box<dyn tokio::io::AsyncWrite + Send + Sync + Unpin>,
 }
 
 impl AsyncStdioTransport {
@@ -315,8 +315,8 @@ impl AsyncStdioTransport {
 
     /// Create a transport over arbitrary async streams
     pub fn from_io(
-        reader: impl tokio::io::AsyncBufRead + Send + Unpin + 'static,
-        writer: impl tokio::io::AsyncWrite + Send + Unpin + 'static,
+        reader: impl tokio::io::AsyncBufRead + Send + Sync + Unpin + 'static,
+        writer: impl tokio::io::AsyncWrite + Send + Sync + Unpin + 'static,
     ) -> Self {
         Self {
             reader: Box::new(reader),
