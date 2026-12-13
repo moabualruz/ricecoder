@@ -238,3 +238,19 @@ fn validate_with_registry_checks_models() {
     let empty = ProviderRegistry::new();
     assert!(matches!(m.validate_with_registry(&empty).unwrap_err(), ProviderError::NotFound(_)));
 }
+
+#[test]
+fn merge_accepts_partial_override_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut m = ConfigurationManager::new();
+    m.load_from_file(&write(&dir, "full.yaml", FULL)).unwrap();
+    let partial = write(&dir, "partial.yaml", "defaults:\n  model: only-model\n");
+    m.merge_from_file(&partial).unwrap();
+    assert_eq!(m.default_model(), "only-model");
+    assert_eq!(m.default_provider(), "anthropic");
+    assert_eq!(m.config().defaults.per_command.get("gen").map(String::as_str), Some("claude-y"));
+
+    let providers_only = write(&dir, "providers.yaml", "providers:\n  openai:\n    api_key: test-key\n");
+    m.merge_from_file(&providers_only).unwrap();
+    assert!(m.get_provider_settings("openai").is_some());
+}
