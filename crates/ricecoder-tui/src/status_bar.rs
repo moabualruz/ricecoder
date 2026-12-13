@@ -538,7 +538,7 @@ mod tests {
 
     fn row(buf: &Buffer, y: u16, width: u16) -> String {
         (0..width)
-            .map(|x| buf.get(x, y).symbol().to_string())
+            .map(|x| buf[(x, y)].symbol().to_string())
             .collect()
     }
 
@@ -727,12 +727,12 @@ mod tests {
         let area = Rect::new(0, 0, 20, 2);
         let mut buf = Buffer::empty(area);
         w.render(area, &mut buf);
-        assert_eq!(buf.get(0, 0).fg, Color::Yellow);
+        assert_eq!(buf[(0, 0)].fg, Color::Yellow);
         assert!(row(&buf, 1, 20).starts_with("None@None ✗ Untitled"));
 
         let quiet = StatusBarWidget::new();
         let mut buf = Buffer::empty(area);
         quiet.render(area, &mut buf);
-        assert_eq!(buf.get(0, 0).fg, Color::Gray);
+        assert_eq!(buf[(0, 0)].fg, Color::Gray);
     }
 }
