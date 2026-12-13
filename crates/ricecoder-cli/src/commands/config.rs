@@ -188,8 +188,10 @@ impl ConfigCommand {
         }
 
         // Save to global config file
-        let config_dir = Self::get_config_dir()?;
-        let config_file = config_dir.join("ricecoder.yaml");
+        // The loader reads <global>/config/config.yaml
+        let config_dir =
+            Self::get_config_dir()?.join(ricecoder_storage::StorageDirectory::Config.dir_name());
+        let config_file = config_dir.join("config.yaml");
 
         // Ensure config directory exists
         std::fs::create_dir_all(&config_dir)
