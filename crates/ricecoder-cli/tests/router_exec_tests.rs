@@ -305,3 +305,9 @@ async fn config_and_custom_dispatch_use_isolated_home() {
         .unwrap_err();
     assert!(matches!(err, CliError::Internal(_)));
 }
+
+#[test]
+fn find_similar_handles_empty_and_multibyte_input() {
+    assert_eq!(CommandRouter::find_similar(""), None);
+    assert_eq!(CommandRouter::find_similar("éclair"), None);
+}
