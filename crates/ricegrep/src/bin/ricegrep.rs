@@ -1457,8 +1457,8 @@ fn copy_dir_recursive(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
-    let skills = vec![
+fn skill_definitions() -> Vec<SkillDefinition> {
+    vec![
         SkillDefinition {
             name: "grep".to_string(),
             description: "Search file contents using local index or server mode".to_string(),
@@ -1489,7 +1489,11 @@ fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
             description: "Edit a file with preview and force safeguards".to_string(),
             command: "ricegrep replace <old> <new> <file> --force".to_string(),
         },
-    ];
+    ]
+}
+
+fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
+    let skills = skill_definitions();
     if args.format == "yaml" {
         println!("{}", serde_yaml::to_string(&skills)?);
     } else {
