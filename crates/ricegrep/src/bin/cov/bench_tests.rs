@@ -24,8 +24,16 @@ fn load_only_flag_does_not_enable_the_suite() {
 #[test]
 fn flags_with_values_override_defaults() {
     let options = parse(&[
-        "--index-dir", "/idx", "--benchmark-root", "/bench", "--suite", "--load",
-        "--load-workers", "9", "--load-duration", "30",
+        "--index-dir",
+        "/idx",
+        "--benchmark-root",
+        "/bench",
+        "--suite",
+        "--load",
+        "--load-workers",
+        "9",
+        "--load-duration",
+        "30",
     ]);
     assert_eq!(options.index_dir, PathBuf::from("/idx"));
     assert_eq!(options.benchmark_root, PathBuf::from("/bench"));

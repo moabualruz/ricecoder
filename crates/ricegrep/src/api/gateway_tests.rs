@@ -612,7 +612,11 @@ async fn every_documented_openapi_operation_is_routed() {
             let url = format!("{}{}", h.base, concrete);
             let request = match method.as_str() {
                 "get" => h.client.get(&url),
-                "post" => h.client.post(&url).header("x-api-key", API_KEY).json(&json!({"query": "doc probe"})),
+                "post" => h
+                    .client
+                    .post(&url)
+                    .header("x-api-key", API_KEY)
+                    .json(&json!({"query": "doc probe"})),
                 other => panic!("unexpected method {other}"),
             };
             let status = request.send().await.unwrap().status().as_u16();
@@ -635,7 +639,12 @@ fn openapi_schema_references_all_resolve() {
         let name = reference.strip_prefix("#/components/schemas/").unwrap();
         assert!(schemas.contains_key(name), "dangling $ref {reference}");
     }
-    for required in ["SearchRequest", "SearchResponse", "HealthStatus", "AlertSummary"] {
+    for required in [
+        "SearchRequest",
+        "SearchResponse",
+        "HealthStatus",
+        "AlertSummary",
+    ] {
         assert!(schemas.contains_key(required), "{required}");
     }
 }
