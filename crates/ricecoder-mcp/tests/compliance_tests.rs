@@ -15,7 +15,10 @@ use ricecoder_mcp::{
 };
 use serde_json::json;
 
-fn monitor() -> (MCPComplianceMonitor, Arc<ricecoder_security::MemoryAuditStorage>) {
+fn monitor() -> (
+    MCPComplianceMonitor,
+    Arc<ricecoder_security::MemoryAuditStorage>,
+) {
     let (logger, storage) = audit_pair();
     (
         MCPComplianceMonitor::new(Arc::new(MCPAuditLogger::new(logger))),
@@ -29,15 +32,28 @@ async fn violate(
     sev: ViolationSeverity,
     desc: &str,
 ) -> String {
-    m.record_violation(t, sev, desc.into(), "res".into(), Some("u".into()), json!({"d": 1}))
-        .await
-        .unwrap()
+    m.record_violation(
+        t,
+        sev,
+        desc.into(),
+        "res".into(),
+        Some("u".into()),
+        json!({"d": 1}),
+    )
+    .await
+    .unwrap()
 }
 
 #[tokio::test]
 async fn record_violation_stores_and_audits() {
     let (m, storage) = monitor();
-    let id = violate(&m, ComplianceReportType::Gdpr, ViolationSeverity::Low, "leak").await;
+    let id = violate(
+        &m,
+        ComplianceReportType::Gdpr,
+        ViolationSeverity::Low,
+        "leak",
+    )
+    .await;
     let all = m.get_violations(None, None, None).await.unwrap();
     assert_eq!(all.len(), 1);
     assert_eq!(all[0].id, id);
@@ -54,7 +70,13 @@ async fn record_violation_stores_and_audits() {
 #[tokio::test]
 async fn resolve_violation_marks_resolved_and_reports_unknown_ids() {
     let (m, _s) = monitor();
-    let id = violate(&m, ComplianceReportType::Hipaa, ViolationSeverity::High, "x").await;
+    let id = violate(
+        &m,
+        ComplianceReportType::Hipaa,
+        ViolationSeverity::High,
+        "x",
+    )
+    .await;
     assert!(m.resolve_violation(&id).await.unwrap());
     assert!(!m.resolve_violation("missing").await.unwrap());
     let v = &m.get_violations(None, None, None).await.unwrap()[0];
@@ -74,11 +96,24 @@ async fn get_violations_filters_by_type_since_and_limit() {
         .unwrap();
     assert_eq!(gdpr.len(), 2);
     assert!(gdpr.windows(2).all(|w| w[0].timestamp >= w[1].timestamp));
-    assert_eq!(m.get_violations(None, None, Some(1)).await.unwrap().len(), 1);
+    assert_eq!(
+        m.get_violations(None, None, Some(1)).await.unwrap().len(),
+        1
+    );
     let future = Utc::now() + Duration::hours(1);
-    assert!(m.get_violations(None, Some(future), None).await.unwrap().is_empty());
+    assert!(m
+        .get_violations(None, Some(future), None)
+        .await
+        .unwrap()
+        .is_empty());
     let past = Utc::now() - Duration::hours(1);
-    assert_eq!(m.get_violations(None, Some(past), None).await.unwrap().len(), 3);
+    assert_eq!(
+        m.get_violations(None, Some(past), None)
+            .await
+            .unwrap()
+            .len(),
+        3
+    );
     // Custom types compare by variant only
     assert!(m
         .get_violations(Some(ComplianceReportType::Custom("z".into())), None, None)
@@ -103,12 +138,24 @@ async fn max_violations_evicts_oldest() {
 async fn cleanup_removes_only_expired_violations() {
     let (m, _s) = monitor();
     let m = m.with_config(100, 0);
-    violate(&m, ComplianceReportType::Gdpr, ViolationSeverity::Low, "old").await;
+    violate(
+        &m,
+        ComplianceReportType::Gdpr,
+        ViolationSeverity::Low,
+        "old",
+    )
+    .await;
     assert_eq!(m.cleanup_old_violations().await.unwrap(), 1);
     assert!(m.get_violations(None, None, None).await.unwrap().is_empty());
 
     let (m, _s) = monitor();
-    violate(&m, ComplianceReportType::Gdpr, ViolationSeverity::Low, "fresh").await;
+    violate(
+        &m,
+        ComplianceReportType::Gdpr,
+        ViolationSeverity::Low,
+        "fresh",
+    )
+    .await;
     assert_eq!(m.cleanup_old_violations().await.unwrap(), 0);
 }
 
@@ -117,28 +164,58 @@ async fn report_status_reflects_severity() {
     let (m, _s) = monitor();
     let start = Utc::now() - Duration::hours(1);
     let end = Utc::now() + Duration::hours(1);
-    let r = m.generate_report(ComplianceReportType::Soc2Type2, start, end).await.unwrap();
+    let r = m
+        .generate_report(ComplianceReportType::Soc2Type2, start, end)
+        .await
+        .unwrap();
     assert_eq!(r.total_violations, 0);
     assert!(matches!(r.compliance_status, ComplianceStatus::Compliant));
 
     for _ in 0..6 {
-        violate(&m, ComplianceReportType::Soc2Type2, ViolationSeverity::High, "h").await;
+        violate(
+            &m,
+            ComplianceReportType::Soc2Type2,
+            ViolationSeverity::High,
+            "h",
+        )
+        .await;
     }
-    let r = m.generate_report(ComplianceReportType::Soc2Type2, start, end).await.unwrap();
+    let r = m
+        .generate_report(ComplianceReportType::Soc2Type2, start, end)
+        .await
+        .unwrap();
     assert_eq!(r.total_violations, 6);
     assert_eq!(r.unresolved_violations, 6);
     assert_eq!(r.severity_breakdown[&ViolationSeverity::High], 6);
     assert!(matches!(r.compliance_status, ComplianceStatus::AtRisk));
 
-    let crit = violate(&m, ComplianceReportType::Soc2Type2, ViolationSeverity::Critical, "c").await;
-    let r = m.generate_report(ComplianceReportType::Soc2Type2, start, end).await.unwrap();
-    assert!(matches!(r.compliance_status, ComplianceStatus::NonCompliant));
+    let crit = violate(
+        &m,
+        ComplianceReportType::Soc2Type2,
+        ViolationSeverity::Critical,
+        "c",
+    )
+    .await;
+    let r = m
+        .generate_report(ComplianceReportType::Soc2Type2, start, end)
+        .await
+        .unwrap();
+    assert!(matches!(
+        r.compliance_status,
+        ComplianceStatus::NonCompliant
+    ));
     m.resolve_violation(&crit).await.unwrap();
-    let r = m.generate_report(ComplianceReportType::Soc2Type2, start, end).await.unwrap();
+    let r = m
+        .generate_report(ComplianceReportType::Soc2Type2, start, end)
+        .await
+        .unwrap();
     assert_eq!(r.unresolved_violations, 6);
     assert!(matches!(r.compliance_status, ComplianceStatus::AtRisk));
     // other report types are not mixed in
-    let other = m.generate_report(ComplianceReportType::Gdpr, start, end).await.unwrap();
+    let other = m
+        .generate_report(ComplianceReportType::Gdpr, start, end)
+        .await
+        .unwrap();
     assert_eq!(other.total_violations, 0);
 }
 
@@ -173,7 +250,13 @@ async fn enterprise_monitor_history_and_current() {
     let now = Utc::now();
     mon.record_metrics(metrics(now, 0, 0, 0, 0, 0)).await;
     mon.record_metrics(metrics(now, 10, 1, 0, 0, 0)).await;
-    assert_eq!(mon.get_current_metrics().await.unwrap().tool_executions_total, 10);
+    assert_eq!(
+        mon.get_current_metrics()
+            .await
+            .unwrap()
+            .tool_executions_total,
+        10
+    );
     let hist = mon.get_metrics_history(None).await;
     assert_eq!(hist.len(), 2);
     assert_eq!(hist[0].tool_executions_total, 10);
@@ -217,6 +300,7 @@ async fn monitoring_report_aggregates_and_assesses_health() {
         assert_eq!(r.total_auth_attempts, 10);
     }
 
-    mon.record_metrics(metrics(Utc::now() - Duration::days(5), 1, 0, 1, 0, 0)).await;
+    mon.record_metrics(metrics(Utc::now() - Duration::days(5), 1, 0, 1, 0, 0))
+        .await;
     assert!(mon.generate_monitoring_report(start, end).await.is_err());
 }

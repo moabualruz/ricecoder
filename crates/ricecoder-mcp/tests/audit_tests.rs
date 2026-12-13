@@ -2,9 +2,7 @@
 mod common;
 
 use common::{all_records, audit_pair, server_config};
-use ricecoder_mcp::{
-    error::ToolError, tool_execution::ToolExecutionResult, MCPAuditLogger,
-};
+use ricecoder_mcp::{error::ToolError, tool_execution::ToolExecutionResult, MCPAuditLogger};
 use ricecoder_security::audit::AuditEventType;
 use serde_json::json;
 
@@ -12,11 +10,19 @@ fn exec(success: bool) -> ToolExecutionResult {
     ToolExecutionResult {
         tool_name: "t".into(),
         success,
-        result: if success { Some(json!({"ok": true})) } else { None },
+        result: if success {
+            Some(json!({"ok": true}))
+        } else {
+            None
+        },
         error: if success {
             None
         } else {
-            Some(ToolError::new("t".into(), "kaboom".into(), "Execution".into()))
+            Some(ToolError::new(
+                "t".into(),
+                "kaboom".into(),
+                "Execution".into(),
+            ))
         },
         execution_time_ms: 42,
         timestamp: std::time::SystemTime::now(),
@@ -38,13 +44,22 @@ async fn server_lifecycle_events_are_recorded_with_expected_shape() {
     let mut cfg = server_config("srv");
     cfg.enabled_tools.insert("a".into());
     audit.log_server_registration(&cfg, u(), s()).await.unwrap();
-    audit.log_server_unregistration("srv", u(), s()).await.unwrap();
-    audit.log_server_connection("srv", true, None, u(), s()).await.unwrap();
+    audit
+        .log_server_unregistration("srv", u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_server_connection("srv", true, None, u(), s())
+        .await
+        .unwrap();
     audit
         .log_server_connection("srv", false, Some("refused".into()), u(), s())
         .await
         .unwrap();
-    audit.log_server_disconnection("srv", "shutdown", u(), s()).await.unwrap();
+    audit
+        .log_server_disconnection("srv", "shutdown", u(), s())
+        .await
+        .unwrap();
 
     let recs = all_records(&storage).await;
     let actions: Vec<&str> = recs.iter().map(|r| r.action.as_str()).collect();
@@ -60,12 +75,17 @@ async fn server_lifecycle_events_are_recorded_with_expected_shape() {
     );
     assert!(recs.iter().all(|r| r.resource == "mcp_server:srv"));
     assert!(recs.iter().all(|r| r.user_id.as_deref() == Some("alice")));
-    assert!(recs.iter().all(|r| r.session_id.as_deref() == Some("sess-1")));
+    assert!(recs
+        .iter()
+        .all(|r| r.session_id.as_deref() == Some("sess-1")));
     assert_eq!(recs[0].metadata["server_name"], "srv-name");
     assert_eq!(recs[0].metadata["enabled_tools_count"], 1);
     assert_eq!(recs[0].metadata["transport_type"], "HTTP");
     assert!(matches!(recs[2].event_type, AuditEventType::SystemAccess));
-    assert!(matches!(recs[3].event_type, AuditEventType::SecurityViolation));
+    assert!(matches!(
+        recs[3].event_type,
+        AuditEventType::SecurityViolation
+    ));
     assert_eq!(recs[3].metadata["error_message"], "refused");
     assert_eq!(recs[4].metadata["reason"], "shutdown");
 }
@@ -74,12 +94,30 @@ async fn server_lifecycle_events_are_recorded_with_expected_shape() {
 async fn tool_events_distinguish_success_and_failure() {
     let (logger, storage) = audit_pair();
     let audit = MCPAuditLogger::new(logger);
-    audit.log_tool_enablement("srv", "t", true, u(), s()).await.unwrap();
-    audit.log_tool_enablement("srv", "t", false, u(), s()).await.unwrap();
-    audit.log_tool_execution("srv", "t", &exec(true), u(), s()).await.unwrap();
-    audit.log_tool_execution("srv", "t", &exec(false), None, None).await.unwrap();
-    audit.log_tool_permission_check("srv", "t", true, "ok", u(), s()).await.unwrap();
-    audit.log_tool_permission_check("srv", "t", false, "no", u(), s()).await.unwrap();
+    audit
+        .log_tool_enablement("srv", "t", true, u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_tool_enablement("srv", "t", false, u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_tool_execution("srv", "t", &exec(true), u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_tool_execution("srv", "t", &exec(false), None, None)
+        .await
+        .unwrap();
+    audit
+        .log_tool_permission_check("srv", "t", true, "ok", u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_tool_permission_check("srv", "t", false, "no", u(), s())
+        .await
+        .unwrap();
 
     let recs = all_records(&storage).await;
     assert_eq!(recs[0].action, "tool_enable");
@@ -89,13 +127,19 @@ async fn tool_events_distinguish_success_and_failure() {
     assert!(matches!(recs[2].event_type, AuditEventType::DataAccess));
     assert_eq!(recs[2].metadata["has_result"], true);
     assert_eq!(recs[2].metadata["execution_time_ms"], 42);
-    assert!(matches!(recs[3].event_type, AuditEventType::SecurityViolation));
+    assert!(matches!(
+        recs[3].event_type,
+        AuditEventType::SecurityViolation
+    ));
     assert_eq!(recs[3].metadata["error_message"], "kaboom");
     assert_eq!(recs[3].user_id, None);
     assert_eq!(recs[2].resource, "mcp_tool:srv.t");
     assert_eq!(recs[4].action, "tool_access_granted");
     assert_eq!(recs[5].action, "tool_access_denied");
-    assert!(matches!(recs[5].event_type, AuditEventType::SecurityViolation));
+    assert!(matches!(
+        recs[5].event_type,
+        AuditEventType::SecurityViolation
+    ));
     assert_eq!(recs[5].metadata["reason"], "no");
 }
 
@@ -107,9 +151,18 @@ async fn pool_health_and_protocol_events() {
         .log_connection_pool_event("srv", "acquired", json!({"n": 3}), u(), s())
         .await
         .unwrap();
-    audit.log_health_check("srv", true, json!({}), u(), s()).await.unwrap();
-    audit.log_health_check("srv", false, json!({"e": 1}), u(), s()).await.unwrap();
-    audit.log_protocol_validation("request", true, None, u(), s()).await.unwrap();
+    audit
+        .log_health_check("srv", true, json!({}), u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_health_check("srv", false, json!({"e": 1}), u(), s())
+        .await
+        .unwrap();
+    audit
+        .log_protocol_validation("request", true, None, u(), s())
+        .await
+        .unwrap();
     audit
         .log_protocol_validation("request", false, Some("bad".into()), u(), s())
         .await
@@ -120,7 +173,10 @@ async fn pool_health_and_protocol_events() {
     assert_eq!(recs[0].resource, "mcp_connection_pool:srv");
     assert_eq!(recs[1].action, "health_check_passed");
     assert_eq!(recs[2].action, "health_check_failed");
-    assert!(matches!(recs[2].event_type, AuditEventType::SecurityViolation));
+    assert!(matches!(
+        recs[2].event_type,
+        AuditEventType::SecurityViolation
+    ));
     assert_eq!(recs[3].action, "protocol_validation_passed");
     assert_eq!(recs[4].action, "protocol_validation_failed");
     assert_eq!(recs[4].metadata["error_details"], "bad");

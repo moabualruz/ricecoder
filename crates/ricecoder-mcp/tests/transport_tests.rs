@@ -37,7 +37,10 @@ async fn http_request_posts_params_to_method_path() {
     t.send(&request("tools/call")).await.unwrap();
     let got = rx.recv().await.unwrap();
     assert_eq!(got.request_line, "POST /tools/call HTTP/1.1");
-    assert_eq!(serde_json::from_str::<serde_json::Value>(&got.body).unwrap(), json!({"a": 1}));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&got.body).unwrap(),
+        json!({"a": 1})
+    );
 }
 
 #[tokio::test]
@@ -74,7 +77,10 @@ async fn http_rejects_response_messages_and_receive() {
         id: "1".into(),
         result: json!(null),
     });
-    assert!(matches!(t.send(&resp).await, Err(Error::ValidationError(_))));
+    assert!(matches!(
+        t.send(&resp).await,
+        Err(Error::ValidationError(_))
+    ));
     assert!(matches!(t.receive().await, Err(Error::ValidationError(_))));
     assert!(t.close().await.is_ok());
 }
@@ -97,7 +103,10 @@ async fn http_is_connected_uses_health_endpoint() {
     let (url, mut rx) = spawn_http_server(200, "text/plain", "ok").await;
     let t = HTTPTransport::with_client(&url, reqwest::Client::new());
     assert!(t.is_connected().await);
-    assert_eq!(rx.recv().await.unwrap().request_line, "GET /health HTTP/1.1");
+    assert_eq!(
+        rx.recv().await.unwrap().request_line,
+        "GET /health HTTP/1.1"
+    );
 }
 
 fn auth(kind: HTTPAuthType, creds: &[(&str, &str)]) -> HTTPAuthConfig {
@@ -124,7 +133,10 @@ async fn http_basic_bearer_and_apikey_headers_are_sent() {
             "Bearer tok",
         ),
         (
-            auth(HTTPAuthType::ApiKey, &[("header", "x-api-key"), ("key", "k1")]),
+            auth(
+                HTTPAuthType::ApiKey,
+                &[("header", "x-api-key"), ("key", "k1")],
+            ),
             "x-api-key",
             "k1",
         ),
@@ -148,7 +160,8 @@ async fn http_none_auth_sends_no_authorization() {
 
 #[tokio::test]
 async fn http_oauth2_without_manager_is_authorization_error() {
-    let t = HTTPTransport::with_auth("http://127.0.0.1:1", auth(HTTPAuthType::OAuth2, &[])).unwrap();
+    let t =
+        HTTPTransport::with_auth("http://127.0.0.1:1", auth(HTTPAuthType::OAuth2, &[])).unwrap();
     assert!(matches!(
         t.send(&request("m")).await,
         Err(Error::AuthorizationError(m)) if m.contains("not configured")
@@ -157,7 +170,11 @@ async fn http_oauth2_without_manager_is_authorization_error() {
 
 #[tokio::test]
 async fn http_oauth2_requires_token_and_user_ids() {
-    let manager = std::sync::Arc::new(ricecoder_security::TokenManager::new(std::sync::Arc::new(ricecoder_security::AuditLogger::new(std::sync::Arc::new(ricecoder_security::MemoryAuditStorage::new())))));
+    let manager = std::sync::Arc::new(ricecoder_security::TokenManager::new(std::sync::Arc::new(
+        ricecoder_security::AuditLogger::new(std::sync::Arc::new(
+            ricecoder_security::MemoryAuditStorage::new(),
+        )),
+    )));
     let t = HTTPTransport::with_auth("http://127.0.0.1:1", auth(HTTPAuthType::OAuth2, &[]))
         .unwrap()
         .with_oauth_manager(manager.clone());
@@ -170,10 +187,17 @@ async fn http_oauth2_requires_token_and_user_ids() {
 
 #[tokio::test]
 async fn http_oauth2_unknown_token_is_rejected() {
-    let manager = std::sync::Arc::new(ricecoder_security::TokenManager::new(std::sync::Arc::new(ricecoder_security::AuditLogger::new(std::sync::Arc::new(ricecoder_security::MemoryAuditStorage::new())))));
+    let manager = std::sync::Arc::new(ricecoder_security::TokenManager::new(std::sync::Arc::new(
+        ricecoder_security::AuditLogger::new(std::sync::Arc::new(
+            ricecoder_security::MemoryAuditStorage::new(),
+        )),
+    )));
     let t = HTTPTransport::with_auth(
         "http://127.0.0.1:1",
-        auth(HTTPAuthType::OAuth2, &[("token_id", "nope"), ("user_id", "u")]),
+        auth(
+            HTTPAuthType::OAuth2,
+            &[("token_id", "nope"), ("user_id", "u")],
+        ),
     )
     .unwrap()
     .with_oauth_manager(manager);
@@ -271,7 +295,11 @@ fn cfg(kind: TransportType) -> TransportConfig {
 
 #[tokio::test]
 async fn factory_requires_matching_config_section() {
-    for kind in [TransportType::Stdio, TransportType::HTTP, TransportType::SSE] {
+    for kind in [
+        TransportType::Stdio,
+        TransportType::HTTP,
+        TransportType::SSE,
+    ] {
         assert!(matches!(
             TransportFactory::create(&cfg(kind)),
             Err(Error::ConfigError(_))

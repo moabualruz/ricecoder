@@ -48,17 +48,33 @@ fn allow_rule_still_requires_matching_rbac_permission() {
     let m = manager(vec![rule("*", PermissionLevelConfig::Allow)]);
     let runner = principal("p", &["runner"]);
     let reader = principal("q", &["reader"]);
-    assert!(m.check_tool_execution_permission(&runner, "misc-tool", None).unwrap());
-    assert!(!m.check_tool_execution_permission(&reader, "misc-tool", None).unwrap());
+    assert!(m
+        .check_tool_execution_permission(&runner, "misc-tool", None)
+        .unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&reader, "misc-tool", None)
+        .unwrap());
     // prefix based permission mapping
-    assert!(m.check_tool_execution_permission(&reader, "read-file", None).unwrap());
-    assert!(!m.check_tool_execution_permission(&runner, "read-file", None).unwrap());
+    assert!(m
+        .check_tool_execution_permission(&reader, "read-file", None)
+        .unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&runner, "read-file", None)
+        .unwrap());
     let writer = principal("w", &["writer"]);
-    assert!(m.check_tool_execution_permission(&writer, "file-edit", None).unwrap());
-    assert!(!m.check_tool_execution_permission(&writer, "admin-x", None).unwrap());
+    assert!(m
+        .check_tool_execution_permission(&writer, "file-edit", None)
+        .unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&writer, "admin-x", None)
+        .unwrap());
     let admin = principal("a", &["admin"]);
-    assert!(m.check_tool_execution_permission(&admin, "admin-x", None).unwrap());
-    assert!(m.check_tool_execution_permission(&runner, "execute-cmd", None).unwrap());
+    assert!(m
+        .check_tool_execution_permission(&admin, "admin-x", None)
+        .unwrap());
+    assert!(m
+        .check_tool_execution_permission(&runner, "execute-cmd", None)
+        .unwrap());
 }
 
 #[test]
@@ -69,11 +85,19 @@ fn ask_requires_rbac_and_deny_always_blocks() {
     ]);
     let admin = principal("a", &["admin"]);
     let nobody = principal("n", &[]);
-    assert!(m.check_tool_execution_permission(&admin, "ask-it", None).unwrap());
-    assert!(!m.check_tool_execution_permission(&nobody, "ask-it", None).unwrap());
-    assert!(!m.check_tool_execution_permission(&admin, "deny-it", None).unwrap());
+    assert!(m
+        .check_tool_execution_permission(&admin, "ask-it", None)
+        .unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&nobody, "ask-it", None)
+        .unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&admin, "deny-it", None)
+        .unwrap());
     // unmatched tool defaults to deny
-    assert!(!m.check_tool_execution_permission(&admin, "other", None).unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&admin, "other", None)
+        .unwrap());
 }
 
 #[test]
@@ -81,28 +105,44 @@ fn agent_rule_overrides_global_rule() {
     let mut ac = AccessControl::new();
     ac.add_custom_role("runner".into(), vec![Permission::Execute]);
     let mut pm = MCPPermissionManager::new();
-    pm.add_global_rule(rule("*", PermissionLevelConfig::Deny)).unwrap();
-    pm.add_agent_rule("agent-1".into(), rule("*", PermissionLevelConfig::Allow)).unwrap();
+    pm.add_global_rule(rule("*", PermissionLevelConfig::Deny))
+        .unwrap();
+    pm.add_agent_rule("agent-1".into(), rule("*", PermissionLevelConfig::Allow))
+        .unwrap();
     let m = MCRBACManager::new(Arc::new(ac), Arc::new(pm));
     let p = principal("p", &["runner"]);
-    assert!(m.check_tool_execution_permission(&p, "t", Some("agent-1")).unwrap());
-    assert!(!m.check_tool_execution_permission(&p, "t", Some("agent-2")).unwrap());
+    assert!(m
+        .check_tool_execution_permission(&p, "t", Some("agent-1"))
+        .unwrap());
+    assert!(!m
+        .check_tool_execution_permission(&p, "t", Some("agent-2"))
+        .unwrap());
     assert!(!m.check_tool_execution_permission(&p, "t", None).unwrap());
 }
 
 #[test]
 fn server_access_uses_role_mapping() {
     let m = manager(vec![]);
-    assert!(m.check_server_access(&principal("p", &["mcp-user"]), "s").unwrap());
-    assert!(m.check_server_access(&principal("p", &["srv"]), "s").unwrap());
-    assert!(!m.check_server_access(&principal("p", &["reader"]), "s").unwrap());
-    assert!(!m.check_server_access(&principal("p", &["unknown"]), "s").unwrap());
+    assert!(m
+        .check_server_access(&principal("p", &["mcp-user"]), "s")
+        .unwrap());
+    assert!(m
+        .check_server_access(&principal("p", &["srv"]), "s")
+        .unwrap());
+    assert!(!m
+        .check_server_access(&principal("p", &["reader"]), "s")
+        .unwrap());
+    assert!(!m
+        .check_server_access(&principal("p", &["unknown"]), "s")
+        .unwrap());
 }
 
 #[test]
 fn principal_permissions_listing() {
     let m = manager(vec![]);
-    assert!(m.get_principal_mcp_permissions(&principal("p", &[])).is_empty());
+    assert!(m
+        .get_principal_mcp_permissions(&principal("p", &[]))
+        .is_empty());
     let perms = m.get_principal_mcp_permissions(&principal("p", &["admin"]));
     for expected in [
         "mcp:server:access",
@@ -124,13 +164,17 @@ async fn middleware_authorizes_and_audits_both_outcomes() {
         Arc::new(manager(vec![rule("*", PermissionLevelConfig::Allow)])),
         logger,
     );
-    mw.authorize_server_access(&principal("p", &["srv"]), "s1").await.unwrap();
+    mw.authorize_server_access(&principal("p", &["srv"]), "s1")
+        .await
+        .unwrap();
     let err = mw
         .authorize_server_access(&principal("q", &[]), "s1")
         .await
         .unwrap_err();
     assert!(matches!(err, Error::AuthorizationError(m) if m.contains("s1")));
-    mw.authorize_tool_execution(&principal("p", &["runner"]), "t", None).await.unwrap();
+    mw.authorize_tool_execution(&principal("p", &["runner"]), "t", None)
+        .await
+        .unwrap();
     let err = mw
         .authorize_tool_execution(&principal("q", &["reader"]), "t", None)
         .await
@@ -142,7 +186,10 @@ async fn middleware_authorizes_and_audits_both_outcomes() {
     assert_eq!(recs[0].resource, "mcp:server:s1");
     assert_eq!(recs[0].action, "access");
     assert!(matches!(recs[0].event_type, AuditEventType::Authorization));
-    assert!(matches!(recs[1].event_type, AuditEventType::SecurityViolation));
+    assert!(matches!(
+        recs[1].event_type,
+        AuditEventType::SecurityViolation
+    ));
     assert_eq!(recs[1].metadata["reason"], "RBAC check failed");
     assert_eq!(recs[2].resource, "mcp:tool:t");
     assert_eq!(recs[2].action, "execute");

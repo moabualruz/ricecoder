@@ -140,3 +140,43 @@ pub async fn all_records(storage: &MemoryAuditStorage) -> Vec<AuditRecord> {
         .await
         .unwrap()
 }
+
+/// Server config whose stdio "server" is a shell one-liner that prints `script_output`
+/// (one JSON line) after reading the first request line, then echoes whatever follows.
+pub fn scripted_stdio_config(id: &str, response_json: &str) -> ServerConfig {
+    use ricecoder_mcp::transport::StdioConfig;
+    let mut cfg = server_config(id);
+    cfg.transport_config = TransportConfig {
+        transport_type: TransportType::Stdio,
+        stdio_config: Some(StdioConfig {
+            command: "sh".to_string(),
+            args: vec![
+                "-c".to_string(),
+                format!("read line; printf '%s\\n' '{}'; cat", response_json),
+            ],
+        }),
+        http_config: None,
+        sse_config: None,
+    };
+    cfg
+}
+
+pub const TOOLS_RESPONSE: &str = r#"{"type":"response","data":{"id":"x","result":{"tools":[{"name":"grep","description":"search","inputSchema":{"type":"object","properties":{"pattern":{"type":"string","description":"regex"},"limit":{"type":"number","default":5}},"required":["pattern"]}},{"name":"bare"},{"description":"nameless"}]}}}"#;
+
+/// Wait until the manager's background health monitor has finished its first (immediate)
+/// tick, so it cannot interleave with the test's own start/stop operations. The next tick
+/// is 30 seconds away. Works by registering a probe server the monitor must visit.
+pub async fn settle(m: &ricecoder_mcp::server_management::ServerManager) {
+    let mut probe = server_config("settle-probe");
+    probe.max_reconnect_attempts = 0;
+    m.register_server(probe).await.unwrap();
+    for _ in 0..100_000 {
+        let reg = m.get_server("settle-probe").await.unwrap();
+        if reg.health.last_error.is_some() {
+            m.unregister_server("settle-probe").await.unwrap();
+            return;
+        }
+        tokio::task::yield_now().await;
+    }
+    panic!("health monitor never ticked");
+}
