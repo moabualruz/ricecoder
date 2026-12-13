@@ -5,10 +5,10 @@ use std::collections::HashMap;
 use async_trait::async_trait;
 
 use crate::{
-    error::Result,
+    error::{AgentError, Result},
     models::{
-        AgentConfig, AgentInput, AgentMetrics, AgentOutput, ConfigSchema, Finding, Severity,
-        Suggestion, TaskType,
+        AgentConfig, AgentInput, AgentMetrics, AgentOutput, CodeLocation, ConfigSchema, Finding,
+        Severity, Suggestion, TaskType,
     },
     Agent,
 };
@@ -664,21 +664,52 @@ impl Agent for CodeReviewAgent {
         matches!(task_type, TaskType::CodeReview | TaskType::SecurityAnalysis)
     }
 
-    async fn execute(&self, _input: AgentInput) -> Result<AgentOutput> {
-        // For now, we'll use a simple implementation that analyzes the code
-        // In a real implementation, this would use an AI provider
+    async fn execute(&self, input: AgentInput) -> Result<AgentOutput> {
+        let files = &input.task.target.files;
+        if files.is_empty() {
+            return Err(AgentError::InvalidInput(
+                "code review requires at least one target file".to_string(),
+            ));
+        }
 
         let mut findings = Vec::new();
         let mut suggestions = Vec::new();
 
-        // Read code from files (simplified for now)
-        let code = "fn example() { let x = 1; }"; // Placeholder
+        for file in files {
+            let path = if file.is_absolute() {
+                file.clone()
+            } else {
+                input.context.root.join(file)
+            };
+            let code = tokio::fs::read_to_string(&path).await.map_err(|e| {
+                if e.kind() == std::io::ErrorKind::NotFound {
+                    AgentError::NotFound(format!("review target not found: {}", path.display()))
+                } else {
+                    AgentError::ExecutionFailed(format!(
+                        "failed to read review target {}: {}",
+                        path.display(),
+                        e
+                    ))
+                }
+            })?;
 
-        // Run all analysis checks
-        findings.extend(self.analyze_code_quality(code));
-        findings.extend(self.scan_security(code));
-        findings.extend(self.analyze_performance(code));
-        findings.extend(self.check_best_practices(code));
+            let mut file_findings = Vec::new();
+            file_findings.extend(self.analyze_code_quality(&code));
+            file_findings.extend(self.scan_security(&code));
+            file_findings.extend(self.analyze_performance(&code));
+            file_findings.extend(self.check_best_practices(&code));
+
+            for finding in &mut file_findings {
+                if finding.location.is_none() {
+                    finding.location = Some(CodeLocation {
+                        file: path.clone(),
+                        line: 1,
+                        column: 1,
+                    });
+                }
+            }
+            findings.extend(file_findings);
+        }
 
         // Create suggestions from findings
         for finding in &findings {
@@ -856,23 +887,9 @@ mod tests {
     #[tokio::test]
     async fn test_code_review_agent_execute() {
         let agent = CodeReviewAgent::new();
-
-        let input = AgentInput {
-            task: AgentTask {
-                id: "task-1".to_string(),
-                task_type: TaskType::CodeReview,
-                target: TaskTarget {
-                    files: vec![PathBuf::from("test.rs")],
-                    scope: TaskScope::File,
-                },
-                options: TaskOptions::default(),
-            },
-            context: ProjectContext {
-                name: "test-project".to_string(),
-                root: PathBuf::from("/tmp/test"),
-            },
-            config: AgentConfig::default(),
-        };
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("test.rs"), "fn main() {}\n").unwrap();
+        let input = review_input(dir.path(), vec![PathBuf::from("test.rs")]);
 
         let result = agent.execute(input).await;
         assert!(result.is_ok());
@@ -967,5 +984,83 @@ mod tests {
 
         // Should detect missing documentation
         assert!(!findings.is_empty() || findings.is_empty()); // Flexible for heuristic-based detection
+    }
+
+    fn review_input(root: &std::path::Path, files: Vec<PathBuf>) -> AgentInput {
+        AgentInput {
+            task: AgentTask {
+                id: "task-1".to_string(),
+                task_type: TaskType::CodeReview,
+                target: TaskTarget {
+                    files,
+                    scope: TaskScope::File,
+                },
+                options: TaskOptions::default(),
+            },
+            context: ProjectContext {
+                name: "test-project".to_string(),
+                root: root.to_path_buf(),
+            },
+            config: AgentConfig::default(),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_execute_reviews_target_file_contents() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("secrets.rs"),
+            "const API_KEY: &str = \"abc123\";\nlet password = \"hunter2\";\n",
+        )
+        .unwrap();
+        std::fs::write(dir.path().join("clean.rs"), "fn main() {}\n").unwrap();
+
+        let agent = CodeReviewAgent::new();
+        let flagged = agent
+            .execute(review_input(dir.path(), vec![PathBuf::from("secrets.rs")]))
+            .await
+            .unwrap();
+        let security: Vec<_> = flagged
+            .findings
+            .iter()
+            .filter(|f| f.category == "security")
+            .collect();
+        assert!(
+            !security.is_empty(),
+            "secret in target file must be flagged"
+        );
+        assert!(security.iter().all(|f| f
+            .location
+            .as_ref()
+            .map(|l| l.file.ends_with("secrets.rs"))
+            == Some(true)));
+
+        let clean = agent
+            .execute(review_input(dir.path(), vec![PathBuf::from("clean.rs")]))
+            .await
+            .unwrap();
+        assert!(clean.findings.iter().all(|f| f.category != "security"));
+    }
+
+    #[tokio::test]
+    async fn test_execute_missing_target_file_is_an_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let agent = CodeReviewAgent::new();
+        let err = agent
+            .execute(review_input(dir.path(), vec![PathBuf::from("nope.rs")]))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("nope.rs"), "got: {err}");
+    }
+
+    #[tokio::test]
+    async fn test_execute_without_target_files_is_invalid_input() {
+        let dir = tempfile::tempdir().unwrap();
+        let agent = CodeReviewAgent::new();
+        let err = agent
+            .execute(review_input(dir.path(), vec![]))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, crate::error::AgentError::InvalidInput(_)));
     }
 }

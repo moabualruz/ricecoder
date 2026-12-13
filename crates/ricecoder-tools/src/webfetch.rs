@@ -231,6 +231,58 @@ impl Default for WebfetchCache {
     }
 }
 
+/// Tags that separate text, so adjacent content must not be glued together
+fn is_block_tag(tag: &str) -> bool {
+    const BLOCK_TAGS: &[&str] = &[
+        "address",
+        "article",
+        "aside",
+        "blockquote",
+        "br",
+        "dd",
+        "details",
+        "div",
+        "dl",
+        "dt",
+        "fieldset",
+        "figcaption",
+        "figure",
+        "footer",
+        "form",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "header",
+        "hr",
+        "li",
+        "main",
+        "nav",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "summary",
+        "table",
+        "tbody",
+        "td",
+        "tfoot",
+        "th",
+        "thead",
+        "tr",
+        "ul",
+    ];
+    let name: String = tag
+        .trim_start_matches('/')
+        .chars()
+        .take_while(|c| c.is_ascii_alphanumeric())
+        .collect::<String>()
+        .to_ascii_lowercase();
+    BLOCK_TAGS.contains(&name.as_str())
+}
+
 /// Convert HTML to plain text (strip tags)
 fn html_to_text(html: &str) -> String {
     // Simple HTML tag stripping - removes all <...> tags
@@ -238,6 +290,7 @@ fn html_to_text(html: &str) -> String {
     let mut in_tag = false;
     let mut in_script = false;
     let mut in_style = false;
+    let mut tag_buf = String::new();
 
     let html_lower = html.to_lowercase();
     let chars: Vec<char> = html.chars().collect();
@@ -283,9 +336,15 @@ fn html_to_text(html: &str) -> String {
 
         if c == '<' {
             in_tag = true;
+            tag_buf.clear();
         } else if c == '>' {
             in_tag = false;
-        } else if !in_tag {
+            if is_block_tag(&tag_buf) {
+                result.push(' ');
+            }
+        } else if in_tag {
+            tag_buf.push(c);
+        } else {
             result.push(c);
         }
         i += 1;
@@ -377,7 +436,24 @@ fn html_to_markdown(html: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::html_to_markdown;
+    use super::{html_to_markdown, html_to_text};
+
+    #[test]
+    fn html_to_text_separates_adjacent_blocks() {
+        assert_eq!(
+            html_to_text("<h1>Title</h1><p>Hello</p><div>A</div><div>B<br>C</div>"),
+            "Title Hello A B C"
+        );
+        assert_eq!(html_to_text("<ul><li>one</li><li>two</li></ul>"), "one two");
+    }
+
+    #[test]
+    fn html_to_text_keeps_inline_elements_joined() {
+        assert_eq!(
+            html_to_text("<p>un<b>bold</b>able <a href=\"x\">link</a>.</p>"),
+            "unboldable link."
+        );
+    }
 
     #[test]
     fn converts_strong_b_em_and_i_tags() {
@@ -450,7 +526,7 @@ impl WebfetchTool {
                     "INVALID_SCHEME",
                     "Only http and https schemes are supported",
                 )
-                .with_suggestion("Use http:// or https:// URLs"))
+                .with_suggestion("Use http:// or https:// URLs"));
             }
         }
 

@@ -48,6 +48,10 @@ pub enum LspError {
     /// Timeout error
     #[error("Timeout error: {0}")]
     TimeoutError(String),
+
+    /// The peer closed the connection (end of input)
+    #[error("Connection closed")]
+    ConnectionClosed,
 }
 
 /// Server state tracking

@@ -104,7 +104,7 @@ impl RefactoringProvider for PythonRefactoringProvider {
                 Self::apply_python_rename(
                     code,
                     &refactoring.target.symbol,
-                    &refactoring.target.symbol,
+                    refactoring.require_new_name()?,
                 )
             }
             _ => Ok(code.to_string()),

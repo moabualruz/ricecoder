@@ -105,7 +105,7 @@ pub use todo::{
 pub use tool::{
     ParameterSchema, Tool, ToolDefinition, ToolExecutionResult, ToolParameters, ToolWrapper,
 };
-pub use write::{WriteError, WriteInput, WriteMetadata, WriteOutput, WriteTool};
+pub use write::{FileTimeTracker, WriteError, WriteInput, WriteMetadata, WriteOutput, WriteTool};
 
 // File system tools
 pub use glob::{GlobInput, GlobOutput, GlobTool};
