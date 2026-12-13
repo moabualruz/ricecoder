@@ -83,11 +83,11 @@ impl RefactoringProvider for GenericRefactoringProvider {
     ) -> Result<String> {
         // For generic refactoring, we do simple text-based transformations
         match refactoring.refactoring_type {
-            RefactoringType::Rename => {
-                // Simple rename: replace symbol with new name
-                // Note: In a real implementation, we would get the new name from options
-                Ok(code.to_string())
-            }
+            RefactoringType::Rename => Self::apply_rename(
+                code,
+                &refactoring.target.symbol,
+                refactoring.require_new_name()?,
+            ),
             RefactoringType::RemoveUnused => {
                 // For generic, we can't reliably detect unused code
                 Ok(code.to_string())
@@ -186,8 +186,13 @@ mod tests {
             options: RefactoringOptions::default(),
         };
 
+        let result = provider.apply_refactoring("code with old", "unknown", &refactoring);
+        assert!(result.is_err());
+
+        let mut refactoring = refactoring;
+        refactoring.options.new_name = Some("new".to_string());
         let result = provider.apply_refactoring("code with old", "unknown", &refactoring)?;
-        assert_eq!(result, "code with old");
+        assert_eq!(result, "code with new");
 
         Ok(())
     }

@@ -244,19 +244,59 @@ impl GitIntegration {
             .map_err(|e| FileError::GitError(format!("Failed to generate diff: {}", e)))?;
 
         // Convert git2 diff to our FileDiff format
-        for delta in diff.deltas() {
-            if let Some(path) = delta.new_file().path() {
-                let file_diff = crate::models::FileDiff {
-                    path: path.to_path_buf(),
-                    hunks: vec![],
-                    stats: crate::models::DiffStats {
-                        additions: 0,
-                        deletions: 0,
-                        files_changed: 1,
-                    },
-                };
-                diffs.push(file_diff);
+        let git_err = |what: &str, e: git2::Error| FileError::GitError(format!("{}: {}", what, e));
+
+        for idx in 0..diff.deltas().len() {
+            let Some(patch) = git2::Patch::from_diff(&diff, idx)
+                .map_err(|e| git_err("Failed to build patch", e))?
+            else {
+                continue;
+            };
+            let Some(path) = patch.delta().new_file().path().map(|p| p.to_path_buf()) else {
+                continue;
+            };
+            let (_, additions, deletions) = patch
+                .line_stats()
+                .map_err(|e| git_err("Failed to compute line stats", e))?;
+
+            let mut hunks = Vec::new();
+            for hunk_idx in 0..patch.num_hunks() {
+                let (header, line_count) = patch
+                    .hunk(hunk_idx)
+                    .map_err(|e| git_err("Failed to read hunk", e))?;
+                let mut lines = Vec::with_capacity(line_count);
+                for line_idx in 0..line_count {
+                    let line = patch
+                        .line_in_hunk(hunk_idx, line_idx)
+                        .map_err(|e| git_err("Failed to read hunk line", e))?;
+                    let content = String::from_utf8_lossy(line.content())
+                        .trim_end_matches(['\r', '\n'])
+                        .to_string();
+                    match line.origin() {
+                        ' ' => lines.push(crate::models::DiffLine::Context(content)),
+                        '+' => lines.push(crate::models::DiffLine::Added(content)),
+                        '-' => lines.push(crate::models::DiffLine::Removed(content)),
+                        _ => {}
+                    }
+                }
+                hunks.push(crate::models::DiffHunk {
+                    old_start: header.old_start() as usize,
+                    old_count: header.old_lines() as usize,
+                    new_start: header.new_start() as usize,
+                    new_count: header.new_lines() as usize,
+                    lines,
+                });
             }
+
+            diffs.push(crate::models::FileDiff {
+                path,
+                hunks,
+                stats: crate::models::DiffStats {
+                    additions,
+                    deletions,
+                    files_changed: 1,
+                },
+            });
         }
 
         Ok(diffs)

@@ -113,14 +113,24 @@ impl FileWatcher {
 
         // Initialize watcher if not already done
         if self.watcher.is_none() {
+            let pending = Arc::clone(&self.pending_events);
+            let running = Arc::clone(&self.running);
+            let sender = self.event_sender.clone();
+            let config = self.config.clone();
             let watcher = RecommendedWatcher::new(
-                |res| {
-                    // For now, we just log the event. In a real implementation,
-                    // you'd want to handle this properly with channels.
-                    match res {
-                        Ok(event) => debug!("File event: {:?}", event),
-                        Err(e) => error!("File watcher error: {}", e),
+                move |res: notify::Result<notify::Event>| match res {
+                    Ok(event) => {
+                        debug!("File event: {:?}", event);
+                        if !*running.lock().unwrap() {
+                            return;
+                        }
+                        let mut pending = pending.lock().unwrap();
+                        record_event(&mut pending, &config, &event);
+                        if pending.len() >= config.max_batch_size {
+                            flush_pending(&mut pending, &sender, &config, true);
+                        }
                     }
+                    Err(e) => error!("File watcher error: {}", e),
                 },
                 Config::default(),
             )
@@ -210,42 +220,94 @@ impl FileWatcher {
         if !self.is_running() {
             return Ok(());
         }
-
         let mut pending = self.pending_events.lock().unwrap();
-        let now = Instant::now();
-        let mut batch_events = Vec::new();
-
-        // Collect events that are old enough to flush
-        let mut to_remove = Vec::new();
-        for (path, (event, timestamp)) in pending.iter() {
-            if now.duration_since(*timestamp) >= self.config.debounce_delay {
-                batch_events.push(event.clone());
-                to_remove.push(path.clone());
-            }
-        }
-
-        // Remove flushed events
-        for path in to_remove {
-            pending.remove(&path);
-        }
-
-        // Send batch if we have events
-        if !batch_events.is_empty() {
-            let count = batch_events.len();
-            let batch = FileChangeBatch {
-                timestamp: now,
-                events: batch_events,
-                count,
-            };
-
-            if let Err(e) = self.event_sender.send(batch) {
-                warn!("Failed to send file change batch: {}", e);
-            } else {
-                debug!("Sent file change batch with {} events", count);
-            }
-        }
-
+        flush_pending(&mut pending, &self.event_sender, &self.config, false);
         Ok(())
+    }
+}
+
+type PendingEvents = HashMap<PathBuf, (FileChangeEvent, Instant)>;
+
+fn extension_matches(config: &WatcherConfig, path: &Path) -> bool {
+    if config.file_extensions.is_empty() {
+        return true;
+    }
+    let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+        return false;
+    };
+    config
+        .file_extensions
+        .iter()
+        .any(|want| want.trim_start_matches('.').eq_ignore_ascii_case(ext))
+}
+
+fn translate_kind(kind: &notify::EventKind, path: &Path) -> Option<FileChangeEvent> {
+    use notify::{event::ModifyKind, EventKind};
+    let path = path.to_path_buf();
+    match kind {
+        EventKind::Create(_) => Some(FileChangeEvent::Created(path)),
+        EventKind::Remove(_) => Some(FileChangeEvent::Deleted(path)),
+        EventKind::Modify(ModifyKind::Name(_)) => Some(if path.exists() {
+            FileChangeEvent::Created(path)
+        } else {
+            FileChangeEvent::Deleted(path)
+        }),
+        EventKind::Modify(_) => Some(FileChangeEvent::Modified(path)),
+        _ => None,
+    }
+}
+
+/// Record a notify event into the pending map, coalescing per path and
+/// honoring the configured extension filter.
+fn record_event(pending: &mut PendingEvents, config: &WatcherConfig, event: &notify::Event) {
+    let now = Instant::now();
+    for path in &event.paths {
+        if !extension_matches(config, path) {
+            continue;
+        }
+        let Some(mut new_event) = translate_kind(&event.kind, path) else {
+            continue;
+        };
+        if let Some((FileChangeEvent::Created(_), _)) = pending.get(path) {
+            if matches!(new_event, FileChangeEvent::Modified(_)) {
+                new_event = FileChangeEvent::Created(path.clone());
+            }
+        }
+        pending.insert(path.clone(), (new_event, now));
+    }
+}
+
+/// Flush pending events (all when `force`, otherwise only those older than the
+/// debounce delay) as batches of at most `max_batch_size` events.
+fn flush_pending(
+    pending: &mut PendingEvents,
+    sender: &broadcast::Sender<FileChangeBatch>,
+    config: &WatcherConfig,
+    force: bool,
+) {
+    let now = Instant::now();
+    let ready: Vec<PathBuf> = pending
+        .iter()
+        .filter(|(_, (_, ts))| force || now.duration_since(*ts) >= config.debounce_delay)
+        .map(|(path, _)| path.clone())
+        .collect();
+
+    let events: Vec<FileChangeEvent> = ready
+        .iter()
+        .filter_map(|path| pending.remove(path).map(|(event, _)| event))
+        .collect();
+
+    for chunk in events.chunks(config.max_batch_size.max(1)) {
+        let batch = FileChangeBatch {
+            timestamp: now,
+            events: chunk.to_vec(),
+            count: chunk.len(),
+        };
+        if let Err(e) = sender.send(batch) {
+            warn!("Failed to send file change batch: {}", e);
+        } else {
+            debug!("Sent file change batch with {} events", chunk.len());
+        }
     }
 }
 

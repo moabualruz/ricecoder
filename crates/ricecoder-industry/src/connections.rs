@@ -364,16 +364,17 @@ impl ConnectionManager {
         self.connections.read().await.keys().cloned().collect()
     }
 
-    /// Test all connections
+    /// Test every registered connection and report whether each is healthy.
+    ///
+    /// A connection whose test errors is reported as `false`. The write lock is
+    /// held for the duration because `test_connection` needs `&mut self`.
     pub async fn test_all_connections(&self) -> IndustryResult<HashMap<String, bool>> {
         let mut results = HashMap::new();
-        let connections = self.connections.read().await;
+        let mut connections = self.connections.write().await;
 
-        for (id, _conn) in connections.iter() {
-            // Note: This creates a simple test without mutation
-            // In a real implementation, you might want to handle this differently
-            let result = true; // Placeholder - actual testing would require mutable access
-            results.insert(id.clone(), result);
+        for (id, conn) in connections.iter_mut() {
+            let healthy = conn.test_connection().await.unwrap_or(false);
+            results.insert(id.clone(), healthy);
         }
 
         Ok(results)

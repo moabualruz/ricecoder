@@ -109,7 +109,7 @@ impl RefactoringProvider for RustRefactoringProvider {
                 Self::apply_rust_rename(
                     code,
                     &refactoring.target.symbol,
-                    &refactoring.target.symbol,
+                    refactoring.require_new_name()?,
                 )
             }
             _ => Ok(code.to_string()),
