@@ -559,3 +559,205 @@ impl Default for CommandBlocksWidget {
         Self::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cmd(text: &str, status: CommandStatus) -> Command {
+        let mut c = Command::new(text);
+        c.status = status;
+        c
+    }
+
+    #[test]
+    fn status_texts() {
+        let table = [
+            (CommandStatus::Pending, "⏳ Pending", "pending"),
+            (CommandStatus::Running, "⚙️  Running", "running"),
+            (CommandStatus::Success, "✓ Success", "success"),
+            (CommandStatus::Failed, "✗ Failed", "failed"),
+            (CommandStatus::Cancelled, "⊘ Cancelled", "cancelled"),
+        ];
+        for (s, display, short) in table {
+            assert_eq!(s.display_text(), display);
+            assert_eq!(s.short_text(), short);
+        }
+    }
+
+    #[test]
+    fn command_lifecycle_success_and_failure() {
+        let mut c = Command::new("ls");
+        assert_eq!(c.text, "ls");
+        assert_eq!(c.status, CommandStatus::Pending);
+        assert!(!c.is_complete());
+        assert!(c.duration_secs().is_none());
+
+        c.start();
+        assert_eq!(c.status, CommandStatus::Running);
+        assert!(c.started_at.is_some());
+        assert!(!c.is_complete());
+        assert!(c.duration_secs().is_some());
+
+        c.append_output("a\n");
+        c.append_output("b\n");
+        assert_eq!(c.output, "a\nb\n");
+
+        c.complete(0);
+        assert_eq!(c.status, CommandStatus::Success);
+        assert_eq!(c.exit_code, Some(0));
+        assert!(c.is_complete());
+
+        let mut f = Command::new("false");
+        f.start();
+        f.complete(1);
+        assert_eq!(f.status, CommandStatus::Failed);
+        assert_eq!(f.exit_code, Some(1));
+        assert!(f.is_complete());
+    }
+
+    #[test]
+    fn command_cancel_and_fixed_durations() {
+        let mut c = Command::new("sleep");
+        c.cancel();
+        assert_eq!(c.status, CommandStatus::Cancelled);
+        assert!(c.finished_at.is_some());
+        assert!(c.is_complete());
+        assert!(c.duration_secs().is_none());
+
+        c.started_at = Some(100);
+        c.finished_at = Some(107);
+        assert_eq!(c.duration_secs(), Some(7));
+    }
+
+    #[test]
+    fn overall_status_priority() {
+        let mut b = CommandBlock::new("id", "title");
+        assert_eq!(b.id, "id");
+        assert_eq!(b.title, "title");
+        assert!(!b.collapsed);
+        assert_eq!(b.overall_status(), CommandStatus::Pending);
+
+        b.add_command(cmd("a", CommandStatus::Success));
+        assert_eq!(b.overall_status(), CommandStatus::Success);
+        b.add_command(cmd("b", CommandStatus::Cancelled));
+        assert_eq!(b.overall_status(), CommandStatus::Cancelled);
+        b.add_command(cmd("c", CommandStatus::Pending));
+        assert_eq!(b.overall_status(), CommandStatus::Pending);
+        b.add_command(cmd("d", CommandStatus::Failed));
+        assert_eq!(b.overall_status(), CommandStatus::Failed);
+        b.add_command(cmd("e", CommandStatus::Running));
+        assert_eq!(b.overall_status(), CommandStatus::Running);
+    }
+
+    #[test]
+    fn block_counts_and_durations() {
+        let mut b = CommandBlock::new("id", "t");
+        let mut done = cmd("a", CommandStatus::Success);
+        done.started_at = Some(10);
+        done.finished_at = Some(14);
+        let mut done2 = cmd("b", CommandStatus::Failed);
+        done2.started_at = Some(20);
+        done2.finished_at = Some(23);
+        b.add_command(done);
+        b.add_command(done2);
+        b.add_command(cmd("c", CommandStatus::Running));
+        b.add_command(cmd("d", CommandStatus::Success));
+        assert_eq!(b.success_count(), 2);
+        assert_eq!(b.failed_count(), 1);
+        assert_eq!(b.running_count(), 1);
+        assert_eq!(b.total_duration_secs(), 7);
+    }
+
+    #[test]
+    fn collapse_hides_commands() {
+        let mut b = CommandBlock::new("id", "t");
+        b.add_command(cmd("a", CommandStatus::Pending));
+        b.add_command(cmd("b", CommandStatus::Pending));
+        assert_eq!(b.visible_commands().len(), 2);
+        b.toggle_collapsed();
+        assert!(b.collapsed);
+        assert!(b.visible_commands().is_empty());
+        b.toggle_collapsed();
+        assert_eq!(b.visible_commands().len(), 2);
+    }
+
+    #[test]
+    fn command_selection_navigation() {
+        let mut b = CommandBlock::new("id", "t");
+        b.select_next_command();
+        assert_eq!(b.selected_command, None);
+        assert!(b.get_selected_command().is_none());
+        assert!(b.get_selected_command_mut().is_none());
+
+        b.add_command(cmd("a", CommandStatus::Pending));
+        b.add_command(cmd("b", CommandStatus::Pending));
+        b.select_next_command();
+        assert_eq!(b.selected_command, Some(0));
+        assert_eq!(b.get_selected_command().unwrap().text, "a");
+        b.select_next_command();
+        assert_eq!(b.selected_command, Some(1));
+        b.select_next_command();
+        assert_eq!(b.selected_command, Some(1));
+
+        b.get_selected_command_mut().unwrap().append_output("x");
+        assert_eq!(b.commands[1].output, "x");
+
+        b.select_prev_command();
+        assert_eq!(b.selected_command, Some(0));
+        b.select_prev_command();
+        assert_eq!(b.selected_command, None);
+        b.select_prev_command();
+        assert_eq!(b.selected_command, None);
+    }
+
+    #[test]
+    fn widget_block_selection_and_totals() {
+        let mut w = CommandBlocksWidget::default();
+        w.select_next_block();
+        assert_eq!(w.selected_block, None);
+        assert!(w.get_selected_block().is_none());
+        assert!(w.get_selected_block_mut().is_none());
+        w.toggle_selected_block_collapsed();
+
+        let mut b1 = CommandBlock::new("1", "one");
+        b1.add_command(cmd("a", CommandStatus::Success));
+        b1.add_command(cmd("b", CommandStatus::Failed));
+        let mut b2 = CommandBlock::new("2", "two");
+        b2.add_command(cmd("c", CommandStatus::Running));
+        b2.add_command(cmd("d", CommandStatus::Success));
+        w.add_block(b1);
+        w.add_block(b2);
+
+        assert_eq!(w.total_commands(), 4);
+        assert_eq!(w.total_success(), 2);
+        assert_eq!(w.total_failed(), 1);
+        assert_eq!(w.total_running(), 1);
+
+        w.select_next_block();
+        assert_eq!(w.get_selected_block().unwrap().id, "1");
+        w.select_next_block();
+        assert_eq!(w.get_selected_block().unwrap().id, "2");
+        w.select_next_block();
+        assert_eq!(w.selected_block, Some(1));
+
+        w.toggle_selected_block_collapsed();
+        assert!(w.blocks[1].collapsed);
+        assert!(!w.blocks[0].collapsed);
+
+        w.select_prev_block();
+        assert_eq!(w.selected_block, Some(0));
+        w.select_prev_block();
+        assert_eq!(w.selected_block, None);
+        w.select_prev_block();
+        assert_eq!(w.selected_block, None);
+
+        w.scroll = 5;
+        w.selected_block = Some(1);
+        w.clear();
+        assert!(w.blocks.is_empty());
+        assert_eq!(w.selected_block, None);
+        assert_eq!(w.scroll, 0);
+        assert!(w.get_last_copy_result().is_none());
+    }
+}
