@@ -180,3 +180,101 @@ pub async fn settle(m: &ricecoder_mcp::server_management::ServerManager) {
     }
     panic!("health monitor never ticked");
 }
+
+use async_trait::async_trait;
+use ricecoder_mcp::transport::{
+    MCPError as WireError, MCPErrorData as WireErrorData, MCPMessage, MCPNotification, MCPResponse,
+    MCPTransport,
+};
+
+#[derive(Debug, Clone)]
+pub enum Reply {
+    Ok(serde_json::Value),
+    WrongId,
+    RpcError(i32, String),
+    Notification,
+    TransportFailure,
+    Never,
+}
+
+/// In-memory transport that records requests and answers each with a scripted reply.
+#[derive(Debug)]
+pub struct ScriptedTransport {
+    pub sent: std::sync::Mutex<Vec<MCPMessage>>,
+    reply: std::sync::Mutex<Reply>,
+}
+
+impl ScriptedTransport {
+    pub fn new(reply: Reply) -> Arc<Self> {
+        Arc::new(Self {
+            sent: Default::default(),
+            reply: std::sync::Mutex::new(reply),
+        })
+    }
+
+    pub fn sent_methods(&self) -> Vec<String> {
+        self.sent
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|m| match m {
+                MCPMessage::Request(r) => Some(r.method.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+#[async_trait]
+impl MCPTransport for ScriptedTransport {
+    async fn send(&self, message: &MCPMessage) -> ricecoder_mcp::Result<()> {
+        self.sent.lock().unwrap().push(message.clone());
+        Ok(())
+    }
+
+    async fn receive(&self) -> ricecoder_mcp::Result<MCPMessage> {
+        let id = self
+            .sent
+            .lock()
+            .unwrap()
+            .iter()
+            .rev()
+            .find_map(|m| match m {
+                MCPMessage::Request(r) => Some(r.id.clone()),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let reply = self.reply.lock().unwrap().clone();
+        match reply {
+            Reply::Ok(result) => Ok(MCPMessage::Response(MCPResponse { id, result })),
+            Reply::WrongId => Ok(MCPMessage::Response(MCPResponse {
+                id: "other".into(),
+                result: serde_json::json!(null),
+            })),
+            Reply::RpcError(code, message) => Ok(MCPMessage::Error(WireError {
+                id: Some(id),
+                error: WireErrorData {
+                    code,
+                    message,
+                    data: None,
+                },
+            })),
+            Reply::Notification => Ok(MCPMessage::Notification(MCPNotification {
+                method: "n".into(),
+                params: serde_json::json!({}),
+            })),
+            Reply::TransportFailure => {
+                Err(ricecoder_mcp::Error::ConnectionError("pipe closed".into()))
+            }
+            Reply::Never => std::future::pending().await,
+        }
+    }
+
+    async fn is_connected(&self) -> bool {
+        true
+    }
+
+    async fn close(&self) -> ricecoder_mcp::Result<()> {
+        Ok(())
+    }
+}
