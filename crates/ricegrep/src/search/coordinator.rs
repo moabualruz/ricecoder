@@ -391,3 +391,7 @@ mod tests {
         assert_eq!(result.metadata.checksum, String::new());
     }
 }
+
+#[cfg(test)]
+#[path = "coordinator_tests.rs"]
+mod coverage_tests;

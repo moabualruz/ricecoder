@@ -31,8 +31,12 @@ impl Default for Options {
 
 impl Options {
     fn parse() -> Self {
+        Self::from_args(env::args().skip(1))
+    }
+
+    fn from_args(args: impl IntoIterator<Item = String>) -> Self {
         let mut options = Options::default();
-        let mut args = env::args().skip(1);
+        let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             match arg.as_str() {
                 "--index-dir" => {
@@ -104,3 +108,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "cov/bench_tests.rs"]
+mod coverage_tests;

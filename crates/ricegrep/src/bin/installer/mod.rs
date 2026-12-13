@@ -15,10 +15,6 @@ pub struct InstallArgs {
     /// Force installation without prompts
     #[arg(long)]
     pub force: bool,
-
-    /// Override the config root (defaults to user home)
-    #[arg(long, value_name = "PATH")]
-    pub config_root: Option<PathBuf>,
 }
 
 #[derive(Args, Debug)]
@@ -33,10 +29,6 @@ pub struct UninstallArgs {
     /// Force uninstallation without prompts
     #[arg(long)]
     pub force: bool,
-
-    /// Override the config root (defaults to user home)
-    #[arg(long, value_name = "PATH")]
-    pub config_root: Option<PathBuf>,
 }
 
 pub fn edit_json_file(file_path: &Path, json_path: &str, value: Value) -> Result<()> {
@@ -116,7 +108,7 @@ fn resolve_config_root(root: &Option<PathBuf>) -> Result<PathBuf> {
     dirs::home_dir().ok_or_else(|| anyhow::anyhow!("home directory not found"))
 }
 
-pub async fn run_install(args: InstallArgs) -> Result<()> {
+pub async fn run_install(args: InstallArgs, config_root: Option<PathBuf>) -> Result<()> {
     if args.dry_run {
         println!(
             "Dry run: would install {} with version pinning",
@@ -128,7 +120,7 @@ pub async fn run_install(args: InstallArgs) -> Result<()> {
         println!("Installation requires --force to proceed.");
         return Ok(());
     }
-    let config_root = resolve_config_root(&args.config_root)?;
+    let config_root = resolve_config_root(&config_root)?;
     println!("Installing {}...", args.assistant);
     match args.assistant.as_str() {
         "opencode" => {
@@ -163,6 +155,9 @@ pub async fn run_install(args: InstallArgs) -> Result<()> {
                 String::new()
             };
             if !existing.contains("[mcp.servers.ricegrep]") {
+                if let Some(parent) = config_file.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
                 let new_content = existing + content;
                 std::fs::write(&config_file, new_content)?;
                 println!("Updated config at {}", config_file.display());
@@ -189,7 +184,7 @@ pub async fn run_install(args: InstallArgs) -> Result<()> {
     }
 }
 
-pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
+pub async fn run_uninstall(args: UninstallArgs, config_root: Option<PathBuf>) -> Result<()> {
     if args.dry_run {
         println!("Dry run: would uninstall {}", args.assistant);
         return Ok(());
@@ -198,7 +193,7 @@ pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
         println!("Uninstallation requires --force to proceed.");
         return Ok(());
     }
-    let config_root = resolve_config_root(&args.config_root)?;
+    let config_root = resolve_config_root(&config_root)?;
     println!("Uninstalling {}...", args.assistant);
     match args.assistant.as_str() {
         "opencode" => {
@@ -236,7 +231,7 @@ pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
         }
         "factory-droid" => {
             let config_file = config_root.join(".factory/settings.json");
-            remove_from_json_file(&config_file, "mcp.ricegrep")?;
+            remove_from_json_file(&config_file, "mcpServers.ricegrep")?;
             println!("Updated config at {}", config_file.display());
             println!("Uninstallation complete for {}", args.assistant);
             return Ok(());
@@ -247,3 +242,11 @@ pub async fn run_uninstall(args: UninstallArgs) -> Result<()> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../cov/installer_regression_tests.rs"]
+mod regression_tests;
+
+#[cfg(test)]
+#[path = "../cov/installer_tests.rs"]
+mod coverage_tests;

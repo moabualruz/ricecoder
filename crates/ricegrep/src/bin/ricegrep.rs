@@ -66,7 +66,7 @@ struct Cli {
 
     /// Configuration root directory
     #[arg(long, global = true)]
-    config_root: Option<String>,
+    config_root: Option<PathBuf>,
 
     /// Legacy pattern without subcommand
     #[arg(value_name = "PATTERN")]
@@ -358,10 +358,6 @@ struct E2eArgs {
     /// Write JSON report to this path
     #[arg(long, value_name = "PATH")]
     output: Option<PathBuf>,
-
-    /// Override config root for install/uninstall tests
-    #[arg(long, value_name = "PATH")]
-    config_root: Option<PathBuf>,
 }
 
 #[derive(Debug, serde::Serialize)]
@@ -412,7 +408,7 @@ impl RuntimeConfig {
         let config_root = cli
             .config_root
             .as_ref()
-            .map(|s| std::path::PathBuf::from(s))
+            .cloned()
             .unwrap_or(config.config_root);
 
         Self {
@@ -450,10 +446,12 @@ async fn run() -> Result<()> {
         Some(Command::Plugin) => unimplemented_command("plugin"),
         Some(Command::Mcp(args)) => mcp::run_mcp(&runtime, args).await,
         Some(Command::ExportSkills(args)) => run_export_skills(args),
-        Some(Command::Install(args)) => installer::run_install(args).await,
-        Some(Command::Uninstall(args)) => installer::run_uninstall(args).await,
+        Some(Command::Install(args)) => installer::run_install(args, cli.config_root.clone()).await,
+        Some(Command::Uninstall(args)) => {
+            installer::run_uninstall(args, cli.config_root.clone()).await
+        }
         Some(Command::Health) => run_health(&runtime).await,
-        Some(Command::E2e(args)) => run_e2e(args).await,
+        Some(Command::E2e(args)) => run_e2e(args, cli.config_root.clone()).await,
         Some(Command::Process) => unimplemented_command("process"),
         None => match cli.pattern {
             Some(pattern) => {
@@ -630,12 +628,23 @@ fn list_directory_entries(
     Ok(entries)
 }
 
+pub(crate) fn truncate_at_char_boundary(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
 fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -> String {
     let lines: Vec<&str> = content.lines().collect();
     let total_lines = lines.len();
 
-    let start = offset;
-    let end = (start + limit).min(total_lines);
+    let start = offset.min(total_lines);
+    let end = start.saturating_add(limit).min(total_lines);
 
     let mut output = String::new();
     output.push_str("<file>\n");
@@ -644,7 +653,10 @@ fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -
         let line_num = idx + 1;
         // Truncate lines longer than 2000 characters
         let formatted_line = if line.len() > 2000 {
-            format!("{}...(line truncated)", &line[..2000])
+            format!(
+                "{}...(line truncated)",
+                truncate_at_char_boundary(line, 2000)
+            )
         } else {
             line.to_string()
         };
@@ -722,10 +734,13 @@ async fn server_health_request(_runtime: &RuntimeConfig) -> Result<serde_json::V
 
 async fn run_search(runtime: &RuntimeConfig, args: SearchArgs) -> Result<()> {
     let response = if runtime.server_enabled {
-        let filters = args.file_path_pattern.clone().map(|pattern| SearchFilters {
+        let has_filters = args.repository_id.is_some()
+            || args.language.is_some()
+            || args.file_path_pattern.is_some();
+        let filters = has_filters.then(|| SearchFilters {
             repository_id: args.repository_id,
             language: args.language.clone(),
-            file_path_pattern: Some(pattern),
+            file_path_pattern: args.file_path_pattern.clone(),
         });
         let request = SearchRequest {
             query: args.query.clone(),
@@ -1146,7 +1161,7 @@ struct E2eReport {
     steps: Vec<E2eStepResult>,
 }
 
-async fn run_e2e(args: E2eArgs) -> Result<()> {
+async fn run_e2e(args: E2eArgs, config_root: Option<PathBuf>) -> Result<()> {
     if !args.source.exists() {
         return Err(anyhow::anyhow!(
             "E2E source workspace not found: {}",
@@ -1157,9 +1172,7 @@ async fn run_e2e(args: E2eArgs) -> Result<()> {
     let workspace_root = temp.path().join("ricecoder-e2e");
     copy_dir_recursive(&args.source, &workspace_root)?;
 
-    let config_root = args
-        .config_root
-        .unwrap_or_else(|| workspace_root.join(".e2e-config"));
+    let config_root = config_root.unwrap_or_else(|| workspace_root.join(".e2e-config"));
     std::fs::create_dir_all(&config_root)?;
 
     let fixture_root = workspace_root.join("e2e-fixtures");
@@ -1209,7 +1222,7 @@ async fn run_e2e(args: E2eArgs) -> Result<()> {
         &exe,
         &workspace_root,
         "files",
-        &["files", ".rs", fixture_root.to_string_lossy().as_ref()],
+        &["files", "*.rs", fixture_root.to_string_lossy().as_ref()],
         "non-empty output",
         |output| !output.stdout.trim().is_empty(),
     )?);
@@ -1443,8 +1456,8 @@ fn copy_dir_recursive(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
-fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
-    let skills = vec![
+fn skill_definitions() -> Vec<SkillDefinition> {
+    vec![
         SkillDefinition {
             name: "grep".to_string(),
             description: "Search file contents using local index or server mode".to_string(),
@@ -1475,7 +1488,11 @@ fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
             description: "Edit a file with preview and force safeguards".to_string(),
             command: "ricegrep replace <old> <new> <file> --force".to_string(),
         },
-    ];
+    ]
+}
+
+fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
+    let skills = skill_definitions();
     if args.format == "yaml" {
         println!("{}", serde_yaml::to_string(&skills)?);
     } else {
@@ -1483,3 +1500,11 @@ fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "cov/ricegrep_tests.rs"]
+mod coverage_tests;
+
+#[cfg(test)]
+#[path = "cov/ricegrep_regression_tests.rs"]
+mod regression_tests;

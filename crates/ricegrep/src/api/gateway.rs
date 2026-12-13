@@ -55,7 +55,6 @@ pub struct APIGateway {
     resource_sampler: Arc<Mutex<SystemResourceSampler>>,
     admin_toolset: Arc<AdminToolset>,
     benchmark_coordinator: Arc<BenchmarkCoordinator>,
-    benchmark_root: PathBuf,
 }
 
 impl APIGateway {
@@ -81,7 +80,6 @@ impl APIGateway {
             Duration::from_secs(300),
         ));
         let resource_sampler = Arc::new(Mutex::new(SystemResourceSampler::new()));
-        let benchmark_root = config.benchmark_root.clone();
         let admin_toolset = Arc::new(AdminToolset::new(
             config.index_directory.clone(),
             Some(vector_telemetry.clone()),
@@ -109,7 +107,6 @@ impl APIGateway {
             resource_sampler,
             admin_toolset,
             benchmark_coordinator,
-            benchmark_root,
         }
     }
 
@@ -126,7 +123,7 @@ impl APIGateway {
             resource_sampler: self.resource_sampler.clone(),
             admin_toolset: self.admin_toolset.clone(),
             benchmark_coordinator: self.benchmark_coordinator.clone(),
-            benchmark_root: self.benchmark_root.clone(),
+            index_dir: self.config.index_directory.clone(),
         };
 
         build_router(state)
@@ -153,3 +150,7 @@ impl APIGateway {
         self.executor.execute(request, credentials, endpoint).await
     }
 }
+
+#[cfg(test)]
+#[path = "gateway_tests.rs"]
+mod coverage_tests;

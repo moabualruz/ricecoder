@@ -472,3 +472,7 @@ impl VectorSearchBackend for VectorIndexer {
         self.search_points(vector, limit, filters).await
     }
 }
+
+#[cfg(test)]
+#[path = "qdrant_tests.rs"]
+mod coverage_tests;

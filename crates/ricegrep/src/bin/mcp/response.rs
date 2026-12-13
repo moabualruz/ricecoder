@@ -175,7 +175,10 @@ pub fn format_search_lines_opencode_style(response: &SearchResponse, truncated: 
 
         // Truncate line if too long
         let line_text = if result.content.len() > MAX_LINE_LENGTH {
-            format!("{}...", &result.content[..MAX_LINE_LENGTH])
+            format!(
+                "{}...",
+                crate::truncate_at_char_boundary(&result.content, MAX_LINE_LENGTH)
+            )
         } else {
             result.content.clone()
         };

@@ -58,7 +58,7 @@ pub struct GatewayState {
     pub resource_sampler: Arc<Mutex<SystemResourceSampler>>,
     pub admin_toolset: Arc<AdminToolset>,
     pub benchmark_coordinator: Arc<BenchmarkCoordinator>,
-    pub benchmark_root: PathBuf,
+    pub index_dir: PathBuf,
 }
 
 pub fn build_router(state: GatewayState) -> Router {
@@ -69,8 +69,8 @@ pub fn build_router(state: GatewayState) -> Router {
         .route("/graphql", post(graphql_handler))
         .route("/graphql", get(graphql_playground))
         .route("/alerts", get(alerts_handler))
-        .route("/alerts/:name/ack", post(ack_alert_handler))
-        .route("/alerts/:name/resolve", post(resolve_alert_handler))
+        .route("/alerts/{name}/ack", post(ack_alert_handler))
+        .route("/alerts/{name}/resolve", post(resolve_alert_handler))
         .route("/metrics", get(metrics_handler))
         .route("/metrics/history", get(metrics_history_handler))
         .route("/admin/command", post(admin_command_handler))
@@ -266,7 +266,7 @@ async fn benchmark_handler(
         .queries
         .clone()
         .unwrap_or_else(BenchmarkHarness::default_queries);
-    let harness = BenchmarkHarness::new(state.benchmark_root.clone(), queries);
+    let harness = BenchmarkHarness::new(state.index_dir.clone(), queries);
     let result = harness
         .run(mode)
         .map_err(|err| GatewayError::Handler(HandlerError::Internal(err.to_string())))?;
