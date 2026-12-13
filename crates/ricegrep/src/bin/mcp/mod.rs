@@ -148,7 +148,7 @@ impl RicegrepMcp {
 
         let request = SearchRequest {
             query: input.pattern.clone(),
-            limit,
+            limit: limit.map(|max| max.saturating_add(1)),
             filters,
             ranking: None,
             timeout_ms: None,
@@ -160,7 +160,16 @@ impl RicegrepMcp {
         response::sort_results_by_mtime(&mut response).await;
 
         // GAP-4 FIX: Check if results were truncated (limit reached)
-        let truncated = limit.map_or(false, |max| response.total_found > max);
+        let truncated = limit.map_or(false, |max| {
+            response.results.len() > max || response.total_found > max
+        });
+        if let Some(max) = limit {
+            let counted_results = response.total_found == response.results.len();
+            response.results.truncate(max);
+            if counted_results {
+                response.total_found = response.results.len();
+            }
+        }
 
         let mut output = String::new();
         if let Some(note) = warning {
@@ -212,8 +221,7 @@ impl RicegrepMcp {
         &self,
         Parameters(input): Parameters<NlSearchToolInput>,
     ) -> Result<CallToolResult, ErrorData> {
-        let file_path_pattern = input.include.clone().or(input.path.clone());
-        let filters = file_path_pattern.map(|pattern| SearchFilters {
+        let filters = input.include.clone().map(|pattern| SearchFilters {
             repository_id: None,
             language: None,
             file_path_pattern: Some(pattern),
@@ -858,3 +866,7 @@ mod tests {
         assert!(result.is_ok());
     }
 }
+
+#[cfg(test)]
+#[path = "../cov/mcp_tests.rs"]
+mod coverage_tests;

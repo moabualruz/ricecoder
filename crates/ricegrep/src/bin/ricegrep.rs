@@ -630,6 +630,17 @@ fn list_directory_entries(
     Ok(entries)
 }
 
+pub(crate) fn truncate_at_char_boundary(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
 fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -> String {
     let lines: Vec<&str> = content.lines().collect();
     let total_lines = lines.len();
@@ -644,7 +655,10 @@ fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -
         let line_num = idx + 1;
         // Truncate lines longer than 2000 characters
         let formatted_line = if line.len() > 2000 {
-            format!("{}...(line truncated)", &line[..2000])
+            format!(
+                "{}...(line truncated)",
+                truncate_at_char_boundary(line, 2000)
+            )
         } else {
             line.to_string()
         };
@@ -1483,3 +1497,7 @@ fn run_export_skills(args: ExportSkillsArgs) -> Result<()> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "cov/ricegrep_tests.rs"]
+mod coverage_tests;
