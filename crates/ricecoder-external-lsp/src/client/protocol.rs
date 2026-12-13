@@ -67,7 +67,12 @@ pub struct JsonRpcNotification {
 }
 
 /// JSON-RPC 2.0 message (can be request, response, or notification)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+///
+/// Classification is by field presence: method and id is a request, method
+/// only is a notification, and no method is a response. An untagged enum
+/// tries `Request` first, and `id` is optional there, so a notification
+/// deserializes as a request.
+#[derive(Debug, Clone, Serialize)]
 #[serde(untagged)]
 pub enum JsonRpcMessage {
     /// Request message
@@ -76,6 +81,25 @@ pub enum JsonRpcMessage {
     Response(JsonRpcResponse),
     /// Notification message
     Notification(JsonRpcNotification),
+}
+
+impl<'de> Deserialize<'de> for JsonRpcMessage {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let value = Value::deserialize(deserializer)?;
+        let has_method = value.get("method").is_some_and(|method| !method.is_null());
+        let has_id = value.get("id").is_some_and(|id| !id.is_null());
+        let parsed = if has_method && has_id {
+            serde_json::from_value(value).map(JsonRpcMessage::Request)
+        } else if has_method {
+            serde_json::from_value(value).map(JsonRpcMessage::Notification)
+        } else {
+            serde_json::from_value(value).map(JsonRpcMessage::Response)
+        };
+        parsed.map_err(serde::de::Error::custom)
+    }
 }
 
 /// Handles JSON-RPC 2.0 protocol communication
@@ -297,5 +321,58 @@ mod tests {
         };
 
         assert!(!JsonRpcHandler::is_error_response(&success_response));
+    }
+
+    #[test]
+    fn test_parse_message_classifies_request_response_and_notification() {
+        let handler = JsonRpcHandler::new();
+
+        let request = handler
+            .parse_message(r#"{"jsonrpc":"2.0","id":7,"method":"initialize","params":{}}"#)
+            .expect("request");
+        match request {
+            JsonRpcMessage::Request(message) => {
+                assert_eq!(message.id, Some(7));
+                assert_eq!(message.method, "initialize");
+            }
+            other => panic!("request classified as {other:?}"),
+        }
+
+        let notification = handler
+            .parse_message(
+                r#"{"jsonrpc":"2.0","method":"window/logMessage","params":{"type":3,"message":"hi"}}"#,
+            )
+            .expect("notification");
+        match notification {
+            JsonRpcMessage::Notification(message) => {
+                assert_eq!(message.method, "window/logMessage");
+            }
+            other => panic!("notification classified as {other:?}"),
+        }
+
+        let response = handler
+            .parse_message(r#"{"jsonrpc":"2.0","id":7,"result":{"capabilities":{}}}"#)
+            .expect("response");
+        match response {
+            JsonRpcMessage::Response(message) => {
+                assert_eq!(message.id, 7);
+                assert!(message.result.is_some());
+                assert!(message.error.is_none());
+            }
+            other => panic!("response classified as {other:?}"),
+        }
+
+        let error_response = handler
+            .parse_message(
+                r#"{"jsonrpc":"2.0","id":7,"error":{"code":-32600,"message":"Invalid Request"}}"#,
+            )
+            .expect("error response");
+        match error_response {
+            JsonRpcMessage::Response(message) => {
+                assert_eq!(message.id, 7);
+                assert!(message.error.is_some());
+            }
+            other => panic!("error response classified as {other:?}"),
+        }
     }
 }
