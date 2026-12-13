@@ -24,6 +24,7 @@ pub struct GcpVertexProvider {
     client: Arc<Client>,
     token_counter: Arc<TokenCounter>,
     models: Vec<ModelInfo>,
+    endpoint: Option<String>,
 }
 
 impl GcpVertexProvider {
@@ -88,7 +89,14 @@ impl GcpVertexProvider {
             client,
             token_counter: Arc::new(TokenCounter::new()),
             models,
+            endpoint: None,
         })
+    }
+
+    /// Override the API host (for proxies and loopback test servers)
+    pub fn with_endpoint(mut self, endpoint: impl Into<String>) -> Self {
+        self.endpoint = Some(endpoint.into().trim_end_matches('/').to_string());
+        self
     }
 
     /// Get the authorization header value
@@ -98,9 +106,13 @@ impl GcpVertexProvider {
 
     /// Build the chat completions URL for Gemini
     fn gemini_chat_url(&self, model: &str) -> String {
+        let host = self
+            .endpoint
+            .clone()
+            .unwrap_or_else(|| format!("https://{}-aiplatform.googleapis.com", self.location));
         format!(
-            "https://{}-aiplatform.googleapis.com/v1/projects/{}/locations/{}/publishers/google/models/{}:generateContent",
-            self.location, self.project_id, self.location, model
+            "{}/v1/projects/{}/locations/{}/publishers/google/models/{}:generateContent",
+            host, self.project_id, self.location, model
         )
     }
 
