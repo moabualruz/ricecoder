@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use chrono::{Duration, Utc};
+use ricecoder_security::access_control::Principal;
 use tracing::{debug, error, warn};
 
 use crate::{
@@ -719,28 +720,39 @@ impl SessionManager {
 
     // === GAP 3: Sharing integration ===
 
-    /// Share a session
-    pub fn share(
+    /// Share a session on behalf of an authenticated principal
+    ///
+    /// The principal's roles decide whether sharing is allowed; see
+    /// [`ShareService::generate_share_link`].
+    pub async fn share(
         &self,
         session_id: &str,
         permissions: crate::share::SharePermissions,
         expires_in: Option<Duration>,
+        principal: &Principal,
     ) -> SessionResult<crate::share::SessionShare> {
         // Verify session exists
         let _session = self.get_session(session_id)?;
 
         self.share_service
-            .generate_share_link(session_id, permissions, expires_in)
+            .generate_share_link(session_id, permissions, expires_in, principal)
+            .await
     }
 
     /// Revoke a share
-    pub fn unshare(&self, share_id: &str, revoker_user_id: Option<String>) -> SessionResult<()> {
-        self.share_service.revoke_share(share_id, revoker_user_id)
+    pub async fn unshare(
+        &self,
+        share_id: &str,
+        revoker_user_id: Option<String>,
+    ) -> SessionResult<()> {
+        self.share_service
+            .revoke_share(share_id, revoker_user_id)
+            .await
     }
 
     /// Get a share by ID
-    pub fn get_share(&self, share_id: &str) -> SessionResult<crate::share::SessionShare> {
-        self.share_service.get_share(share_id)
+    pub async fn get_share(&self, share_id: &str) -> SessionResult<crate::share::SessionShare> {
+        self.share_service.get_share(share_id).await
     }
 
     // === Event bus access ===
@@ -786,4 +798,52 @@ pub struct SessionSummary {
 mod tests {
     use super::*;
     use crate::models::SessionMode;
+
+    fn manager_with_session() -> (SessionManager, String) {
+        let mut manager = SessionManager::new(usize::MAX);
+        manager.store = None;
+        manager.sessions.clear();
+        let context = SessionContext::new("openai".into(), "gpt-4".into(), SessionMode::Chat);
+        let session = manager.create_session("s".into(), context).unwrap();
+        (manager, session.id)
+    }
+
+    fn principal(id: &str, role: &str) -> Principal {
+        Principal {
+            id: id.to_string(),
+            roles: vec![role.to_string()],
+            attributes: HashMap::new(),
+        }
+    }
+
+    fn perms() -> crate::share::SharePermissions {
+        crate::share::SharePermissions {
+            read_only: true,
+            include_history: true,
+            include_context: true,
+        }
+    }
+
+    #[tokio::test]
+    async fn session_manager_share_succeeds_for_admin() {
+        let (manager, id) = manager_with_session();
+        let share = manager
+            .share(&id, perms(), None, &principal("a", "admin"))
+            .await
+            .expect("admin may share");
+        assert_eq!(share.session_id, id);
+        assert_eq!(manager.get_share(&share.id).await.unwrap().id, share.id);
+        manager.unshare(&share.id, None).await.unwrap();
+        assert!(manager.get_share(&share.id).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn session_manager_share_denies_role_without_session_share() {
+        let (manager, id) = manager_with_session();
+        let err = manager
+            .share(&id, perms(), None, &principal("u", "user"))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, SessionError::PermissionDenied(_)));
+    }
 }

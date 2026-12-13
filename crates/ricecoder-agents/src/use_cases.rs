@@ -13,7 +13,7 @@ use ricecoder_providers::{
     provider::manager::{ModelFilter, ModelFilterCriteria, ProviderManager, ProviderStatus},
 };
 use ricecoder_security::{
-    access_control::{AccessControl, Permission, ResourceType},
+    access_control::{AccessControl, Permission, Principal, ResourceType},
     audit::AuditLogger,
     compliance::{ComplianceValidator, DataClassification as SecurityDataClassification},
 };
@@ -727,9 +727,13 @@ impl SessionSharingUseCase {
         session_id: &str,
         permissions: SharePermissions,
         expires_in_seconds: Option<u64>,
-        user_id: Option<String>,
+        principal: Option<Principal>,
         enterprise_policy: Option<EnterpriseSharingPolicy>,
     ) -> Result<String, AgentError> {
+        let user_id = principal.as_ref().map(|p| p.id.clone());
+        let principal = principal.ok_or_else(|| {
+            AgentError::AccessDenied("User authentication required for session sharing".to_string())
+        })?;
         debug!(session_id = %session_id, permissions = ?permissions, user_id = ?user_id, "Creating share link");
 
         // Check access control if enabled
@@ -797,8 +801,9 @@ impl SessionSharingUseCase {
                 permissions,
                 expires_in,
                 enterprise_policy,
-                user_id.clone(),
+                &principal,
             )
+            .await
             .map_err(|e| AgentError::Internal(format!("Failed to create share link: {}", e)))?;
 
         info!(session_id = %session_id, share_id = %share.id, user_id = ?user_id, "Share link created successfully");
@@ -817,6 +822,7 @@ impl SessionSharingUseCase {
         let share = self
             .share_service
             .get_share(share_id)
+            .await
             .map_err(|e| AgentError::Internal(format!("Failed to get share: {}", e)))?;
 
         // Validate enterprise policy compliance if accessing user is different from creator
@@ -865,7 +871,7 @@ impl SessionSharingUseCase {
         debug!(share_id = %share_id, user_id = ?user_id, "Revoking share link");
 
         // Get share information first to check ownership/access
-        let share = self.share_service.get_share(share_id).map_err(|e| {
+        let share = self.share_service.get_share(share_id).await.map_err(|e| {
             AgentError::Internal(format!("Failed to get share for revocation: {}", e))
         })?;
 
@@ -907,6 +913,7 @@ impl SessionSharingUseCase {
         let user_id_for_revoke = user_id.clone();
         self.share_service
             .revoke_share(share_id, user_id_for_revoke)
+            .await
             .map_err(|e| AgentError::Internal(format!("Failed to revoke share: {}", e)))?;
 
         info!(share_id = %share_id, user_id = ?user_id, "Share link revoked successfully");
@@ -962,6 +969,7 @@ impl SessionSharingUseCase {
         let share = self
             .share_service
             .get_share(share_id)
+            .await
             .map_err(|e| AgentError::Internal(format!("Failed to get share info: {}", e)))?;
 
         Ok(share)

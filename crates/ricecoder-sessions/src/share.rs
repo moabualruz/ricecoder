@@ -110,75 +110,69 @@ impl ShareService {
     }
 
     /// Generate a share link for a session with optional expiration
-    pub fn generate_share_link(
+    ///
+    /// Sharing requires an authenticated `creator` whose roles grant
+    /// `Permission::SessionShare`. Among the built-in roles only `admin` does;
+    /// `user` deliberately cannot share. Deployments that want ordinary users
+    /// to share grant the permission through a custom role on the
+    /// `AccessControl` passed to the service.
+    pub async fn generate_share_link(
         &self,
         session_id: &str,
         permissions: SharePermissions,
         expires_in: Option<Duration>,
+        creator: &Principal,
     ) -> SessionResult<SessionShare> {
-        self.generate_share_link_with_policy(session_id, permissions, expires_in, None, None)
+        self.generate_share_link_with_policy(session_id, permissions, expires_in, None, creator)
+            .await
     }
 
     /// Generate a share link with enterprise policy
-    pub fn generate_share_link_with_policy(
+    ///
+    /// The audit event is awaited before returning, so it is never dropped.
+    pub async fn generate_share_link_with_policy(
         &self,
         session_id: &str,
         permissions: SharePermissions,
         expires_in: Option<Duration>,
         policy: Option<EnterpriseSharingPolicy>,
-        creator_user_id: Option<String>,
+        creator: &Principal,
     ) -> SessionResult<SessionShare> {
-        // Check RBAC permissions for session sharing
-        if let Some(ref user_id) = creator_user_id {
-            let principal = Principal {
-                id: user_id.clone(),
-                roles: vec!["user".to_string()], // In production, load from user store
-                attributes: HashMap::new(),
-            };
+        let creator_user_id = Some(creator.id.clone());
 
-            // Check if user has permission to share sessions
-            if !self
-                .access_control
-                .has_permission(&principal, &Permission::SessionShare)
-            {
-                return Err(SessionError::PermissionDenied(
-                    "User does not have permission to share sessions".to_string(),
-                ));
-            }
-
-            // Additional checks for enterprise policies
-            if let Some(ref policy) = policy {
-                // Check if user can create shares with this data classification
-                match policy.data_classification {
-                    DataClassification::Restricted => {
-                        if !self
-                            .access_control
-                            .has_permission(&principal, &Permission::Admin)
-                        {
-                            return Err(SessionError::PermissionDenied(
-                                "Only administrators can share restricted data".to_string(),
-                            ));
-                        }
-                    }
-                    DataClassification::Confidential => {
-                        if !self.access_control.has_any_permission(
-                            &principal,
-                            &[Permission::Admin, Permission::SessionShare],
-                        ) {
-                            return Err(SessionError::PermissionDenied(
-                                "Insufficient permissions for sharing confidential data"
-                                    .to_string(),
-                            ));
-                        }
-                    }
-                    _ => {} // Public and Internal allow sharing with SessionShare permission
-                }
-            }
-        } else {
-            // Anonymous sharing not allowed for enterprise features
+        if !self
+            .access_control
+            .has_permission(creator, &Permission::SessionShare)
+        {
             return Err(SessionError::PermissionDenied(
-                "User authentication required for session sharing".to_string(),
+                "User does not have permission to share sessions".to_string(),
             ));
+        }
+
+        if let Some(ref policy) = policy {
+            match policy.data_classification {
+                DataClassification::Restricted => {
+                    if !self
+                        .access_control
+                        .has_permission(creator, &Permission::Admin)
+                    {
+                        return Err(SessionError::PermissionDenied(
+                            "Only administrators can share restricted data".to_string(),
+                        ));
+                    }
+                }
+                DataClassification::Confidential => {
+                    if !self
+                        .access_control
+                        .has_any_permission(creator, &[Permission::Admin, Permission::SessionShare])
+                    {
+                        return Err(SessionError::PermissionDenied(
+                            "Insufficient permissions for sharing confidential data".to_string(),
+                        ));
+                    }
+                }
+                _ => {} // Public and Internal allow sharing with SessionShare permission
+            }
         }
 
         let share_id = Uuid::new_v4().to_string();
@@ -191,11 +185,7 @@ impl ShareService {
                 "permissions": &permissions,
                 "creator_user_id": &creator_user_id
             });
-            Some(self.apply_governance_policies(
-                creator_user_id.as_ref().unwrap(),
-                &session_data,
-                policy.as_ref(),
-            )?)
+            Some(self.apply_governance_policies(creator, &session_data, policy.as_ref())?)
         } else {
             policy.clone()
         };
@@ -257,11 +247,11 @@ impl ShareService {
         };
 
         // Store the share
-        let mut shares = self
-            .shares
+        // The guard must not be held across the audit await below
+        self.shares
             .lock()
-            .map_err(|e| SessionError::StorageError(format!("Failed to lock shares: {}", e)))?;
-        shares.insert(share_id.clone(), share.clone());
+            .map_err(|e| SessionError::StorageError(format!("Failed to lock shares: {}", e)))?
+            .insert(share_id.clone(), share.clone());
 
         // Track analytics
         self.analytics.record_share_created(&share);
@@ -289,12 +279,7 @@ impl ShareService {
                     "encryption_used": encrypted_session_data.is_some()
                 }),
             };
-            // Note: In a real implementation, this would be async
-            // For now, we'll log synchronously
-            let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
-                let _ = audit_logger.log_event(event).await;
-            });
+            Self::audit(audit_logger, event).await?;
         }
 
         Ok(share)
@@ -349,9 +334,9 @@ impl ShareService {
     }
 
     /// Get a share by URL, checking expiration
-    pub fn get_share_by_url(&self, share_url: &str) -> SessionResult<SessionShare> {
+    pub async fn get_share_by_url(&self, share_url: &str) -> SessionResult<SessionShare> {
         let share_id = self.validate_share_url(share_url)?;
-        let share = self.get_share(&share_id)?;
+        let share = self.get_share(&share_id).await?;
 
         // Record URL access for analytics
         self.analytics
@@ -361,14 +346,14 @@ impl ShareService {
     }
 
     /// Get a share by ID, checking expiration
-    pub fn get_share(&self, share_id: &str) -> SessionResult<SessionShare> {
-        let shares = self
+    pub async fn get_share(&self, share_id: &str) -> SessionResult<SessionShare> {
+        // The guard must not be held across the audit await below
+        let share = self
             .shares
             .lock()
-            .map_err(|e| SessionError::StorageError(format!("Failed to lock shares: {}", e)))?;
-
-        let share = shares
+            .map_err(|e| SessionError::StorageError(format!("Failed to lock shares: {}", e)))?
             .get(share_id)
+            .cloned()
             .ok_or_else(|| SessionError::ShareNotFound(share_id.to_string()))?;
 
         // Check if share has expired
@@ -395,13 +380,18 @@ impl ShareService {
                     "permissions": permissions_clone
                 }),
             };
-            let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
-                let _ = audit_logger.log_event(event).await;
-            });
+            Self::audit(audit_logger, event).await?;
         }
 
-        Ok(share.clone())
+        Ok(share)
+    }
+
+    /// Record an audit event, surfacing storage failures to the caller
+    async fn audit(audit_logger: &AuditLogger, event: AuditEvent) -> SessionResult<()> {
+        audit_logger
+            .log_event(event)
+            .await
+            .map_err(|e| SessionError::StorageError(format!("Failed to write audit event: {}", e)))
     }
 
     /// Create a read-only view of a session based on share permissions
@@ -430,14 +420,14 @@ impl ShareService {
     }
 
     /// Import a shared session, creating a new local session
-    pub fn import_shared_session(
+    pub async fn import_shared_session(
         &self,
         share_id: &str,
         shared_session: &Session,
         importer_user_id: Option<String>,
     ) -> SessionResult<Session> {
         // Verify the share exists and hasn't expired
-        let share = self.get_share(share_id)?;
+        let share = self.get_share(share_id).await?;
 
         // Create a new local session with the shared session's data
         let mut imported_session = shared_session.clone();
@@ -467,27 +457,25 @@ impl ShareService {
                     "imported_session_id": imported_session_id
                 }),
             };
-            let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
-                let _ = audit_logger.log_event(event).await;
-            });
+            Self::audit(audit_logger, event).await?;
         }
 
         Ok(imported_session)
     }
 
     /// Revoke a share by ID
-    pub fn revoke_share(
+    ///
+    /// The share is removed before the audit event is written, so an audit
+    /// storage failure is reported as an error although the share is revoked.
+    pub async fn revoke_share(
         &self,
         share_id: &str,
         revoker_user_id: Option<String>,
     ) -> SessionResult<()> {
-        let mut shares = self
+        let share = self
             .shares
             .lock()
-            .map_err(|e| SessionError::StorageError(format!("Failed to lock shares: {}", e)))?;
-
-        let share = shares
+            .map_err(|e| SessionError::StorageError(format!("Failed to lock shares: {}", e)))?
             .remove(share_id)
             .ok_or_else(|| SessionError::ShareNotFound(share_id.to_string()))?;
 
@@ -506,10 +494,7 @@ impl ShareService {
                     "session_id": session_id_clone
                 }),
             };
-            let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
-                let _ = audit_logger.log_event(event).await;
-            });
+            Self::audit(audit_logger, event).await?;
         }
 
         Ok(())
@@ -668,17 +653,10 @@ impl ShareService {
     /// Apply enterprise governance policies to sharing
     pub fn apply_governance_policies(
         &self,
-        user_id: &str,
+        principal: &Principal,
         session_data: &serde_json::Value,
         requested_policy: Option<&EnterpriseSharingPolicy>,
     ) -> SessionResult<EnterpriseSharingPolicy> {
-        // Get user's principal for governance checks
-        let principal = Principal {
-            id: user_id.to_string(),
-            roles: vec!["user".to_string()], // In production, load from user store
-            attributes: HashMap::new(),
-        };
-
         // Start with default policy
         let mut policy = EnterpriseSharingPolicy {
             max_expiration_days: Some(30), // Default 30 days
@@ -691,14 +669,14 @@ impl ShareService {
         // Apply user role-based governance
         if self
             .access_control
-            .has_permission(&principal, &Permission::Admin)
+            .has_permission(principal, &Permission::Admin)
         {
             // Admins can share with longer expirations and higher classifications
             policy.max_expiration_days = Some(365);
             policy.data_classification = DataClassification::Confidential;
         } else if self
             .access_control
-            .has_permission(&principal, &Permission::SessionShare)
+            .has_permission(principal, &Permission::SessionShare)
         {
             // Regular users with sharing permission
             policy.max_expiration_days = Some(90);
@@ -724,7 +702,7 @@ impl ShareService {
                 DataClassification::Restricted => {
                     if !self
                         .access_control
-                        .has_permission(&principal, &Permission::Admin)
+                        .has_permission(principal, &Permission::Admin)
                     {
                         return Err(SessionError::PermissionDenied(
                             "Only administrators can set restricted data classification"
@@ -734,7 +712,7 @@ impl ShareService {
                 }
                 DataClassification::Confidential => {
                     if !self.access_control.has_any_permission(
-                        &principal,
+                        principal,
                         &[Permission::Admin, Permission::SessionShare],
                     ) {
                         return Err(SessionError::PermissionDenied(
@@ -1066,5 +1044,179 @@ impl ShareAnalytics {
                 policy_violations: 0,
             });
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use ricecoder_security::audit::{AuditQuery, MemoryAuditStorage};
+
+    use super::*;
+
+    fn perms() -> SharePermissions {
+        SharePermissions {
+            read_only: true,
+            include_history: true,
+            include_context: true,
+        }
+    }
+
+    fn principal(id: &str, roles: &[&str]) -> Principal {
+        Principal {
+            id: id.to_string(),
+            roles: roles.iter().map(|r| r.to_string()).collect(),
+            attributes: HashMap::new(),
+        }
+    }
+
+    fn audited_service() -> (ShareService, Arc<MemoryAuditStorage>) {
+        let storage = Arc::new(MemoryAuditStorage::new());
+        let service = ShareService::with_audit_logging(
+            "https://example.test".into(),
+            Arc::new(AuditLogger::new(storage.clone())),
+        );
+        (service, storage)
+    }
+
+    async fn audit_actions(storage: &MemoryAuditStorage) -> Vec<String> {
+        use ricecoder_security::audit::AuditStorage;
+        let mut actions: Vec<String> = storage
+            .query_records(AuditQuery::default(), 100)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|r| r.action)
+            .collect();
+        actions.sort();
+        actions
+    }
+
+    #[tokio::test]
+    async fn admin_principal_can_share() {
+        let service = ShareService::new();
+        let share = service
+            .generate_share_link("s1", perms(), None, &principal("a", &["admin"]))
+            .await
+            .expect("admin holds SessionShare");
+        assert_eq!(share.session_id, "s1");
+        assert_eq!(share.creator_user_id.as_deref(), Some("a"));
+    }
+
+    #[tokio::test]
+    async fn user_role_cannot_share() {
+        let service = ShareService::new();
+        let err = service
+            .generate_share_link("s1", perms(), None, &principal("u", &["user"]))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, SessionError::PermissionDenied(_)));
+    }
+
+    #[tokio::test]
+    async fn custom_role_with_session_share_can_share() {
+        let mut access_control = AccessControl::new();
+        access_control.add_custom_role("sharer".into(), vec![Permission::SessionShare]);
+        let service = ShareService::with_access_control(
+            "https://example.test".into(),
+            Arc::new(access_control),
+        );
+        service
+            .generate_share_link("s1", perms(), None, &principal("c", &["sharer"]))
+            .await
+            .expect("custom role grants SessionShare");
+    }
+
+    #[tokio::test]
+    async fn restricted_policy_requires_admin() {
+        let mut access_control = AccessControl::new();
+        access_control.add_custom_role("sharer".into(), vec![Permission::SessionShare]);
+        let service = ShareService::with_access_control(
+            "https://example.test".into(),
+            Arc::new(access_control),
+        );
+        let policy = EnterpriseSharingPolicy {
+            max_expiration_days: None,
+            requires_approval: false,
+            allowed_domains: vec![],
+            compliance_logging: true,
+            data_classification: DataClassification::Restricted,
+        };
+        let err = service
+            .generate_share_link_with_policy(
+                "s1",
+                perms(),
+                None,
+                Some(policy),
+                &principal("c", &["sharer"]),
+            )
+            .await
+            .unwrap_err();
+        assert!(matches!(err, SessionError::PermissionDenied(_)));
+    }
+
+    #[test]
+    fn audited_calls_complete_without_a_tokio_runtime() {
+        use std::{
+            future::Future,
+            pin::pin,
+            task::{Context, Poll, Waker},
+        };
+
+        let (service, storage) = audited_service();
+        let admin = principal("a", &["admin"]);
+        let mut cx = Context::from_waker(Waker::noop());
+
+        let mut create = pin!(service.generate_share_link("s1", perms(), None, &admin));
+        let Poll::Ready(Ok(share)) = create.as_mut().poll(&mut cx) else {
+            panic!("audited share creation must complete without a runtime");
+        };
+        let mut get = pin!(service.get_share(&share.id));
+        assert!(matches!(get.as_mut().poll(&mut cx), Poll::Ready(Ok(_))));
+        let mut revoke = pin!(service.revoke_share(&share.id, None));
+        assert!(matches!(revoke.as_mut().poll(&mut cx), Poll::Ready(Ok(()))));
+
+        let mut actions = pin!(audit_actions(&storage));
+        let Poll::Ready(actions) = actions.as_mut().poll(&mut cx) else {
+            panic!("memory audit storage completes immediately");
+        };
+        assert_eq!(
+            actions,
+            vec!["share_accessed", "share_created", "share_revoked"]
+        );
+    }
+
+    #[tokio::test]
+    async fn audit_events_are_recorded_before_each_call_returns() {
+        let (service, storage) = audited_service();
+        let admin = principal("a", &["admin"]);
+
+        let share = service
+            .generate_share_link("s1", perms(), None, &admin)
+            .await
+            .unwrap();
+        let session = Session::new(
+            "s".into(),
+            crate::models::SessionContext::new(
+                "openai".into(),
+                "gpt-4".into(),
+                crate::models::SessionMode::Chat,
+            ),
+        );
+        service.get_share(&share.id).await.unwrap();
+        service
+            .import_shared_session(&share.id, &session, Some("a".into()))
+            .await
+            .unwrap();
+        service.revoke_share(&share.id, None).await.unwrap();
+
+        assert_eq!(
+            audit_actions(&storage).await,
+            vec![
+                "session_imported",
+                "share_accessed",
+                "share_accessed",
+                "share_created",
+                "share_revoked"
+            ]
+        );
     }
 }
