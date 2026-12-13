@@ -145,6 +145,7 @@ impl LogStorage for MemoryStorage {
 pub struct ActivityLogger {
     config: LoggerConfig,
     storage: Arc<dyn LogStorage>,
+    file_lock: tokio::sync::Mutex<()>,
 }
 
 impl ActivityLogger {
@@ -160,7 +161,11 @@ impl ActivityLogger {
 
     /// Create a new activity logger with custom storage
     pub fn with_storage(config: LoggerConfig, storage: Arc<dyn LogStorage>) -> Self {
-        Self { config, storage }
+        Self {
+            config,
+            storage,
+            file_lock: tokio::sync::Mutex::new(()),
+        }
     }
 
     /// Log an activity event
@@ -268,21 +273,71 @@ impl ActivityLogger {
             self.output_to_console(event);
         }
 
-        // File output (placeholder - would implement file writing)
         if self.config.file_output {
-            // TODO: Implement file output
+            self.output_to_file(event).await?;
         }
 
         Ok(())
     }
 
-    /// Output event to console
-    fn output_to_console(&self, event: &ActivityEvent) {
-        let message = if self.config.json_format {
+    /// Format an event as a single output line
+    fn format_event(&self, event: &ActivityEvent) -> String {
+        if self.config.json_format {
             serde_json::to_string(event).unwrap_or_else(|_| "Failed to serialize event".to_string())
         } else {
             event.description()
-        };
+        }
+    }
+
+    /// Append the event to the configured log file, rotating it at the size limit
+    async fn output_to_file(&self, event: &ActivityEvent) -> ActivityLogResult<()> {
+        let path =
+            self.config
+                .file_path
+                .as_deref()
+                .ok_or_else(|| ActivityLogError::ConfigError {
+                    field: "file_path".to_string(),
+                    message: "file_output requires file_path".to_string(),
+                })?;
+        let path = std::path::Path::new(path);
+
+        let mut line = String::new();
+        if self.config.include_timestamps && !self.config.json_format {
+            line.push_str(&event.timestamp.to_rfc3339());
+            line.push(' ');
+        }
+        line.push_str(&self.format_event(event));
+        line.push('\n');
+
+        let _guard = self.file_lock.lock().await;
+
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            tokio::fs::create_dir_all(parent).await?;
+        }
+
+        let max_bytes = self.config.max_file_size_mb.saturating_mul(1024 * 1024);
+        if max_bytes > 0 {
+            if let Ok(metadata) = tokio::fs::metadata(path).await {
+                if metadata.len() >= max_bytes {
+                    let mut rotated = path.as_os_str().to_owned();
+                    rotated.push(".1");
+                    tokio::fs::rename(path, rotated).await?;
+                }
+            }
+        }
+
+        let mut file = tokio::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .await?;
+        tokio::io::AsyncWriteExt::write_all(&mut file, line.as_bytes()).await?;
+        Ok(())
+    }
+
+    /// Output event to console
+    fn output_to_console(&self, event: &ActivityEvent) {
+        let message = self.format_event(event);
 
         match event.level {
             LogLevel::Debug => debug!("{}", message),
@@ -313,5 +368,93 @@ impl Default for ActivityLogger {
 impl Default for MemoryStorage {
     fn default() -> Self {
         Self::new(10000)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::events::EventCategory;
+
+    fn file_config(path: &std::path::Path) -> LoggerConfig {
+        LoggerConfig {
+            console_output: false,
+            file_output: true,
+            file_path: Some(path.to_string_lossy().into_owned()),
+            ..LoggerConfig::default()
+        }
+    }
+
+    async fn log(logger: &ActivityLogger, action: &str) -> ActivityLogResult<()> {
+        logger
+            .log_simple(
+                LogLevel::Info,
+                EventCategory::System,
+                action.to_string(),
+                "alice".to_string(),
+                "res".to_string(),
+            )
+            .await
+    }
+
+    #[tokio::test]
+    async fn file_output_appends_text_lines() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("nested").join("activity.log");
+        let logger = ActivityLogger::with_config(file_config(&path));
+        log(&logger, "first").await.unwrap();
+        log(&logger, "second").await.unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<_> = content.lines().collect();
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].contains("first") && lines[1].contains("second"));
+    }
+
+    #[tokio::test]
+    async fn file_output_writes_json_lines_when_json_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("activity.jsonl");
+        let config = LoggerConfig {
+            json_format: true,
+            ..file_config(&path)
+        };
+        let logger = ActivityLogger::with_config(config);
+        log(&logger, "first").await.unwrap();
+        let content = std::fs::read_to_string(&path).unwrap();
+        let event: ActivityEvent = serde_json::from_str(content.lines().next().unwrap()).unwrap();
+        assert_eq!(event.action, "first");
+    }
+
+    #[tokio::test]
+    async fn file_output_without_path_is_a_config_error() {
+        let config = LoggerConfig {
+            console_output: false,
+            file_output: true,
+            file_path: None,
+            ..LoggerConfig::default()
+        };
+        let logger = ActivityLogger::with_config(config);
+        assert!(matches!(
+            log(&logger, "x").await,
+            Err(ActivityLogError::ConfigError { .. })
+        ));
+    }
+
+    #[tokio::test]
+    async fn file_output_rotates_when_size_limit_reached() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("activity.log");
+        let config = LoggerConfig {
+            max_file_size_mb: 1,
+            ..file_config(&path)
+        };
+        std::fs::write(&path, vec![b'x'; 1024 * 1024]).unwrap();
+        let logger = ActivityLogger::with_config(config);
+        log(&logger, "after-rotation").await.unwrap();
+        let rotated = dir.path().join("activity.log.1");
+        assert_eq!(std::fs::metadata(&rotated).unwrap().len(), 1024 * 1024);
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(content.lines().count(), 1);
+        assert!(content.contains("after-rotation"));
     }
 }
