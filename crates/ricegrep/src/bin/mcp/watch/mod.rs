@@ -241,3 +241,7 @@ async fn process_tracked_changes(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "../../cov/watch_tests.rs"]
+mod coverage_tests;
