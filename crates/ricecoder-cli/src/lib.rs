@@ -10,10 +10,13 @@ pub mod di;
 pub mod error;
 pub mod lifecycle;
 pub mod logging;
+pub mod memory_optimization;
 pub mod output;
 pub mod progress;
 pub mod router;
 pub mod sync_utils;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 pub use accessibility::{AccessibilityFeatures, AccessibilitySettings, KeyboardShortcuts};
 pub use branding::{BrandingManager, TerminalCapabilities};

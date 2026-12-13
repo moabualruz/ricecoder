@@ -174,3 +174,73 @@ impl<T> SafeLockable<T> for Mutex<T> {
         safe_lock_optional(self, context)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+
+    fn poisoned() -> Arc<Mutex<Vec<i32>>> {
+        let m = Arc::new(Mutex::new(vec![1, 2]));
+        let m2 = m.clone();
+        let _ = std::thread::spawn(move || {
+            let _g = m2.lock().unwrap();
+            panic!("poison the mutex");
+        })
+        .join();
+        assert!(m.is_poisoned());
+        m
+    }
+
+    #[test]
+    fn healthy_mutex_locks_normally() {
+        let m = Mutex::new(5);
+        assert_eq!(*safe_lock(&m, "t").unwrap(), 5);
+        assert_eq!(*safe_lock_or_default(&m, "t"), 5);
+        assert_eq!(*safe_lock_optional(&m, "t").unwrap(), 5);
+    }
+
+    #[test]
+    fn safe_lock_recovers_poisoned_data() {
+        let m = poisoned();
+        let mut g = safe_lock(&m, "ctx").unwrap();
+        assert_eq!(*g, vec![1, 2]);
+        g.push(3);
+    }
+
+    #[test]
+    fn or_default_recovers_inner_value() {
+        let m = poisoned();
+        assert_eq!(*safe_lock_or_default(&m, "ctx"), vec![1, 2]);
+    }
+
+    #[test]
+    fn optional_skips_poisoned_mutex() {
+        let m = poisoned();
+        assert!(safe_lock_optional(&m, "ctx").is_none());
+    }
+
+    #[test]
+    fn trait_methods_delegate() {
+        let ok = Mutex::new(String::from("a"));
+        assert_eq!(ok.safe_lock("c").unwrap().as_str(), "a");
+        assert_eq!(ok.safe_lock_or_default("c").as_str(), "a");
+        assert!(ok.safe_lock_optional("c").is_some());
+        let bad = poisoned();
+        assert!(bad.safe_lock("c").is_ok());
+        assert!(bad.safe_lock_optional("c").is_none());
+        assert_eq!(*bad.safe_lock_or_default("c"), vec![1, 2]);
+    }
+
+    #[test]
+    fn errors_render_messages() {
+        assert_eq!(SyncError::MutexPoisoned.to_string(), "Mutex was poisoned");
+        assert_eq!(
+            SyncError::Other("x".into()).to_string(),
+            "Synchronization error: x"
+        );
+        let e: Box<dyn std::error::Error> = Box::new(SyncError::MutexPoisoned);
+        assert!(e.source().is_none());
+    }
+}

@@ -152,7 +152,7 @@ impl ExponentialBackoff {
 
 /// Per-provider rate limiter registry
 pub struct RateLimiterRegistry {
-    limiters: Arc<Mutex<HashMap<String, TokenBucketLimiter>>>,
+    limiters: Arc<Mutex<HashMap<String, Arc<Mutex<TokenBucketLimiter>>>>>,
 }
 
 impl RateLimiterRegistry {
@@ -166,34 +166,23 @@ impl RateLimiterRegistry {
     /// Register a rate limiter for a provider
     pub fn register(&self, provider_id: &str, limiter: TokenBucketLimiter) {
         let mut limiters = self.limiters.lock().unwrap();
-        limiters.insert(provider_id.to_string(), limiter);
+        limiters.insert(provider_id.to_string(), Arc::new(Mutex::new(limiter)));
     }
 
     /// Get or create a rate limiter for a provider
     pub fn get_or_create(&self, provider_id: &str) -> Arc<Mutex<TokenBucketLimiter>> {
         let mut limiters = self.limiters.lock().unwrap();
-
-        // Return existing limiter if available
-        if limiters.contains_key(provider_id) {
-            // We need to return a reference, but we can't hold the lock
-            // So we'll create a new Arc for each call
-            drop(limiters);
-            return Arc::new(Mutex::new(TokenBucketLimiter::new(10.0, 100.0)));
-        }
-
-        // Create default limiter (10 requests/sec, burst of 100)
-        let limiter = TokenBucketLimiter::new(10.0, 100.0);
-        limiters.insert(provider_id.to_string(), limiter);
-        drop(limiters);
-
-        Arc::new(Mutex::new(TokenBucketLimiter::new(10.0, 100.0)))
+        limiters
+            .entry(provider_id.to_string())
+            .or_insert_with(|| Arc::new(Mutex::new(TokenBucketLimiter::new(10.0, 100.0))))
+            .clone()
     }
 
     /// Try to acquire tokens for a provider
     pub fn try_acquire(&self, provider_id: &str, tokens: f64) -> bool {
-        let mut limiters = self.limiters.lock().unwrap();
-        if let Some(limiter) = limiters.get_mut(provider_id) {
-            limiter.try_acquire(tokens)
+        let handle = self.limiters.lock().unwrap().get(provider_id).cloned();
+        if let Some(limiter) = handle {
+            limiter.lock().unwrap().try_acquire(tokens)
         } else {
             // No limiter registered, allow request
             true

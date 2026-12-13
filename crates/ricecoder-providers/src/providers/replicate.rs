@@ -20,6 +20,7 @@ use crate::{
 pub struct ReplicateProvider {
     api_key: String,
     client: Arc<Client>,
+    base_url: String,
     token_counter: Arc<TokenCounter>,
     models: Vec<ModelInfo>,
 }
@@ -53,9 +54,16 @@ impl ReplicateProvider {
         Ok(Self {
             api_key,
             client,
+            base_url: "https://api.replicate.com/v1".to_string(),
             token_counter: Arc::new(TokenCounter::new()),
             models,
         })
+    }
+
+    /// Override the API base URL (for proxies and loopback test servers)
+    pub fn with_base_url(mut self, base_url: impl Into<String>) -> Self {
+        self.base_url = base_url.into().trim_end_matches('/').to_string();
+        self
     }
 
     /// Get the authorization header value
@@ -124,10 +132,7 @@ impl Provider for ReplicateProvider {
             },
         };
 
-        let url = format!(
-            "https://api.replicate.com/v1/models/{}/predictions",
-            request.model
-        );
+        let url = format!("{}/models/{}/predictions", self.base_url, request.model);
 
         let response = self
             .client

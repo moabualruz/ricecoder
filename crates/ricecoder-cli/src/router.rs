@@ -938,9 +938,10 @@ impl CommandRouter {
         ];
 
         // Simple similarity check: commands that start with same letter
+        let first = command.chars().next()?;
         commands
             .iter()
-            .find(|c| c.starts_with(&command[0..1.min(command.len())]))
+            .find(|c| c.starts_with(first))
             .map(|s| s.to_string())
     }
 }

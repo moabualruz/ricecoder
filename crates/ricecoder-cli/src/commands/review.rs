@@ -24,3 +24,15 @@ impl Command for ReviewCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn stores_file_and_completes() {
+        let cmd = ReviewCommand::new("src/lib.rs".into());
+        assert_eq!(cmd.file, "src/lib.rs");
+        cmd.execute().await.unwrap();
+    }
+}

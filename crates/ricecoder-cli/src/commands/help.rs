@@ -5,6 +5,16 @@ use async_trait::async_trait;
 use super::Command;
 use crate::{error::CliResult, output::OutputStyle};
 
+macro_rules! outln {
+    ($o:expr) => {{
+        $o.push('\n');
+    }};
+    ($o:expr, $($a:tt)*) => {{
+        use std::fmt::Write as _;
+        let _ = writeln!($o, $($a)*);
+    }};
+}
+
 /// Help and tutorial command
 pub struct HelpCommand {
     pub topic: Option<String>,
@@ -15,378 +25,546 @@ impl HelpCommand {
         Self { topic }
     }
 
-    fn show_main_help(&self) {
+    /// Render the help text for the configured topic
+    pub fn render(&self) -> String {
+        match &self.topic {
+            None => self.render_main_help(),
+            Some(topic) => match topic.as_str() {
+                "tutorial" => self.render_tutorial(),
+                "troubleshooting" => self.render_troubleshooting(),
+                _ => self.render_command_help(topic),
+            },
+        }
+    }
+
+    fn render_main_help(&self) -> String {
+        let mut out = String::new();
         let style = OutputStyle::default();
-        println!(
+        outln!(
+            out,
             "{}",
             style.section("RiceCoder - Spec-Driven Code Generation")
         );
-        println!();
-        println!("RiceCoder is a terminal-first, spec-driven coding assistant that helps you");
-        println!(
+        outln!(out);
+        outln!(
+            out,
+            "RiceCoder is a terminal-first, spec-driven coding assistant that helps you"
+        );
+        outln!(
+            out,
             "write better code through research-first project analysis and AI-powered generation."
         );
-        println!();
+        outln!(out);
 
-        println!("{}", style.section("Quick Start"));
-        println!();
-        println!("{}", style.numbered_item(1, "Initialize a new project"));
-        println!("   rice init");
-        println!();
-        println!("{}", style.numbered_item(2, "Create a specification"));
-        println!("   Create a file with your requirements and design");
-        println!();
-        println!("{}", style.numbered_item(3, "Generate code"));
-        println!("   rice gen --spec my-spec.md");
-        println!();
+        outln!(out, "{}", style.section("Quick Start"));
+        outln!(out);
+        outln!(
+            out,
+            "{}",
+            style.numbered_item(1, "Initialize a new project")
+        );
+        outln!(out, "   rice init");
+        outln!(out);
+        outln!(out, "{}", style.numbered_item(2, "Create a specification"));
+        outln!(out, "   Create a file with your requirements and design");
+        outln!(out);
+        outln!(out, "{}", style.numbered_item(3, "Generate code"));
+        outln!(out, "   rice gen --spec my-spec.md");
+        outln!(out);
 
-        println!("{}", style.section("Available Commands"));
-        println!();
-        println!(
+        outln!(out, "{}", style.section("Available Commands"));
+        outln!(out);
+        outln!(
+            out,
             "{}",
             style.key_value("init", "Initialize a new ricecoder project")
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.key_value("gen", "Generate code from specifications")
         );
-        println!("{}", style.key_value("chat", "Interactive chat mode"));
-        println!("{}", style.key_value("config", "Manage configuration"));
-        println!("{}", style.key_value("lsp", "Start LSP server"));
-        println!("{}", style.key_value("help", "Show this help message"));
-        println!();
+        outln!(out, "{}", style.key_value("chat", "Interactive chat mode"));
+        outln!(out, "{}", style.key_value("config", "Manage configuration"));
+        outln!(out, "{}", style.key_value("lsp", "Start LSP server"));
+        outln!(out, "{}", style.key_value("help", "Show this help message"));
+        outln!(out);
 
-        println!("{}", style.section("Getting Help"));
-        println!();
-        println!("For help on a specific command:");
-        println!("   rice help <command>");
-        println!();
-        println!("For tutorials:");
-        println!("   rice help tutorial");
-        println!();
-        println!("For common issues:");
-        println!("   rice help troubleshooting");
-        println!();
-        println!("For keyboard shortcuts:");
-        println!("   rice help shortcuts");
-        println!();
-        println!("For accessibility features:");
-        println!("   rice help accessibility");
-        println!();
+        outln!(out, "{}", style.section("Getting Help"));
+        outln!(out);
+        outln!(out, "For help on a specific command:");
+        outln!(out, "   rice help <command>");
+        outln!(out);
+        outln!(out, "For tutorials:");
+        outln!(out, "   rice help tutorial");
+        outln!(out);
+        outln!(out, "For common issues:");
+        outln!(out, "   rice help troubleshooting");
+        outln!(out);
+        outln!(out, "For keyboard shortcuts:");
+        outln!(out, "   rice help shortcuts");
+        outln!(out);
+        outln!(out, "For accessibility features:");
+        outln!(out, "   rice help accessibility");
+        outln!(out);
 
-        println!("{}", style.section("Resources"));
-        println!();
-        println!(
+        outln!(out, "{}", style.section("Resources"));
+        outln!(out);
+        outln!(
+            out,
             "{}",
             style.link(
                 "Documentation",
                 "https://github.com/moabualruz/ricecoder/wiki/docs"
             )
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.link(
                 "Examples",
                 "https://github.com/moabualruz/ricecoder/wiki/examples"
             )
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.link("GitHub", "https://github.com/ricecoder/ricecoder")
         );
-        println!();
+        outln!(out);
+        out
     }
 
-    fn show_command_help(&self, command: &str) {
+    fn render_command_help(&self, command: &str) -> String {
+        let mut out = String::new();
         use crate::accessibility::{AccessibilityFeatures, KeyboardShortcuts};
 
         let style = OutputStyle::default();
         match command {
             "shortcuts" => {
                 KeyboardShortcuts::print_all();
-                return;
+                return out;
             }
             "accessibility" => {
                 AccessibilityFeatures::print_guide();
-                return;
+                return out;
             }
             "init" => {
-                println!("{}", style.section("rice init - Initialize a Project"));
-                println!();
-                println!("Initialize a new RiceCoder project with interactive setup.");
-                println!();
-                println!("{}", style.header("Usage"));
-                println!("   rice init [PATH]");
-                println!();
-                println!("{}", style.header("Arguments"));
-                println!(
+                outln!(out, "{}", style.section("rice init - Initialize a Project"));
+                outln!(out);
+                outln!(
+                    out,
+                    "Initialize a new RiceCoder project with interactive setup."
+                );
+                outln!(out);
+                outln!(out, "{}", style.header("Usage"));
+                outln!(out, "   rice init [PATH]");
+                outln!(out);
+                outln!(out, "{}", style.header("Arguments"));
+                outln!(
+                    out,
                     "{}",
                     style.key_value("PATH", "Project directory (default: current)")
                 );
-                println!();
-                println!("{}", style.header("What it does"));
-                println!("{}", style.list_item("Creates .agent/ directory"));
-                println!(
+                outln!(out);
+                outln!(out, "{}", style.header("What it does"));
+                outln!(out, "{}", style.list_item("Creates .agent/ directory"));
+                outln!(
+                    out,
                     "{}",
                     style.list_item("Generates ricecoder.toml configuration")
                 );
-                println!("{}", style.list_item("Creates example specification"));
-                println!("{}", style.list_item("Creates README.md"));
-                println!();
-                println!("{}", style.header("Example"));
-                println!("   rice init my-project");
-                println!();
+                outln!(out, "{}", style.list_item("Creates example specification"));
+                outln!(out, "{}", style.list_item("Creates README.md"));
+                outln!(out);
+                outln!(out, "{}", style.header("Example"));
+                outln!(out, "   rice init my-project");
+                outln!(out);
             }
             "gen" => {
-                println!("{}", style.section("rice gen - Generate Code"));
-                println!();
-                println!("Generate code from specifications using AI.");
-                println!();
-                println!("{}", style.header("Usage"));
-                println!("   rice gen --spec <FILE>");
-                println!();
-                println!("{}", style.header("Options"));
-                println!(
+                outln!(out, "{}", style.section("rice gen - Generate Code"));
+                outln!(out);
+                outln!(out, "Generate code from specifications using AI.");
+                outln!(out);
+                outln!(out, "{}", style.header("Usage"));
+                outln!(out, "   rice gen --spec <FILE>");
+                outln!(out);
+                outln!(out, "{}", style.header("Options"));
+                outln!(
+                    out,
                     "{}",
                     style.key_value("--spec FILE", "Specification file to use")
                 );
-                println!("{}", style.key_value("--provider", "AI provider to use"));
-                println!("{}", style.key_value("--output", "Output directory"));
-                println!();
-                println!("{}", style.header("Example"));
-                println!("   rice gen --spec my-spec.md");
-                println!();
+                outln!(
+                    out,
+                    "{}",
+                    style.key_value("--provider", "AI provider to use")
+                );
+                outln!(out, "{}", style.key_value("--output", "Output directory"));
+                outln!(out);
+                outln!(out, "{}", style.header("Example"));
+                outln!(out, "   rice gen --spec my-spec.md");
+                outln!(out);
             }
             "chat" => {
-                println!("{}", style.section("rice chat - Interactive Chat"));
-                println!();
-                println!("Start an interactive chat session with RiceCoder.");
-                println!();
-                println!("{}", style.header("Usage"));
-                println!("   rice chat [MESSAGE]");
-                println!();
-                println!("{}", style.header("Arguments"));
-                println!(
+                outln!(out, "{}", style.section("rice chat - Interactive Chat"));
+                outln!(out);
+                outln!(out, "Start an interactive chat session with RiceCoder.");
+                outln!(out);
+                outln!(out, "{}", style.header("Usage"));
+                outln!(out, "   rice chat [MESSAGE]");
+                outln!(out);
+                outln!(out, "{}", style.header("Arguments"));
+                outln!(
+                    out,
                     "{}",
                     style.key_value("MESSAGE", "Initial message (optional)")
                 );
-                println!();
-                println!("{}", style.header("Commands in chat"));
-                println!("{}", style.key_value("/exit", "Exit chat mode"));
-                println!("{}", style.key_value("/help", "Show chat help"));
-                println!("{}", style.key_value("/clear", "Clear chat history"));
-                println!();
-                println!("{}", style.header("Example"));
-                println!("   rice chat");
-                println!("   rice chat \"How do I create a REST API?\"");
-                println!();
+                outln!(out);
+                outln!(out, "{}", style.header("Commands in chat"));
+                outln!(out, "{}", style.key_value("/exit", "Exit chat mode"));
+                outln!(out, "{}", style.key_value("/help", "Show chat help"));
+                outln!(out, "{}", style.key_value("/clear", "Clear chat history"));
+                outln!(out);
+                outln!(out, "{}", style.header("Example"));
+                outln!(out, "   rice chat");
+                outln!(out, "   rice chat \"How do I create a REST API?\"");
+                outln!(out);
             }
             "config" => {
-                println!("{}", style.section("rice config - Manage Configuration"));
-                println!();
-                println!("View and manage RiceCoder configuration.");
-                println!();
-                println!("{}", style.header("Usage"));
-                println!("   rice config [ACTION]");
-                println!();
-                println!("{}", style.header("Actions"));
-                println!("{}", style.key_value("show", "Show current configuration"));
-                println!("{}", style.key_value("set", "Set a configuration value"));
-                println!("{}", style.key_value("get", "Get a configuration value"));
-                println!();
-                println!("{}", style.header("Example"));
-                println!("   rice config show");
-                println!("   rice config set providers.default anthropic");
-                println!();
+                outln!(
+                    out,
+                    "{}",
+                    style.section("rice config - Manage Configuration")
+                );
+                outln!(out);
+                outln!(out, "View and manage RiceCoder configuration.");
+                outln!(out);
+                outln!(out, "{}", style.header("Usage"));
+                outln!(out, "   rice config [ACTION]");
+                outln!(out);
+                outln!(out, "{}", style.header("Actions"));
+                outln!(
+                    out,
+                    "{}",
+                    style.key_value("show", "Show current configuration")
+                );
+                outln!(
+                    out,
+                    "{}",
+                    style.key_value("set", "Set a configuration value")
+                );
+                outln!(
+                    out,
+                    "{}",
+                    style.key_value("get", "Get a configuration value")
+                );
+                outln!(out);
+                outln!(out, "{}", style.header("Example"));
+                outln!(out, "   rice config show");
+                outln!(out, "   rice config set providers.default anthropic");
+                outln!(out);
             }
             _ => {
-                println!("{}", style.error(&format!("Unknown command: {}", command)));
-                println!();
-                println!("Run 'rice help' for available commands.");
+                outln!(
+                    out,
+                    "{}",
+                    style.error(&format!("Unknown command: {}", command))
+                );
+                outln!(out);
+                outln!(out, "Run 'rice help' for available commands.");
             }
         }
+        out
     }
 
-    fn show_tutorial(&self) {
+    fn render_tutorial(&self) -> String {
+        let mut out = String::new();
         let style = OutputStyle::default();
-        println!("{}", style.section("RiceCoder Tutorial"));
-        println!();
+        outln!(out, "{}", style.section("RiceCoder Tutorial"));
+        outln!(out);
 
-        println!("{}", style.header("1. Getting Started"));
-        println!();
-        println!("First, initialize a new project:");
-        println!("   rice init my-project");
-        println!();
-        println!("This creates:");
-        println!(
+        outln!(out, "{}", style.header("1. Getting Started"));
+        outln!(out);
+        outln!(out, "First, initialize a new project:");
+        outln!(out, "   rice init my-project");
+        outln!(out);
+        outln!(out, "This creates:");
+        outln!(
+            out,
             "{}",
             style.list_item(".agent/ricecoder.toml - Configuration")
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.list_item(".agent/example-spec.md - Example specification")
         );
-        println!("{}", style.list_item("README.md - Project documentation"));
-        println!();
+        outln!(
+            out,
+            "{}",
+            style.list_item("README.md - Project documentation")
+        );
+        outln!(out);
 
-        println!("{}", style.header("2. Create a Specification"));
-        println!();
-        println!("Create a file with your requirements and design:");
-        println!();
-        println!("   # my-feature.md");
-        println!("   ## Requirements");
-        println!("   - User can create tasks");
-        println!("   - Tasks are persisted to storage");
-        println!();
-        println!("   ## Design");
-        println!("   - Use SQLite for storage");
-        println!("   - REST API for task management");
-        println!();
+        outln!(out, "{}", style.header("2. Create a Specification"));
+        outln!(out);
+        outln!(out, "Create a file with your requirements and design:");
+        outln!(out);
+        outln!(out, "   # my-feature.md");
+        outln!(out, "   ## Requirements");
+        outln!(out, "   - User can create tasks");
+        outln!(out, "   - Tasks are persisted to storage");
+        outln!(out);
+        outln!(out, "   ## Design");
+        outln!(out, "   - Use SQLite for storage");
+        outln!(out, "   - REST API for task management");
+        outln!(out);
 
-        println!("{}", style.header("3. Generate Code"));
-        println!();
-        println!("Generate code from your specification:");
-        println!("   rice gen --spec my-feature.md");
-        println!();
-        println!("RiceCoder will:");
-        println!("{}", style.list_item("Analyze your specification"));
-        println!("{}", style.list_item("Generate code based on requirements"));
-        println!("{}", style.list_item("Create tests"));
-        println!("{}", style.list_item("Generate documentation"));
-        println!();
+        outln!(out, "{}", style.header("3. Generate Code"));
+        outln!(out);
+        outln!(out, "Generate code from your specification:");
+        outln!(out, "   rice gen --spec my-feature.md");
+        outln!(out);
+        outln!(out, "RiceCoder will:");
+        outln!(out, "{}", style.list_item("Analyze your specification"));
+        outln!(
+            out,
+            "{}",
+            style.list_item("Generate code based on requirements")
+        );
+        outln!(out, "{}", style.list_item("Create tests"));
+        outln!(out, "{}", style.list_item("Generate documentation"));
+        outln!(out);
 
-        println!("{}", style.header("4. Review and Refine"));
-        println!();
-        println!("Review the generated code and refine as needed:");
-        println!("   rice chat \"How can I improve this code?\"");
-        println!();
+        outln!(out, "{}", style.header("4. Review and Refine"));
+        outln!(out);
+        outln!(out, "Review the generated code and refine as needed:");
+        outln!(out, "   rice chat \"How can I improve this code?\"");
+        outln!(out);
 
-        println!("{}", style.header("5. Deploy"));
-        println!();
-        println!("Once satisfied, deploy your code:");
-        println!("   git add .");
-        println!("   git commit -m \"Add generated feature\"");
-        println!("   git push");
-        println!();
+        outln!(out, "{}", style.header("5. Deploy"));
+        outln!(out);
+        outln!(out, "Once satisfied, deploy your code:");
+        outln!(out, "   git add .");
+        outln!(out, "   git commit -m \"Add generated feature\"");
+        outln!(out, "   git push");
+        outln!(out);
 
-        println!("{}", style.section("Tips & Tricks"));
-        println!();
-        println!(
+        outln!(out, "{}", style.section("Tips & Tricks"));
+        outln!(out);
+        outln!(
+            out,
             "{}",
             style.tip("Use detailed specifications for better results")
         );
-        println!("{}", style.tip("Include examples in your requirements"));
-        println!("{}", style.tip("Review generated code before using"));
-        println!("{}", style.tip("Use chat mode for interactive refinement"));
-        println!();
+        outln!(
+            out,
+            "{}",
+            style.tip("Include examples in your requirements")
+        );
+        outln!(out, "{}", style.tip("Review generated code before using"));
+        outln!(
+            out,
+            "{}",
+            style.tip("Use chat mode for interactive refinement")
+        );
+        outln!(out);
 
-        println!("{}", style.section("Learn More"));
-        println!();
-        println!(
+        outln!(out, "{}", style.section("Learn More"));
+        outln!(out);
+        outln!(
+            out,
             "{}",
             style.link(
                 "Full Documentation",
                 "https://github.com/moabualruz/ricecoder/wiki/docs"
             )
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.link(
                 "Examples",
                 "https://github.com/moabualruz/ricecoder/wiki/examples"
             )
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.link(
                 "Best Practices",
                 "https://github.com/moabualruz/ricecoder/wiki"
             )
         );
-        println!();
+        outln!(out);
+        out
     }
 
-    fn show_troubleshooting(&self) {
+    fn render_troubleshooting(&self) -> String {
+        let mut out = String::new();
         let style = OutputStyle::default();
-        println!("{}", style.section("Troubleshooting"));
-        println!();
+        outln!(out, "{}", style.section("Troubleshooting"));
+        outln!(out);
 
-        println!("{}", style.header("Common Issues"));
-        println!();
+        outln!(out, "{}", style.header("Common Issues"));
+        outln!(out);
 
-        println!("{}", style.header("Q: \"Provider error: Invalid API key\""));
-        println!();
-        println!("A: Check your API key configuration:");
-        println!("   1. Run: rice config show");
-        println!("   2. Verify your API key is set correctly");
-        println!("   3. Check: https://github.com/moabualruz/ricecoder/wiki");
-        println!();
+        outln!(
+            out,
+            "{}",
+            style.header("Q: \"Provider error: Invalid API key\"")
+        );
+        outln!(out);
+        outln!(out, "A: Check your API key configuration:");
+        outln!(out, "   1. Run: rice config show");
+        outln!(out, "   2. Verify your API key is set correctly");
+        outln!(
+            out,
+            "   3. Check: https://github.com/moabualruz/ricecoder/wiki"
+        );
+        outln!(out);
 
-        println!(
+        outln!(
+            out,
             "{}",
             style.header("Q: \"Configuration error: File not found\"")
         );
-        println!();
-        println!("A: Initialize your project first:");
-        println!("   rice init");
-        println!();
+        outln!(out);
+        outln!(out, "A: Initialize your project first:");
+        outln!(out, "   rice init");
+        outln!(out);
 
-        println!(
+        outln!(
+            out,
             "{}",
             style.header("Q: \"Generation failed: Invalid specification\"")
         );
-        println!();
-        println!("A: Check your specification format:");
-        println!("   1. Review the example: .agent/example-spec.md");
-        println!("   2. Ensure all required sections are present");
-        println!("   3. Check: https://github.com/moabualruz/ricecoder/wiki");
-        println!();
+        outln!(out);
+        outln!(out, "A: Check your specification format:");
+        outln!(out, "   1. Review the example: .agent/example-spec.md");
+        outln!(out, "   2. Ensure all required sections are present");
+        outln!(
+            out,
+            "   3. Check: https://github.com/moabualruz/ricecoder/wiki"
+        );
+        outln!(out);
 
-        println!(
+        outln!(
+            out,
             "{}",
             style.header("Q: \"Network error: Connection refused\"")
         );
-        println!();
-        println!("A: Check your network connection:");
-        println!("   1. Verify internet connectivity");
-        println!("   2. Check firewall settings");
-        println!("   3. Try again later if provider is down");
-        println!();
+        outln!(out);
+        outln!(out, "A: Check your network connection:");
+        outln!(out, "   1. Verify internet connectivity");
+        outln!(out, "   2. Check firewall settings");
+        outln!(out, "   3. Try again later if provider is down");
+        outln!(out);
 
-        println!("{}", style.section("Getting Help"));
-        println!();
-        println!("If you can't find the answer:");
-        println!();
-        println!(
+        outln!(out, "{}", style.section("Getting Help"));
+        outln!(out);
+        outln!(out, "If you can't find the answer:");
+        outln!(out);
+        outln!(
+            out,
             "{}",
             style.list_item(
                 "Check the documentation: https://github.com/moabualruz/ricecoder/wiki/docs"
             )
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.list_item("Search GitHub issues: https://github.com/ricecoder/ricecoder/issues")
         );
-        println!(
+        outln!(
+            out,
             "{}",
             style.list_item(
                 "Ask in discussions: https://github.com/ricecoder/ricecoder/discussions"
             )
         );
-        println!();
+        outln!(out);
+        out
     }
 }
 #[async_trait::async_trait]
 impl Command for HelpCommand {
     async fn execute(&self) -> CliResult<()> {
-        match &self.topic {
-            None => self.show_main_help(),
-            Some(topic) => match topic.as_str() {
-                "tutorial" => self.show_tutorial(),
-                "troubleshooting" => self.show_troubleshooting(),
-                _ => self.show_command_help(topic),
-            },
-        }
+        print!("{}", self.render());
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn render(topic: Option<&str>) -> String {
+        HelpCommand::new(topic.map(str::to_string)).render()
+    }
+
+    #[test]
+    fn main_help_lists_sections_and_commands() {
+        let text = render(None);
+        for needle in [
+            "RiceCoder - Spec-Driven Code Generation",
+            "Quick Start",
+            "Available Commands",
+            "init: Initialize a new ricecoder project",
+            "gen: Generate code from specifications",
+            "Getting Help",
+            "Resources",
+        ] {
+            assert!(text.contains(needle), "missing {needle:?}");
+        }
+    }
+
+    #[test]
+    fn command_help_is_specific_per_command() {
+        assert!(render(Some("init")).contains("rice init - Initialize a Project"));
+        assert!(render(Some("gen")).contains("rice gen - Generate Code"));
+        assert!(render(Some("gen")).contains("--spec FILE: Specification file to use"));
+        assert!(render(Some("chat")).contains("rice chat - Interactive Chat"));
+        let config = render(Some("config"));
+        assert!(config.contains("rice config set providers.default anthropic"));
+        assert!(!config.contains("rice init - Initialize"));
+    }
+
+    #[test]
+    fn unknown_topic_does_not_render_known_sections() {
+        let text = render(Some("nonexistent-topic"));
+        assert!(!text.contains("rice init - Initialize a Project"));
+        assert!(!text.contains("RiceCoder Tutorial"));
+    }
+
+    #[test]
+    fn tutorial_and_troubleshooting_topics() {
+        assert!(render(Some("tutorial")).contains("RiceCoder Tutorial"));
+        assert!(render(Some("tutorial")).contains("Tips & Tricks"));
+        let t = render(Some("troubleshooting"));
+        assert!(t.contains("Troubleshooting"));
+        assert!(!t.contains("RiceCoder Tutorial"));
+    }
+
+    #[test]
+    fn shortcuts_and_accessibility_topics_return_without_body() {
+        assert!(render(Some("shortcuts")).is_empty());
+        assert!(render(Some("accessibility")).is_empty());
+    }
+
+    #[tokio::test]
+    async fn execute_succeeds_for_every_topic() {
+        for topic in [
+            None,
+            Some("tutorial"),
+            Some("troubleshooting"),
+            Some("init"),
+            Some("bogus"),
+        ] {
+            let cmd = HelpCommand::new(topic.map(str::to_string));
+            assert!(cmd.execute().await.is_ok());
+        }
     }
 }

@@ -195,6 +195,7 @@ impl CommunityDatabaseSync {
 
                         // Auto-approve if from trusted source and enabled
                         if is_trusted && config.auto_approve_trusted {
+                            registry_guard.add_trusted_contributor("community-sync".to_string());
                             // Create an auto-approval review
                             let review = crate::community::ContributionReview {
                                 id: format!("auto_{}", contribution_id),

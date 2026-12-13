@@ -80,3 +80,43 @@ impl HooksCommand {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn list_on_empty_registry_succeeds_in_both_formats() {
+        for format in [None, Some("json".to_string()), Some("table".to_string())] {
+            HooksCommand::new(HooksAction::List { format })
+                .execute()
+                .unwrap();
+        }
+    }
+
+    #[test]
+    fn operations_on_unknown_hook_are_reported_as_failures() {
+        for action in [
+            HooksAction::Inspect {
+                id: "missing".into(),
+                format: None,
+            },
+            HooksAction::Enable {
+                id: "missing".into(),
+            },
+            HooksAction::Disable {
+                id: "missing".into(),
+            },
+            HooksAction::Delete {
+                id: "missing".into(),
+            },
+        ] {
+            let label = format!("{action:?}");
+            let err = HooksCommand::new(action).execute().unwrap_err();
+            assert!(
+                err.to_string().contains("Hook command failed"),
+                "{label}: {err}"
+            );
+        }
+    }
+}

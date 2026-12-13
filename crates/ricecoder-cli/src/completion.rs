@@ -23,3 +23,23 @@ pub fn generate_completions(shell: &str) -> Result<(), String> {
     generate(shell, &mut cmd, "rice", &mut io::stdout());
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn known_shells_are_accepted_case_insensitively() {
+        for shell in ["bash", "ZSH", "fish", "powershell", "pwsh", "elvish"] {
+            assert!(generate_completions(shell).is_ok(), "{shell}");
+        }
+    }
+
+    #[test]
+    fn unknown_shell_is_rejected_with_name() {
+        assert_eq!(
+            generate_completions("tcsh").unwrap_err(),
+            "Unknown shell: tcsh"
+        );
+    }
+}
