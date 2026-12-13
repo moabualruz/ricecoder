@@ -71,6 +71,7 @@ fn create_performance_test_server() -> LspServer {
 }
 
 #[tokio::test]
+#[cfg_attr(tarpaulin, ignore = "timing budget not valid under coverage")]
 async fn test_completion_generation_time_target() {
     let mut server = create_performance_test_server();
 
@@ -108,6 +109,7 @@ async fn test_completion_generation_time_target() {
 }
 
 #[tokio::test]
+#[cfg_attr(tarpaulin, ignore = "timing budget not valid under coverage")]
 async fn test_completion_generation_time_average() {
     let mut server = create_performance_test_server();
 
@@ -150,6 +152,7 @@ async fn test_completion_generation_time_average() {
 }
 
 #[tokio::test]
+#[cfg_attr(tarpaulin, ignore = "timing budget not valid under coverage")]
 async fn test_prefix_filtering_performance() {
     let mut server = create_performance_test_server();
 
@@ -187,6 +190,7 @@ async fn test_prefix_filtering_performance() {
 }
 
 #[tokio::test]
+#[cfg_attr(tarpaulin, ignore = "timing budget not valid under coverage")]
 async fn test_completion_with_large_code() {
     let mut server = create_performance_test_server();
 
@@ -235,6 +239,7 @@ async fn test_completion_with_large_code() {
 }
 
 #[tokio::test]
+#[cfg_attr(tarpaulin, ignore = "timing budget not valid under coverage")]
 async fn test_rapid_completion_requests_performance() {
     let mut server = create_performance_test_server();
 
@@ -276,6 +281,7 @@ async fn test_rapid_completion_requests_performance() {
 }
 
 #[tokio::test]
+#[cfg_attr(tarpaulin, ignore = "timing budget not valid under coverage")]
 async fn test_completion_configuration_performance_impact() {
     let mut server = create_performance_test_server();
 
