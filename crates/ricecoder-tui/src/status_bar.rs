@@ -527,3 +527,212 @@ impl Widget for StatusBarWidget {
 //         status_bar
 //     }
 // }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(spans: &[Span<'_>]) -> String {
+        spans.iter().map(|s| s.content.as_ref()).collect()
+    }
+
+    fn row(buf: &Buffer, y: u16, width: u16) -> String {
+        (0..width)
+            .map(|x| buf.get(x, y).symbol().to_string())
+            .collect()
+    }
+
+    fn usage(total: usize, limit: usize) -> TokenUsage {
+        TokenUsage {
+            input: 0,
+            output: 0,
+            cached: 0,
+            token_limit: limit,
+            total_tokens: total,
+        }
+    }
+
+    #[test]
+    fn enum_display_text_and_colors() {
+        assert_eq!(ConnectionStatus::Connected.display_text(), "✓");
+        assert_eq!(ConnectionStatus::Disconnected.display_text(), "✗");
+        assert_eq!(ConnectionStatus::Error.display_text(), "⚠");
+        assert_eq!(ConnectionStatus::Connecting.display_text(), "⟳");
+        assert_eq!(ConnectionStatus::Connected.color(), Color::Green);
+        assert_eq!(ConnectionStatus::Disconnected.color(), Color::Yellow);
+        assert_eq!(ConnectionStatus::Error.color(), Color::Red);
+        assert_eq!(ConnectionStatus::Connecting.color(), Color::Blue);
+        assert_eq!(InputMode::Insert.display_text(), "INSERT");
+        assert_eq!(InputMode::Normal.display_text(), "NORMAL");
+        assert_eq!(InputMode::Visual.display_text(), "VISUAL");
+        assert_eq!(InputMode::Command.display_text(), "COMMAND");
+        assert_eq!(TokenLimitStatus::Normal.symbol(), "✓");
+        assert_eq!(TokenLimitStatus::Warning.symbol(), "⚠");
+        assert_eq!(TokenLimitStatus::Critical.symbol(), "✗");
+        assert_eq!(TokenLimitStatus::Unknown.symbol(), "?");
+    }
+
+    #[test]
+    fn defaults_and_builders() {
+        let d = StatusBarWidget::new();
+        assert_eq!(d.provider, "None");
+        assert_eq!(d.session_name, "Untitled");
+        assert_eq!(d.connection_status, ConnectionStatus::Disconnected);
+        assert_eq!(d.input_mode, InputMode::Insert);
+        assert!(!d.flash && d.token_usage.is_none());
+
+        let w = StatusBarWidget::new()
+            .with_provider("openai")
+            .with_model("gpt")
+            .with_connection_status(ConnectionStatus::Connected)
+            .with_session_name("s1")
+            .with_message_count(4)
+            .with_project_name(Some("proj".to_string()))
+            .with_working_directory(PathBuf::from("/tmp/x"))
+            .with_git_branch(Some("main".to_string()))
+            .with_vcs_status(Some("1M".to_string()))
+            .with_vcs_ahead_behind(Some((1, 2)))
+            .with_token_usage(Some(usage(1, 10)))
+            .with_input_mode(InputMode::Visual)
+            .with_recording_status(Some("r".to_string()))
+            .with_search_status(Some("q".to_string()))
+            .with_selection_status(Some("3".to_string()))
+            .with_flash(true);
+        assert_eq!(w.provider, "openai");
+        assert_eq!(w.model, "gpt");
+        assert_eq!(w.message_count, 4);
+        assert_eq!(w.working_directory, PathBuf::from("/tmp/x"));
+        assert_eq!(w.vcs_ahead_behind, Some((1, 2)));
+        assert_eq!(w.input_mode, InputMode::Visual);
+        assert!(w.flash);
+    }
+
+    #[test]
+    fn left_section_text() {
+        let w = StatusBarWidget::new()
+            .with_provider("p")
+            .with_model("m")
+            .with_connection_status(ConnectionStatus::Connected)
+            .with_session_name("chat")
+            .with_message_count(3);
+        assert_eq!(text(&w.left_section()), "p@m ✓ chat (3)");
+    }
+
+    #[test]
+    fn center_section_variants() {
+        let base = StatusBarWidget::new().with_working_directory(PathBuf::from("/a/b"));
+        assert_eq!(text(&base.center_section()), "/a/b ");
+
+        let w = base
+            .clone()
+            .with_project_name(Some("proj".to_string()))
+            .with_git_branch(Some("main".to_string()));
+        let t = text(&w.center_section());
+        assert_eq!(t, "[proj] /a/b (main) ");
+
+        let w = base
+            .clone()
+            .with_git_branch(Some("dev".to_string()))
+            .with_vcs_status(Some("1S 2M".to_string()));
+        let spans = w.center_section();
+        assert_eq!(text(&spans), "/a/b (dev 1S 2M) ");
+        assert_eq!(spans[2].style.fg, Some(Color::Yellow));
+        let clean = base.clone().with_git_branch(Some("dev".to_string()));
+        assert_eq!(clean.center_section()[2].style.fg, Some(Color::Green));
+
+        let w = base.clone().with_vcs_ahead_behind(Some((2, 0)));
+        assert_eq!(text(&w.center_section()), "/a/b ↑2 ");
+        let w = base.clone().with_vcs_ahead_behind(Some((0, 5)));
+        assert_eq!(text(&w.center_section()), "/a/b ↓5 ");
+        let w = base.clone().with_vcs_ahead_behind(Some((1, 1)));
+        assert_eq!(text(&w.center_section()), "/a/b ↑1↓1 ");
+        let w = base.clone().with_vcs_ahead_behind(Some((0, 0)));
+        assert_eq!(text(&w.center_section()), "/a/b ");
+    }
+
+    #[test]
+    fn center_section_truncates_long_directories() {
+        let long = "/very/long/directory/name/that/exceeds/thirty/chars";
+        let w = StatusBarWidget::new().with_working_directory(PathBuf::from(long));
+        let t = text(&w.center_section());
+        let dir = t.trim_end();
+        assert_eq!(dir.len(), 30);
+        assert!(dir.starts_with("..."));
+        assert!(long.ends_with(&dir[3..]));
+    }
+
+    #[test]
+    fn token_usage_thresholds() {
+        let base = StatusBarWidget::new().with_working_directory(PathBuf::from("/d"));
+        let tokens = |total, limit| {
+            let w = base.clone().with_token_usage(Some(usage(total, limit)));
+            let spans = w.center_section();
+            let s = spans
+                .iter()
+                .find(|s| s.content.starts_with("Tokens:"))
+                .unwrap();
+            (s.content.to_string(), s.style.fg)
+        };
+        assert_eq!(
+            tokens(50, 100),
+            ("Tokens: ✓ 50/100 (50.0%)".to_string(), Some(Color::Green))
+        );
+        assert_eq!(
+            tokens(75, 100),
+            ("Tokens: ⚠ 75/100 (75.0%)".to_string(), Some(Color::Yellow))
+        );
+        assert_eq!(
+            tokens(90, 100),
+            ("Tokens: ✗ 90/100 (90.0%)".to_string(), Some(Color::Red))
+        );
+        assert_eq!(
+            tokens(10, 0),
+            ("Tokens: ✓ 10/0 (0.0%)".to_string(), Some(Color::Green))
+        );
+    }
+
+    #[test]
+    fn right_section_variants() {
+        let w = StatusBarWidget::new().with_input_mode(InputMode::Normal);
+        assert_eq!(text(&w.right_section()), "NORMAL");
+        let w = w
+            .with_recording_status(Some("1".to_string()))
+            .with_search_status(Some("foo".to_string()))
+            .with_selection_status(Some("2".to_string()));
+        assert_eq!(text(&w.right_section()), "NORMAL REC:1 SEARCH:foo SEL:2");
+    }
+
+    #[test]
+    fn render_pads_right_section_when_wide() {
+        let w = StatusBarWidget::new()
+            .with_provider("p")
+            .with_model("m")
+            .with_working_directory(PathBuf::from("/d"))
+            .with_input_mode(InputMode::Command);
+        let area = Rect::new(0, 0, 80, 2);
+        let mut buf = Buffer::empty(area);
+        w.render(area, &mut buf);
+        let border = row(&buf, 0, 80);
+        assert!(border.chars().all(|c| c == '─'), "{border}");
+        let line = row(&buf, 1, 80);
+        assert!(line.starts_with("p@m ✗ Untitled (0) │ /d "), "{line}");
+        assert!(line.trim_end().ends_with("│ COMMAND"), "{line}");
+    }
+
+    #[test]
+    fn render_narrow_keeps_right_section_and_flash_styles_border() {
+        let w = StatusBarWidget::new()
+            .with_working_directory(PathBuf::from("/d"))
+            .with_flash(true);
+        let area = Rect::new(0, 0, 20, 2);
+        let mut buf = Buffer::empty(area);
+        w.render(area, &mut buf);
+        assert_eq!(buf.get(0, 0).fg, Color::Yellow);
+        assert!(row(&buf, 1, 20).starts_with("None@None ✗ Untitled"));
+
+        let quiet = StatusBarWidget::new();
+        let mut buf = Buffer::empty(area);
+        quiet.render(area, &mut buf);
+        assert_eq!(buf.get(0, 0).fg, Color::Gray);
+    }
+}
