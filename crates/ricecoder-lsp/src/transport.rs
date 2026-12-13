@@ -300,16 +300,27 @@ impl Default for StdioTransport {
 
 /// Async stdio transport for LSP messages
 pub struct AsyncStdioTransport {
-    reader: tokio::io::BufReader<tokio::io::Stdin>,
-    writer: tokio::io::Stdout,
+    reader: Box<dyn tokio::io::AsyncBufRead + Send + Sync + Unpin>,
+    writer: Box<dyn tokio::io::AsyncWrite + Send + Sync + Unpin>,
 }
 
 impl AsyncStdioTransport {
     /// Create a new async stdio transport
     pub fn new() -> Self {
         Self {
-            reader: tokio::io::BufReader::new(tokio::io::stdin()),
-            writer: tokio::io::stdout(),
+            reader: Box::new(tokio::io::BufReader::new(tokio::io::stdin())),
+            writer: Box::new(tokio::io::stdout()),
+        }
+    }
+
+    /// Create a transport over arbitrary async streams
+    pub fn from_io(
+        reader: impl tokio::io::AsyncBufRead + Send + Sync + Unpin + 'static,
+        writer: impl tokio::io::AsyncWrite + Send + Sync + Unpin + 'static,
+    ) -> Self {
+        Self {
+            reader: Box::new(reader),
+            writer: Box::new(writer),
         }
     }
 
@@ -320,10 +331,14 @@ impl AsyncStdioTransport {
         // Read headers
         loop {
             let mut line = String::new();
-            self.reader
+            let read = self
+                .reader
                 .read_line(&mut line)
                 .await
                 .map_err(|e| LspError::IoError(format!("Failed to read header: {}", e)))?;
+            if read == 0 {
+                return Err(LspError::ConnectionClosed);
+            }
 
             if line == "\r\n" || line == "\n" {
                 break;

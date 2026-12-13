@@ -121,6 +121,14 @@ impl LspServer {
         }
     }
 
+    /// Create a new LSP server that talks over the given transport
+    pub fn with_transport(transport: AsyncStdioTransport) -> Self {
+        Self {
+            transport,
+            ..Self::new()
+        }
+    }
+
     /// Create a new LSP server with custom completion config
     pub fn with_completion_config(completion_config: CompletionConfig) -> Self {
         Self {
@@ -810,9 +818,17 @@ impl LspServer {
                         }
                     }
                 }
+                Err(LspError::ConnectionClosed) => {
+                    info!("Client closed the connection");
+                    break;
+                }
+                Err(e @ LspError::IoError(_)) => {
+                    error!("Fatal transport error: {}", e);
+                    return Err(e);
+                }
                 Err(e) => {
+                    // Malformed message: report and keep serving
                     error!("Failed to read message: {}", e);
-                    // Continue processing, don't break on read errors
                 }
             }
 
@@ -837,6 +853,52 @@ impl Default for LspServer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn server_over(input: &[u8]) -> LspServer {
+        let reader = tokio::io::BufReader::new(std::io::Cursor::new(input.to_vec()));
+        LspServer::with_transport(AsyncStdioTransport::from_io(reader, tokio::io::sink()))
+    }
+
+    /// Run the server on a separate thread: a buggy run loop never yields, so a
+    /// tokio timeout could not preempt it.
+    fn run_with_deadline(input: &[u8]) -> Option<LspResult<()>> {
+        let input = input.to_vec();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap();
+            let mut server = server_over(&input);
+            let _ = tx.send(rt.block_on(server.run()));
+        });
+        rx.recv_timeout(std::time::Duration::from_secs(2)).ok()
+    }
+
+    #[test]
+    fn run_returns_after_malformed_message_then_eof() {
+        let result = run_with_deadline(b"Content-Length: 3\r\n\r\nabc");
+        assert!(matches!(result, Some(Ok(()))), "{:?}", result);
+    }
+
+    #[test]
+    fn run_returns_error_when_input_is_truncated() {
+        let result = run_with_deadline(b"Content-Length: 50\r\n\r\n{}");
+        assert!(
+            matches!(result, Some(Err(LspError::IoError(_)))),
+            "{:?}",
+            result
+        );
+    }
+
+    #[test]
+    fn run_returns_cleanly_on_stdin_eof() {
+        let result = run_with_deadline(b"");
+        assert!(
+            matches!(result, Some(Ok(()))),
+            "run must return on EOF: {:?}",
+            result
+        );
+    }
 
     #[test]
     fn test_server_creation() {
