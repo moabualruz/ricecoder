@@ -15,4 +15,4 @@ audit:
 
 # Ratchet at the current floor; raising it to 80 is tracked in moabualruz/ricecoder#17.
 coverage:
-    cargo tarpaulin --engine llvm --timeout 600 --workspace --all-features --fail-under 45
+    cargo tarpaulin --engine llvm --timeout 600 --workspace --all-features --fail-under 65
