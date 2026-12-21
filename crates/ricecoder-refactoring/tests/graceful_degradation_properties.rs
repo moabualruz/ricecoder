@@ -242,9 +242,6 @@ proptest! {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
-    use ricecoder_refactoring::RefactoringEngine;
 
     use super::*;
 

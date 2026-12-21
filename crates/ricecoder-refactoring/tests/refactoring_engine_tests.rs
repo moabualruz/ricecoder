@@ -4,8 +4,8 @@ use std::{path::PathBuf, sync::Arc};
 
 use ricecoder_refactoring::{
     ConfigManager, GenericRefactoringProvider, ProviderRegistry, PythonRefactoringProvider,
-    Refactoring, RefactoringEngine, RefactoringOptions, RefactoringProvider, RefactoringTarget,
-    RefactoringType, RustRefactoringProvider, TypeScriptRefactoringProvider,
+    Refactoring, RefactoringOptions, RefactoringProvider, RefactoringTarget, RefactoringType,
+    RustRefactoringProvider, TypeScriptRefactoringProvider,
 };
 
 // Tests disabled - require ProviderRegistry implementation
@@ -278,7 +278,6 @@ fn test_provider_registry_get_languages() {
 fn test_config_manager_creation() {
     let _config_manager = ConfigManager::new();
     // Just verify it can be created
-    assert!(true);
 }
 
 // Test disabled - requires ProviderRegistry implementation
