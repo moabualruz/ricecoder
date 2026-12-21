@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, time::Duration};
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
@@ -166,9 +163,12 @@ pub struct SecurityStatus {
     pub last_scan: chrono::DateTime<chrono::Utc>,
 }
 
+/// Validation attempts per key: (timestamp, succeeded)
+type ValidationAttempts = HashMap<String, Vec<(chrono::DateTime<chrono::Utc>, bool)>>;
+
 /// Security validator implementation
 pub struct DefaultSecurityValidator {
-    validation_attempts: RwLock<HashMap<String, Vec<(chrono::DateTime<chrono::Utc>, bool)>>>,
+    validation_attempts: RwLock<ValidationAttempts>,
     encryption_keys: RwLock<HashMap<String, Vec<u8>>>,
     rate_limits: RwLock<HashMap<String, (u32, chrono::DateTime<chrono::Utc>)>>,
     session_timeouts: RwLock<HashMap<String, chrono::DateTime<chrono::Utc>>>,
@@ -182,6 +182,12 @@ impl DefaultSecurityValidator {
             rate_limits: RwLock::new(HashMap::new()),
             session_timeouts: RwLock::new(HashMap::new()),
         }
+    }
+}
+
+impl Default for DefaultSecurityValidator {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

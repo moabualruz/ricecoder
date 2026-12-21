@@ -10,7 +10,7 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
-use crate::{audit::AuditLogger, Result, SecurityError};
+use crate::{audit::AuditLogger, Result};
 
 /// Security event types
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -340,6 +340,12 @@ impl SecurityMonitor {
     }
 }
 
+impl Default for ThreatDetector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ThreatDetector {
     /// Create a new threat detector
     pub fn new() -> Self {
@@ -379,7 +385,7 @@ impl ThreatDetector {
                 // Add current event
                 self.event_counts
                     .entry(count_key.clone())
-                    .or_insert_with(Vec::new)
+                    .or_default()
                     .push((now, 1));
 
                 // Check threshold
@@ -437,7 +443,7 @@ impl ThreatDetector {
                     _ => return false,
                 };
 
-                Regex::new(pattern).map_or(false, |re| re.is_match(value))
+                Regex::new(pattern).is_ok_and(|re| re.is_match(value))
             }
             EventPattern::Composite { patterns, operator } => match operator {
                 PatternOperator::And => patterns.iter().all(|p| self.matches_pattern(event, p)),

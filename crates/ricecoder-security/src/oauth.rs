@@ -2,19 +2,17 @@
 
 use std::collections::HashMap;
 
-use async_trait::async_trait;
 use oauth2::{
     basic::BasicClient, AuthUrl, AuthorizationCode as OAuthAuthorizationCode, ClientId,
-    ClientSecret, CsrfToken, EndpointNotSet, EndpointSet, PkceCodeChallenge, PkceCodeVerifier,
-    RedirectUrl, Scope, TokenResponse, TokenUrl,
+    ClientSecret, CsrfToken, EndpointNotSet, EndpointSet, PkceCodeChallenge, RedirectUrl, Scope,
+    TokenResponse, TokenUrl,
 };
 use openidconnect::{
     core::{CoreAuthenticationFlow, CoreClient, CoreProviderMetadata},
-    AccessTokenHash, AuthorizationCode as OidcAuthorizationCode, ClientId as OidcClientId,
+    AuthorizationCode as OidcAuthorizationCode, ClientId as OidcClientId,
     ClientSecret as OidcClientSecret, CsrfToken as OidcCsrfToken, EndpointMaybeSet, IssuerUrl,
-    Nonce, OAuth2TokenResponse, PkceCodeChallenge as OidcPkceCodeChallenge,
-    PkceCodeVerifier as OidcPkceCodeVerifier, RedirectUrl as OidcRedirectUrl, Scope as OidcScope,
-    SubjectIdentifier, TokenResponse as OidcTokenResponse,
+    Nonce, PkceCodeChallenge as OidcPkceCodeChallenge, PkceCodeVerifier as OidcPkceCodeVerifier,
+    RedirectUrl as OidcRedirectUrl, Scope as OidcScope, TokenResponse as OidcTokenResponse,
 };
 use reqwest::{redirect::Policy, Client};
 use serde::{Deserialize, Serialize};
@@ -114,6 +112,12 @@ fn secure_http_client() -> Result<Client> {
         })
 }
 
+impl Default for OAuthClient {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl OAuthClient {
     /// Create a new OAuth client
     pub fn new() -> Self {
@@ -201,6 +205,12 @@ impl OAuthClient {
         };
 
         Ok(token)
+    }
+}
+
+impl Default for OidcClient {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

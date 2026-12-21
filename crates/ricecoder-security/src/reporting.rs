@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::{
@@ -553,6 +553,7 @@ mod tests {
 
     use super::*;
     use crate::audit::MemoryAuditStorage;
+    use chrono::Duration;
 
     #[tokio::test]
     async fn test_soc2_report_generation() {

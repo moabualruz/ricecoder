@@ -167,7 +167,7 @@ impl CustomerKeyManager {
         data: &str,
         customer_key: &[u8],
     ) -> Result<EncryptedData> {
-        let encrypted_key = self
+        let _encrypted_key = self
             .master_key_manager
             .encrypt_api_key(&general_purpose::STANDARD.encode(customer_key))?;
         let salt = Self::generate_salt();
@@ -231,7 +231,7 @@ impl CustomerKeyManager {
     }
 
     /// Rotate customer key
-    pub fn rotate_customer_key(&self, old_key: &[u8]) -> Result<Vec<u8>> {
+    pub fn rotate_customer_key(&self, _old_key: &[u8]) -> Result<Vec<u8>> {
         // Generate new key
         let new_key = self.generate_customer_key()?;
 
