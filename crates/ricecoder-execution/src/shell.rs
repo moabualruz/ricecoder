@@ -120,7 +120,7 @@ impl ShellDetector {
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             // Try to find bash
-            if let Some(bash) = which::which("bash").ok() {
+            if let Ok(bash) = which::which("bash") {
                 debug!(bash = %bash.display(), "Found bash via PATH");
                 return bash.to_string_lossy().to_string();
             }
