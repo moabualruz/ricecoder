@@ -1,6 +1,5 @@
 //! Compliance validation for enterprise beta testing
 
-use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -287,6 +286,12 @@ impl ComplianceValidator {
     /// Get analytics
     pub fn get_analytics(&self) -> &EnterpriseValidationAnalytics {
         &self.analytics
+    }
+}
+
+impl Default for ComplianceValidator {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

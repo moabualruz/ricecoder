@@ -18,7 +18,6 @@ pub use feedback_pipeline::FeedbackPipeline;
 pub use issue_detection_pipeline::IssueDetectionPipeline;
 pub use roadmap_planning::RoadmapPlanner;
 pub use security_monitoring_pipeline::SecurityMonitoringPipeline;
-pub use types::*;
 
 /// Main continuous improvement orchestrator
 pub struct ContinuousImprovementPipeline {
@@ -45,6 +44,11 @@ impl ContinuousImprovementPipeline {
             roadmap_planner: RoadmapPlanner::new(config.roadmap_config.clone()),
             config: config.clone(),
         }
+    }
+
+    /// Configuration this pipeline was created with
+    pub fn config(&self) -> &ContinuousImprovementConfig {
+        &self.config
     }
 
     /// Start the continuous improvement pipeline
@@ -127,9 +131,6 @@ mod tests {
     #[tokio::test]
     async fn test_pipeline_creation() {
         let config = ContinuousImprovementConfig::default();
-        let pipeline = ContinuousImprovementPipeline::new(config);
-
-        // Test that pipeline can be created
-        assert!(true);
+        let _pipeline = ContinuousImprovementPipeline::new(config);
     }
 }

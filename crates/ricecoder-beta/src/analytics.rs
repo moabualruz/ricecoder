@@ -106,6 +106,12 @@ impl FeedbackAnalytics {
     }
 }
 
+impl Default for FeedbackAnalytics {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Enterprise requirements validation analytics
 pub struct EnterpriseValidationAnalytics {
     compliance_checks: Vec<ComplianceCheck>,
@@ -194,6 +200,12 @@ impl EnterpriseValidationAnalytics {
     }
 }
 
+impl Default for EnterpriseValidationAnalytics {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Compliance check types
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum ComplianceType {
@@ -274,9 +286,9 @@ mod tests {
 
     #[test]
     fn test_feedback_analytics() {
-        let mut analytics = FeedbackAnalytics::new();
+        let analytics = FeedbackAnalytics::new();
 
-        let feedback = UserFeedback {
+        let _feedback = UserFeedback {
             id: uuid::Uuid::new_v4(),
             user_id: None,
             session_id: None,

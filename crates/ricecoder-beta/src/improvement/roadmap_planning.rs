@@ -132,7 +132,7 @@ impl RoadmapPlanner {
 
     /// Perform roadmap planning
     async fn perform_roadmap_planning(
-        weights: &PrioritizationWeights,
+        _weights: &PrioritizationWeights,
         enterprise_focus: bool,
     ) -> Result<(), ContinuousImprovementError> {
         tracing::info!(

@@ -5,7 +5,6 @@ use ricecoder_beta::{
     analytics::BetaAnalytics, compliance::ComplianceValidator, feedback::FeedbackCollector,
     validation::EnterpriseValidator,
 };
-use tokio;
 
 /// RiceCoder Beta Testing CLI
 #[derive(Parser)]
@@ -260,7 +259,7 @@ async fn handle_analytics(output: Option<PathBuf>) -> Result<(), Box<dyn std::er
 }
 
 async fn handle_run_beta_program(
-    config: Option<PathBuf>,
+    _config: Option<PathBuf>,
     output_dir: Option<PathBuf>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let output_dir = output_dir.unwrap_or_else(|| PathBuf::from("beta-reports"));

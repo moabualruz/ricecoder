@@ -100,6 +100,7 @@ impl FeedbackCollector {
     }
 
     /// Collect feedback from a user
+    #[allow(clippy::too_many_arguments)] // public API: one argument per feedback attribute
     pub async fn collect_feedback(
         &mut self,
         user: Option<&User>,
@@ -136,7 +137,7 @@ impl FeedbackCollector {
 
         // Create audit event
         if let Some(user) = user {
-            let audit_event = AuditEvent::new(
+            let _audit_event = AuditEvent::new(
                 "feedback_submitted".to_string(),
                 Some(user.id().to_string()),
                 serde_json::to_value(&feedback).unwrap_or_default(),
@@ -184,6 +185,12 @@ impl FeedbackCollector {
     /// Get feedback analytics
     pub fn get_analytics(&self) -> &FeedbackAnalytics {
         &self.analytics
+    }
+}
+
+impl Default for FeedbackCollector {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

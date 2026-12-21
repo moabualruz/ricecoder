@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// Configuration for the continuous improvement pipeline
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Default)]
 pub struct ContinuousImprovementConfig {
     pub feedback_config: FeedbackPipelineConfig,
     pub analytics_config: AnalyticsPipelineConfig,
@@ -16,17 +17,6 @@ pub struct ContinuousImprovementConfig {
     pub roadmap_config: RoadmapPlanningConfig,
 }
 
-impl Default for ContinuousImprovementConfig {
-    fn default() -> Self {
-        Self {
-            feedback_config: FeedbackPipelineConfig::default(),
-            analytics_config: AnalyticsPipelineConfig::default(),
-            issue_detection_config: IssueDetectionPipelineConfig::default(),
-            security_config: SecurityMonitoringConfig::default(),
-            roadmap_config: RoadmapPlanningConfig::default(),
-        }
-    }
-}
 
 /// Feedback pipeline configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]

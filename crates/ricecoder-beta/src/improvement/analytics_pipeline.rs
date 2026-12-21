@@ -2,11 +2,14 @@
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex},
+    sync::Arc,
 };
 
-use ricecoder_monitoring::analytics::{AnalyticsEngine, FeatureAdoptionMetrics, UsageStats};
-use tokio::{sync::mpsc, time};
+use ricecoder_monitoring::analytics::AnalyticsEngine;
+use tokio::{
+    sync::{mpsc, Mutex},
+    time,
+};
 
 use super::types::*;
 
@@ -46,7 +49,7 @@ impl AnalyticsPipeline {
 
         self.analytics_engine
             .lock()
-            .unwrap()
+            .await
             .start()
             .await
             .map_err(|e| ContinuousImprovementError::AnalyticsError(e.to_string()))?;
@@ -93,7 +96,7 @@ impl AnalyticsPipeline {
 
         self.analytics_engine
             .lock()
-            .unwrap()
+            .await
             .stop()
             .await
             .map_err(|e| ContinuousImprovementError::AnalyticsError(e.to_string()))?;
@@ -103,7 +106,7 @@ impl AnalyticsPipeline {
     }
 
     /// Track feature usage
-    pub fn track_feature_usage(
+    pub async fn track_feature_usage(
         &self,
         user_id: Option<String>,
         feature: &str,
@@ -111,13 +114,13 @@ impl AnalyticsPipeline {
     ) {
         self.analytics_engine
             .lock()
-            .unwrap()
+            .await
             .track_action(user_id, feature, properties);
     }
 
     /// Get analytics insights
     pub async fn get_insights(&self) -> Result<AnalyticsInsights, ContinuousImprovementError> {
-        let usage_stats = self.analytics_engine.lock().unwrap().get_usage_stats(None);
+        let usage_stats = self.analytics_engine.lock().await.get_usage_stats(None);
 
         // Get feature usage (simplified mapping)
         let feature_usage = usage_stats
@@ -160,7 +163,7 @@ impl AnalyticsPipeline {
     pub async fn get_feature_priorities(
         &self,
     ) -> Result<Vec<FeaturePriority>, ContinuousImprovementError> {
-        let usage_stats = self.analytics_engine.lock().unwrap().get_usage_stats(None);
+        let usage_stats = self.analytics_engine.lock().await.get_usage_stats(None);
 
         let mut priorities = Vec::new();
 
@@ -235,7 +238,7 @@ impl AnalyticsPipeline {
         analytics_engine: &Mutex<AnalyticsEngine>,
         threshold: f64,
     ) -> Result<Vec<FeaturePriority>, ContinuousImprovementError> {
-        let usage_stats = analytics_engine.lock().unwrap().get_usage_stats(None);
+        let usage_stats = analytics_engine.lock().await.get_usage_stats(None);
 
         let mut priorities = Vec::new();
 
