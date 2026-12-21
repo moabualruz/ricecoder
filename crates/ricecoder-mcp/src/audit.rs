@@ -7,10 +7,7 @@ use std::sync::Arc;
 
 use tracing::info;
 
-use crate::{
-    error::Result, metadata::ToolMetadata, server_management::ServerRegistration,
-    tool_execution::ToolExecutionResult,
-};
+use crate::{error::Result, tool_execution::ToolExecutionResult};
 
 /// MCP audit logger for recording security and operational events
 pub struct MCPAuditLogger {

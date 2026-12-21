@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use chrono::{DateTime, Duration, Utc};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
@@ -58,7 +58,6 @@ impl MCPAnalyticsAggregator {
         user_id: Option<String>,
         session_id: Option<String>,
     ) {
-        use crate::tool_execution::ToolExecutionResult;
         let data = MCPUsageData {
             timestamp: chrono::Utc::now(),
             server_id: server_id.to_string(),
@@ -210,12 +209,12 @@ impl MCPEnterpriseDashboard {
         }
 
         let mut top_tools: Vec<(String, u64)> = tool_counts.into_iter().collect();
-        top_tools.sort_by(|a, b| b.1.cmp(&a.1));
+        top_tools.sort_by_key(|a| std::cmp::Reverse(a.1));
         top_tools.truncate(10);
 
         let active_servers_count = server_counts.len() as u64;
         let mut top_servers: Vec<(String, u64)> = server_counts.into_iter().collect();
-        top_servers.sort_by(|a, b| b.1.cmp(&a.1));
+        top_servers.sort_by_key(|a| std::cmp::Reverse(a.1));
         top_servers.truncate(10);
 
         let usage_report = MCPUsageReport {

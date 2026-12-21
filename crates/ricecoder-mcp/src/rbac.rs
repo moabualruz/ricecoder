@@ -329,7 +329,7 @@ impl MCPAuthorizationMiddleware {
 
 #[cfg(test)]
 mod tests {
-    use ricecoder_security::access_control::{AccessControl, Permission, Principal, Role};
+    use ricecoder_security::access_control::{AccessControl, Permission, Principal};
 
     use super::*;
 

@@ -174,7 +174,7 @@ impl MCPComplianceMonitor {
             .collect::<Vec<_>>();
 
         // Sort by timestamp descending
-        filtered.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        filtered.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         // Apply limit
         if let Some(limit) = limit {
@@ -301,6 +301,12 @@ pub struct MCPMonitoringMetrics {
 pub struct MCPEnterpriseMonitor {
     metrics_history: Arc<RwLock<VecDeque<MCPMonitoringMetrics>>>,
     max_history: usize,
+}
+
+impl Default for MCPEnterpriseMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MCPEnterpriseMonitor {

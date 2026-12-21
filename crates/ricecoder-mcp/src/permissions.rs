@@ -70,10 +70,7 @@ impl MCPPermissionManager {
             .validate_pattern(&rule.pattern)
             .map_err(|e| Error::ValidationError(format!("Invalid pattern: {}", e)))?;
 
-        self.agent_rules
-            .entry(agent_id)
-            .or_insert_with(Vec::new)
-            .push(rule);
+        self.agent_rules.entry(agent_id).or_default().push(rule);
         Ok(())
     }
 

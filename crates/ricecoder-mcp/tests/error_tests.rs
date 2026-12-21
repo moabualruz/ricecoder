@@ -69,7 +69,7 @@ fn all_variants() -> Vec<(Error, &'static str, &'static str)> {
             "storage configuration",
         ),
         (
-            Error::IoError(std::io::Error::new(std::io::ErrorKind::Other, "disk")),
+            Error::IoError(std::io::Error::other("disk")),
             "IoError",
             "file permissions",
         ),

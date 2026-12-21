@@ -243,9 +243,9 @@ impl MCPConfigLoader {
             .map_err(|e| Error::ConfigError(format!("Failed to read markdown file: {}", e)))?;
 
         // Parse YAML frontmatter if present
-        if content.starts_with("---") {
-            if let Some(end_idx) = content[3..].find("---") {
-                let frontmatter = &content[3..end_idx + 3];
+        if let Some(rest) = content.strip_prefix("---") {
+            if let Some(end_idx) = rest.find("---") {
+                let frontmatter = &rest[..end_idx];
                 let tools: Vec<CustomToolConfig> =
                     serde_yaml::from_str(frontmatter).map_err(|e| {
                         Error::ConfigError(format!("Failed to parse markdown frontmatter: {}", e))

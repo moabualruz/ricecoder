@@ -11,10 +11,7 @@ use std::{
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use tokio::{
-    sync::{mpsc, RwLock},
-    time,
-};
+use tokio::{sync::RwLock, time};
 use tracing::{debug, error, info, warn};
 
 use crate::{
@@ -100,7 +97,7 @@ pub struct DiscoveryResult {
 pub struct ServerManager {
     servers: Arc<RwLock<HashMap<String, ServerRegistration>>>,
     discovery_providers: Vec<Box<dyn ServerDiscoveryProvider>>,
-    health_monitor: Arc<HealthMonitor>,
+    _health_monitor: Arc<HealthMonitor>,
     audit_logger: Option<Arc<crate::audit::MCPAuditLogger>>,
     analytics: Option<Arc<crate::analytics::MCPAnalyticsAggregator>>,
     rbac_manager: Option<Arc<crate::rbac::MCRBACManager>>,
@@ -122,7 +119,7 @@ impl ServerManager {
         Self {
             servers,
             discovery_providers: Vec::new(),
-            health_monitor,
+            _health_monitor: health_monitor,
             audit_logger: None,
             analytics: None,
             rbac_manager: None,
@@ -159,7 +156,7 @@ impl ServerManager {
         Self {
             servers,
             discovery_providers: Vec::new(),
-            health_monitor,
+            _health_monitor: health_monitor,
             audit_logger: Some(audit_logger),
             analytics: None,
             rbac_manager: None,
@@ -836,12 +833,12 @@ impl ServerDiscoveryProvider for FileSystemDiscoveryProvider {
     async fn parse_server_config(&self, path: &std::path::Path) -> Result<ServerConfig> {
         let content = tokio::fs::read_to_string(path)
             .await
-            .map_err(|e| Error::IoError(e))?;
+            .map_err(Error::IoError)?;
 
         let extension = path.extension().unwrap_or_default();
 
         let config: ServerConfig = if extension == "json" {
-            serde_json::from_str(&content).map_err(|e| Error::SerializationError(e))?
+            serde_json::from_str(&content).map_err(Error::SerializationError)?
         } else if extension == "yaml" || extension == "yml" {
             serde_yaml::from_str(&content)
                 .map_err(|e| Error::ConfigError(format!("YAML parsing error: {}", e)))?
