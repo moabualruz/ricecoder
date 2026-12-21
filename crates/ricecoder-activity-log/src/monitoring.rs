@@ -12,10 +12,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
-use crate::{
-    error::{ActivityLogError, ActivityLogResult},
-    events::{ActivityEvent, EventCategory, LogLevel},
-};
+use crate::events::ActivityEvent;
 
 /// Performance metrics for monitoring system health
 #[derive(Debug, Clone, Serialize, Deserialize)]
