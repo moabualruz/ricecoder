@@ -7,7 +7,7 @@ use std::{
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use parking_lot::Mutex;
+use tokio::sync::Mutex;
 use qdrant_client::{
     qdrant::{
         self, value::Kind, Condition, CreateCollection, Distance, Filter, HnswConfigDiff,
@@ -56,21 +56,13 @@ fn default_enable_sharding() -> bool {
 }
 
 #[derive(Clone, Debug)]
+#[derive(Default)]
 pub struct SearchFilters {
     pub language: Option<String>,
     pub repository_id: Option<u32>,
     pub file_path_pattern: Option<String>,
 }
 
-impl Default for SearchFilters {
-    fn default() -> Self {
-        Self {
-            language: None,
-            repository_id: None,
-            file_path_pattern: None,
-        }
-    }
-}
 
 pub struct VectorIndexer {
     client: Qdrant,
@@ -206,7 +198,7 @@ impl VectorIndexer {
                         .point_id_options
                         .as_ref()
                         .and_then(|inner| match inner {
-                            qdrant::point_id::PointIdOptions::Num(num) => Some(*num as u64),
+                            qdrant::point_id::PointIdOptions::Num(num) => Some(*num),
                             _ => None,
                         })
                 })
@@ -266,8 +258,8 @@ impl VectorIndexer {
                 ScalarQuantization {
                     r#type: QuantizationType::Int8 as i32,
                     quantile: Some(0.95),
-                    always_ram: Some(false),
-                    memory: None,
+                    // always_ram (deprecated) and memory left at the server default
+                    ..Default::default()
                 },
             )),
         };
@@ -292,7 +284,7 @@ impl VectorIndexer {
                     ef_construct: Some(self.config.ef_construct),
                     ..Default::default()
                 }),
-                optimizers_config: Some(optimizers.clone()),
+                optimizers_config: Some(optimizers),
                 quantization_config: Some(quantization),
                 ..Default::default()
             })
@@ -328,7 +320,7 @@ impl VectorIndexer {
     async fn upsert_to_shards(&self, points: &[PointStruct]) -> Result<()> {
         for point in points.iter() {
             if let Some(name) = self.shard_name_for_payload(&point.payload) {
-                let mut shards = self.shard_cache.lock();
+                let mut shards = self.shard_cache.lock().await;
                 if shards.insert(name.clone()) {
                     self.create_collection(&name).await?;
                 }

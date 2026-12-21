@@ -1,6 +1,5 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use anyhow::Context;
 use async_stream::try_stream;
 use futures::Stream;
 use sha2::{Digest, Sha256};
@@ -8,7 +7,7 @@ use tokio::fs;
 use tracing::{debug, warn};
 
 use crate::chunking::{
-    errors::{ChunkingError, ChunkingResult},
+    errors::ChunkingResult,
     language::{LanguageDetector, LanguageKind},
     parser::ParserPool,
     repository::{RepositoryScanner, RepositorySource},
@@ -53,7 +52,7 @@ impl Default for ChunkProducerBuilder {
         Self {
             config: ChunkingConfig::default(),
             scanner: RepositoryScanner::default(),
-            detector: LanguageDetector::default(),
+            detector: LanguageDetector,
         }
     }
 }
@@ -173,7 +172,7 @@ impl ChunkProducer {
     fn line_based_chunks(
         &self,
         chunk_id: &mut u64,
-        path: &PathBuf,
+        path: &Path,
         content: &str,
         language: LanguageKind,
         repository_id: Option<u32>,
@@ -244,10 +243,11 @@ impl ChunkProducer {
         Ok(chunks)
     }
 
+    #[allow(clippy::too_many_arguments)] // private builder taking one argument per Chunk field
     fn build_chunk(
         &self,
         chunk_id: u64,
-        path: &PathBuf,
+        path: &Path,
         language: LanguageKind,
         start_line: u32,
         end_line: u32,
@@ -270,7 +270,7 @@ impl ChunkProducer {
         let metadata = ChunkMetadata {
             chunk_id,
             repository_id,
-            file_path: path.clone(),
+            file_path: path.to_path_buf(),
             language,
             start_line,
             end_line,
@@ -281,7 +281,7 @@ impl ChunkProducer {
         Ok(Chunk {
             id: chunk_id,
             language,
-            file_path: path.clone(),
+            file_path: path.to_path_buf(),
             start_line,
             end_line,
             text,

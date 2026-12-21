@@ -12,7 +12,7 @@
 //! - Errors: Red
 //! - Tags (`<file>`, `</file>`): Blue (dim)
 
-use colored::{ColoredString, Colorize};
+use colored::Colorize;
 
 /// Configuration for output formatting
 #[derive(Debug, Clone, Copy)]
@@ -135,23 +135,6 @@ impl Painter {
         }
     }
 
-    /// Format error message in red
-    pub fn error(&self, text: &str) -> String {
-        if self.use_colors {
-            text.red().to_string()
-        } else {
-            text.to_string()
-        }
-    }
-
-    /// Format warning message in yellow
-    pub fn warning(&self, text: &str) -> String {
-        if self.use_colors {
-            text.yellow().to_string()
-        } else {
-            text.to_string()
-        }
-    }
 }
 
 /// Format file content with line numbers and optional colors

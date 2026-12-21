@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::lexical::{
-    Bm25IndexBuilder, Bm25IndexHandle, LexicalError, LexicalHit, LexicalSearcher,
+    Bm25IndexHandle, LexicalError, LexicalHit, LexicalSearcher,
 };
 
 /// Retrieval modes exercised by the benchmarking harness.
@@ -125,7 +125,7 @@ impl BenchmarkHarness {
                 }
             }
             mrr_acc += mrr;
-            ndcg_acc += dcg(&query, &hits) / idcg(query.expected_chunk_ids.len(), query.k);
+            ndcg_acc += dcg(query, &hits) / idcg(query.expected_chunk_ids.len(), query.k);
         }
 
         let total = (self.queries.len()).max(1) as f64;
@@ -193,7 +193,7 @@ mod tests {
 
     use super::*;
     use crate::chunking::{Chunk, ChunkMetadata, LanguageKind};
-    use crate::lexical::Bm25IndexWriter;
+    use crate::lexical::Bm25IndexBuilder;
 
     fn stub_chunk(id: u64, text: &str) -> Chunk {
         let tokens: Vec<String> = text.split_whitespace().map(|t| t.to_string()).collect();
@@ -230,7 +230,7 @@ mod tests {
                 .add_chunk(&stub_chunk(idx, &format!("fast search test chunk {idx}")))
                 .expect("add chunk");
         }
-        let handle = writer.commit().expect("commit index");
+        let _handle = writer.commit().expect("commit index");
         let queries = BenchmarkHarness::default_queries();
         let harness = BenchmarkHarness::new(index_dir.path().to_path_buf(), queries);
         let result = harness.run(BenchmarkMode::Bm25).expect("run benchmark");

@@ -35,7 +35,7 @@ impl IntentRule {
 }
 
 impl IntentClassifier {
-    pub fn new(rules: Vec<IntentRule>) -> Self {
+    fn new(rules: Vec<IntentRule>) -> Self {
         Self { rules }
     }
 

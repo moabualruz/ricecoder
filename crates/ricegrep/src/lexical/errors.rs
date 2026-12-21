@@ -1,4 +1,3 @@
-use tantivy::query::QueryParserError;
 use thiserror::Error;
 
 use crate::chunking::ChunkingError;

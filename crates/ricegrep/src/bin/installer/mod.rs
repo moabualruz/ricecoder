@@ -133,7 +133,7 @@ pub async fn run_install(args: InstallArgs, config_root: Option<PathBuf>) -> Res
             edit_json_file(&config_file, "mcp.ricegrep", value)?;
             println!("Updated config at {}", config_file.display());
             println!("Installation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         "claude" => {
             let config_file = config_root.join(".claude.json");
@@ -144,7 +144,7 @@ pub async fn run_install(args: InstallArgs, config_root: Option<PathBuf>) -> Res
             edit_json_file(&config_file, "projects.*.mcpServers.ricegrep", value)?;
             println!("Updated config at {}", config_file.display());
             println!("Installation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         "codex" => {
             let config_file = config_root.join(".codex/config.toml");
@@ -165,7 +165,7 @@ pub async fn run_install(args: InstallArgs, config_root: Option<PathBuf>) -> Res
                 println!("RiceGrep already configured in {}", config_file.display());
             }
             println!("Installation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         "factory-droid" => {
             let config_file = config_root.join(".factory/settings.json");
@@ -175,11 +175,11 @@ pub async fn run_install(args: InstallArgs, config_root: Option<PathBuf>) -> Res
             edit_json_file(&config_file, "mcpServers.ricegrep", value)?;
             println!("Updated config at {}", config_file.display());
             println!("Installation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         _ => {
             println!("Unknown assistant: {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
     }
 }
@@ -201,14 +201,14 @@ pub async fn run_uninstall(args: UninstallArgs, config_root: Option<PathBuf>) ->
             remove_from_json_file(&config_file, "mcp.ricegrep")?;
             println!("Updated config at {}", config_file.display());
             println!("Uninstallation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         "claude" => {
             let config_file = config_root.join(".claude.json");
             remove_from_json_file(&config_file, "projects.*.mcpServers.ricegrep")?;
             println!("Updated config at {}", config_file.display());
             println!("Uninstallation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         "codex" => {
             let config_file = config_root.join(".codex/config.toml");
@@ -227,18 +227,18 @@ pub async fn run_uninstall(args: UninstallArgs, config_root: Option<PathBuf>) ->
                 println!("Updated config at {}", config_file.display());
             }
             println!("Uninstallation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         "factory-droid" => {
             let config_file = config_root.join(".factory/settings.json");
             remove_from_json_file(&config_file, "mcpServers.ricegrep")?;
             println!("Updated config at {}", config_file.display());
             println!("Uninstallation complete for {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
         _ => {
             println!("Unknown assistant: {}", args.assistant);
-            return Ok(());
+            Ok(())
         }
     }
 }

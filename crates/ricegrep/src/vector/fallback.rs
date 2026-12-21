@@ -2,7 +2,7 @@ use std::{
     collections::{HashMap, HashSet},
     fs::File,
     io,
-    path::{Path, PathBuf},
+    path::Path,
     sync::Arc,
     time::Instant,
 };
@@ -59,7 +59,7 @@ impl PmiGraph {
         expansions
     }
 
-    pub fn snapshot(&self) -> PmiSnapshot {
+    fn snapshot(&self) -> PmiSnapshot {
         let edges = self
             .cooccurrences
             .iter()
@@ -77,7 +77,7 @@ impl PmiGraph {
         PmiSnapshot { edges, marginals }
     }
 
-    pub fn from_snapshot(snapshot: PmiSnapshot) -> Self {
+    fn from_snapshot(snapshot: PmiSnapshot) -> Self {
         let graph = PmiGraph::default();
         for (term, count) in snapshot.marginals {
             graph.marginals.insert(term, count);

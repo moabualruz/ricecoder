@@ -174,6 +174,11 @@ pub struct AuthManager {
 }
 
 impl AuthManager {
+    /// Authentication method this manager was configured with
+    pub fn method(&self) -> &AuthMethod {
+        &self.method
+    }
+
     pub fn new(config: AuthConfig, method: AuthMethod) -> Self {
         Self {
             config,

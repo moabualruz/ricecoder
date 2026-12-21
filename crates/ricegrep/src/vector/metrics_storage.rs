@@ -1,4 +1,4 @@
-use chrono::{DateTime, Duration as ChronoDuration, NaiveDateTime, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -6,7 +6,7 @@ use std::{
     time::Duration,
 };
 
-use crate::vector::observability::{VectorResourceSnapshot, VectorTelemetrySnapshot};
+use crate::vector::observability::VectorTelemetrySnapshot;
 
 const DEFAULT_RETENTION_DAYS: i64 = 90;
 
@@ -207,9 +207,8 @@ impl MetricsStorage {
                 continue;
             }
             let bucket_key = (timestamp.timestamp_millis() / bucket_ms) * bucket_ms;
-            let bucket_start = match NaiveDateTime::from_timestamp_millis(bucket_key) {
-                Some(naive) => DateTime::<Utc>::from_utc(naive, Utc),
-                None => continue,
+            let Some(bucket_start) = DateTime::<Utc>::from_timestamp_millis(bucket_key) else {
+                continue;
             };
             let accumulator = buckets
                 .entry(bucket_key)
@@ -217,9 +216,7 @@ impl MetricsStorage {
             accumulator.add_snapshot(snapshot);
         }
 
-        buckets
-            .into_iter()
-            .map(|(_, bucket)| bucket.into_entry())
+        buckets.into_values().map(|bucket| bucket.into_entry())
             .collect()
     }
 
@@ -233,6 +230,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::vector::observability::VectorResourceSnapshot;
 
     fn sample_snapshot() -> VectorTelemetrySnapshot {
         VectorTelemetrySnapshot {

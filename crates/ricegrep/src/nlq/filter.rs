@@ -30,7 +30,7 @@ impl FilterExtractor {
     fn build_filter(&self, token: &str) -> Option<QueryFilter> {
         let normalized = token
             .trim()
-            .trim_end_matches(|c: char| c == ',' || c == '.');
+            .trim_end_matches([',', '.']);
         if let Some((key, value)) = Self::split_filter(normalized, ':') {
             return self.selected_filter(key, value);
         }
@@ -64,5 +64,11 @@ impl FilterExtractor {
             .trim()
             .to_string();
         Some((key, value))
+    }
+}
+
+impl Default for FilterExtractor {
+    fn default() -> Self {
+        Self::new()
     }
 }

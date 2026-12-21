@@ -99,8 +99,7 @@ impl FileIndexEntry {
         let mtime = modified
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(|e| {
-                MetadataGatingError::Io(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                MetadataGatingError::Io(std::io::Error::other(
                     format!("time error: {}", e),
                 ))
             })?
@@ -123,8 +122,7 @@ impl FileIndexEntry {
         let current_mtime = modified
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(|e| {
-                MetadataGatingError::Io(std::io::Error::new(
-                    std::io::ErrorKind::Other,
+                MetadataGatingError::Io(std::io::Error::other(
                     format!("time error: {}", e),
                 ))
             })?
@@ -145,8 +143,7 @@ impl FileIndexEntry {
                 let current_mtime = modified
                     .duration_since(SystemTime::UNIX_EPOCH)
                     .map_err(|e| {
-                        MetadataGatingError::Io(std::io::Error::new(
-                            std::io::ErrorKind::Other,
+                        MetadataGatingError::Io(std::io::Error::other(
                             format!("time error: {}", e),
                         ))
                     })?
@@ -450,7 +447,7 @@ impl FileChangeFilter {
 
         for file_path in changed_files {
             match self.store.check_reindex(file_path) {
-                Ok(Some(reason)) => {
+                Ok(Some(_reason)) => {
                     files_to_reindex.push(file_path.clone());
                 }
                 Ok(None) => {
@@ -815,7 +812,7 @@ mod tests {
         filter.update_metadata(&file_path).unwrap();
 
         // File should now be marked unchanged
-        let result = filter.filter_changes(&[file_path.clone()]);
+        let result = filter.filter_changes(std::slice::from_ref(&file_path));
         assert_eq!(result.skipped_count(), 1);
     }
 

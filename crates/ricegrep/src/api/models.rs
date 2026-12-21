@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     chunking::ChunkMetadata,
     performance::{BenchmarkMode, BenchmarkQuery, BenchmarkResult},
-    vector::{alerting::AlertSummary, metrics_storage::MetricsHistoryEntry},
+    vector::alerting::AlertSummary,
 };
 use std::collections::HashMap;
 

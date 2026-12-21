@@ -249,7 +249,7 @@ mod tests {
 
     #[test]
     fn test_is_ready_timing() {
-        let mut buffer = DebounceBuffer::with_duration(Duration::from_millis(50));
+        let buffer = DebounceBuffer::with_duration(Duration::from_millis(50));
 
         // Should not be ready immediately
         assert!(!buffer.is_ready());

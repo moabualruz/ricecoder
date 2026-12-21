@@ -721,7 +721,6 @@ mod tests {
 
     #[test]
     fn acknowledge_records_actor_and_summary() {
-        let telemetry = VectorTelemetry::default();
         let rules = vec![AlertRule {
             name: "TestAlert",
             description: "test ack",
@@ -741,7 +740,6 @@ mod tests {
 
     #[test]
     fn resolve_marks_alert_resolved_and_notes() {
-        let telemetry = VectorTelemetry::default();
         let rules = vec![AlertRule {
             name: "TestResolve",
             description: "test resolve",

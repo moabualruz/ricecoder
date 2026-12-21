@@ -41,7 +41,7 @@ impl WatchManager {
                 _ = tokio::time::sleep(Duration::from_secs(MCP_AUTO_WATCH_DELAY_SECS)) => {
                     // Create toolset for index management wrapped in Arc for thread safety
                     let toolset = std::sync::Arc::new(AdminToolset::new(index_dir, None));
-                    let root_path = watch_args.paths.get(0).map(|p| PathBuf::from(p)).unwrap_or_else(|| PathBuf::from("."));
+                    let root_path = watch_args.paths.first().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
 
                     // Start watch with shutdown signal
                     let _ = run_watch_with_shutdown(
@@ -54,7 +54,6 @@ impl WatchManager {
                 _ = shutdown_rx.recv() => {
                     // Shutdown during delay
                     tracing::info!("Watch cancelled before start");
-                    return;
                 }
             }
         });

@@ -1,5 +1,4 @@
-use crate::RuntimeConfig;
-
+#[cfg(test)] // adapter layer kept with its tests; no production caller yet
 mod mappers;
 mod protocol;
 mod response;
@@ -48,7 +47,7 @@ use anyhow::Result;
 use ricegrep::api::models::{SearchFilters, SearchRequest, SearchResponse};
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
-    model::{CallToolResult, ServerCapabilities, ServerInfo},
+    model::{CallToolResult, ServerCapabilities, ServerConfig},
     tool, tool_handler, tool_router, ErrorData, ServerHandler,
 };
 use std::path::Path;
@@ -64,7 +63,6 @@ const SERVER_FEATURE_ENABLED: bool = false;
 
 #[derive(Debug)]
 struct RicegrepMcp {
-    runtime_config: RuntimeConfig,
     server_endpoint: Option<String>,
     show_all_tools: bool,
     pub tool_router: ToolRouter<RicegrepMcp>,
@@ -72,12 +70,10 @@ struct RicegrepMcp {
 
 impl RicegrepMcp {
     pub fn new(
-        runtime_config: RuntimeConfig,
         server_endpoint: Option<String>,
         show_all_tools: bool,
     ) -> Self {
         Self {
-            runtime_config,
             server_endpoint,
             show_all_tools,
             tool_router: Self::tool_router(),
@@ -160,7 +156,7 @@ impl RicegrepMcp {
         response::sort_results_by_mtime(&mut response).await;
 
         // GAP-4 FIX: Check if results were truncated (limit reached)
-        let truncated = limit.map_or(false, |max| {
+        let truncated = limit.is_some_and(|max| {
             response.results.len() > max || response.total_found > max
         });
         if let Some(max) = limit {
@@ -361,14 +357,14 @@ impl RicegrepMcp {
 
 #[tool_handler]
 impl ServerHandler for RicegrepMcp {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo::new(ServerCapabilities::builder().enable_tools().build())
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
     }
 }
 
 // Response helpers, search, and protocol handlers moved to their respective modules
 
-pub async fn run_mcp(runtime_config: &RuntimeConfig, args: McpArgs) -> Result<()> {
+pub async fn run_mcp(args: McpArgs) -> Result<()> {
     let watch_paths: Vec<String> = args
         .paths
         .iter()
@@ -385,7 +381,6 @@ pub async fn run_mcp(runtime_config: &RuntimeConfig, args: McpArgs) -> Result<()
     };
 
     let mcp = RicegrepMcp::new(
-        runtime_config.clone(),
         args.server_endpoint.clone(),
         args.all_tools,
     );
@@ -414,7 +409,7 @@ pub async fn run_mcp(runtime_config: &RuntimeConfig, args: McpArgs) -> Result<()
             // EOF - graceful shutdown
             break;
         }
-        let request: serde_json::Value = serde_json::from_str(&buffer.trim())?;
+        let request: serde_json::Value = serde_json::from_str(buffer.trim())?;
         let response = protocol::handle_mcp_request(&mcp, tool_router, &request).await?;
         let response_str = serde_json::to_string(&response)? + "\n";
         stdout.write_all(response_str.as_bytes()).await?;
@@ -692,12 +687,12 @@ mod tests {
         let mut tracker = ChangeTracker::new();
         let path = std::path::PathBuf::from("test.txt");
 
-        let before = std::time::SystemTime::now();
+        let _before = std::time::SystemTime::now();
         tracker.record_change(
             path.clone(),
             ricegrep::indexing_optimization::FileChangeKind::Modify,
         );
-        let after = std::time::SystemTime::now();
+        let _after = std::time::SystemTime::now();
 
         // Verify that the change was recorded within timestamp bounds
         let changes = tracker.take_changes();

@@ -104,7 +104,7 @@ impl QueryParser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nlq::models::{ParsedQuery, QueryComplexity};
+    use crate::nlq::models::QueryComplexity;
 
     #[test]
     fn parses_tokens_and_detects_language() {

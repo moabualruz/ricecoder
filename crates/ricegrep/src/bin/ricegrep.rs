@@ -7,16 +7,15 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
-use dirs;
 
 use anyhow::{Context, Result};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser, Subcommand};
 use ignore::WalkBuilder;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
-use ricegrep::admin::{AdminAction, AdminCommandRequest, AdminToolset};
+use ricegrep::admin::AdminToolset;
 use ricegrep::api::models::{
-    HealthStatus, RankingConfig, SearchFilters, SearchRequest, SearchResponse, SearchResult,
+    SearchFilters, SearchRequest, SearchResponse, SearchResult,
 };
 use ricegrep::chunking::{ChunkMetadata, LanguageDetector, LanguageKind};
 use ricegrep::lexical::{
@@ -373,7 +372,9 @@ struct CliConfig {
     server_enabled: bool,
     json: bool,
     quiet: bool,
+    #[allow(dead_code)] // parsed config key, no command consumes it yet
     ai_enabled: Option<bool>,
+    #[allow(dead_code)] // parsed config key, no command consumes it yet
     color: Option<String>,
     config_root: std::path::PathBuf,
 }
@@ -383,7 +384,9 @@ struct RuntimeConfig {
     endpoint: String,
     server_enabled: bool,
     json: bool,
+    #[allow(dead_code)] // resolved from CLI and config (tests assert it), no command reads it yet
     quiet: bool,
+    #[allow(dead_code)] // resolved from CLI and config (tests assert it), no command reads it yet
     config_root: std::path::PathBuf,
 }
 
@@ -444,7 +447,7 @@ async fn run() -> Result<()> {
         Some(Command::Replace(args)) => run_replace(&runtime, args),
         Some(Command::Files(args)) => run_files(args),
         Some(Command::Plugin) => unimplemented_command("plugin"),
-        Some(Command::Mcp(args)) => mcp::run_mcp(&runtime, args).await,
+        Some(Command::Mcp(args)) => mcp::run_mcp(args).await,
         Some(Command::ExportSkills(args)) => run_export_skills(args),
         Some(Command::Install(args)) => installer::run_install(args, cli.config_root.clone()).await,
         Some(Command::Uninstall(args)) => {
@@ -589,7 +592,7 @@ fn collect_glob_matches(
     }
 
     // Gap #3 FIX: Sort by mtime descending (newest first)
-    file_results.sort_by(|a, b| b.1.cmp(&a.1));
+    file_results.sort_by_key(|entry| std::cmp::Reverse(entry.1));
 
     // Extract paths only, return with truncation flag
     Ok((
@@ -639,7 +642,8 @@ pub(crate) fn truncate_at_char_boundary(text: &str, max_bytes: usize) -> &str {
     &text[..end]
 }
 
-fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -> String {
+#[cfg(test)]
+fn format_file_content(_path: &str, content: &str, offset: usize, limit: usize) -> String {
     let lines: Vec<&str> = content.lines().collect();
     let total_lines = lines.len();
 
@@ -676,6 +680,7 @@ fn format_file_content(path: &str, content: &str, offset: usize, limit: usize) -
     output
 }
 
+#[cfg(test)]
 fn read_file_numbered(path: &str, offset: Option<usize>, limit: Option<usize>) -> Result<String> {
     let content = std::fs::read_to_string(path)?;
     let offset_val = offset.unwrap_or(0);
@@ -782,10 +787,11 @@ fn run_local_search(args: &SearchArgs) -> Result<SearchResponse> {
     }
     let handle = Bm25IndexHandle::open(&index_dir).context("failed to open local index")?;
     let searcher = LexicalSearcher::new(handle);
-    let mut filters = LexicalFilters::default();
-    filters.language = args.language.clone();
-    filters.repository_id = args.repository_id;
-    filters.file_path_prefix = args.file_path_pattern.clone();
+    let filters = LexicalFilters {
+        language: args.language.clone(),
+        repository_id: args.repository_id,
+        file_path_prefix: args.file_path_pattern.clone(),
+    };
     let limit = args.max_count.unwrap_or(DEFAULT_LOCAL_LIMIT);
     let start = Instant::now();
     let hits = searcher
@@ -922,7 +928,7 @@ fn local_metadata_path(root: &Path) -> PathBuf {
 }
 
 fn scan_local_matches(root: &Path, query: &str, limit: usize) -> Result<Vec<SearchResult>> {
-    let detector = LanguageDetector::default();
+    let detector = LanguageDetector;
     let mut results = Vec::new();
     let mut next_id: u64 = 1;
     for entry in WalkDir::new(root) {
@@ -968,7 +974,7 @@ fn scan_local_matches(root: &Path, query: &str, limit: usize) -> Result<Vec<Sear
     Ok(results)
 }
 
-async fn run_watch(runtime: &RuntimeConfig, args: WatchArgs) -> Result<()> {
+async fn run_watch(_runtime: &RuntimeConfig, args: WatchArgs) -> Result<()> {
     ensure_local_index_ready(&args.paths).await?;
     let (tx, rx) = std::sync::mpsc::channel();
     let mut watcher = RecommendedWatcher::new(tx, notify::Config::default())?;
@@ -1185,16 +1191,14 @@ async fn run_e2e(args: E2eArgs, config_root: Option<PathBuf>) -> Result<()> {
     )?;
 
     let exe = std::env::current_exe().context("failed to locate ricegrep binary")?;
-    let mut steps = Vec::new();
-
-    steps.push(run_cli_step(
+    let mut steps = vec![run_cli_step(
         &exe,
         &workspace_root,
         "index build",
         &["index", "build", fixture_root.to_string_lossy().as_ref()],
         "exit=0",
         |output| output.status.success(),
-    )?);
+    )?];
 
     steps.push(run_cli_step(
         &exe,
@@ -1345,6 +1349,7 @@ async fn run_e2e(args: E2eArgs, config_root: Option<PathBuf>) -> Result<()> {
 struct CliOutput {
     status: std::process::ExitStatus,
     stdout: String,
+    #[allow(dead_code)] // captured for test predicates; e2e steps only check status and stdout
     stderr: String,
 }
 

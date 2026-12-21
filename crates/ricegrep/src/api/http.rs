@@ -26,7 +26,6 @@ use crate::api::{
     error::GatewayError,
     execution::SearchExecutor,
     graphql::GraphQLSchema,
-    handler::RequestHandler,
     models::{
         AlertActionRequest, BenchmarkRequest, BenchmarkResponse, BenchmarkSuiteResponse,
         HealthStatus, SearchRequest, SearchResponse,
@@ -146,7 +145,7 @@ async fn metrics_handler(State(state): State<GatewayState>) -> Result<String, Ga
     encoder
         .encode(&metric_families, &mut buffer)
         .map_err(|err| GatewayError::Internal(err.to_string()))?;
-    Ok(String::from_utf8(buffer).map_err(|err| GatewayError::Internal(err.to_string()))?)
+    String::from_utf8(buffer).map_err(|err| GatewayError::Internal(err.to_string()))
 }
 
 async fn metrics_history_handler(

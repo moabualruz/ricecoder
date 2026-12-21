@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use glob::Pattern;
 use ignore::WalkBuilder;
 
-use crate::chunking::{ChunkingError, ChunkingResult};
+use crate::chunking::ChunkingResult;
 
 #[derive(Debug, Clone)]
 pub struct RepositorySource {
@@ -28,6 +28,7 @@ impl RepositorySource {
 }
 
 #[derive(Debug, Clone)]
+#[derive(Default)]
 pub struct RepositoryScannerConfig {
     pub include_patterns: Vec<Pattern>,
     pub exclude_patterns: Vec<Pattern>,
@@ -37,16 +38,6 @@ pub struct RepositoryScannerConfig {
     pub no_ignore: bool,
 }
 
-impl Default for RepositoryScannerConfig {
-    fn default() -> Self {
-        Self {
-            include_patterns: Vec::new(),
-            exclude_patterns: Vec::new(),
-            follow_symlinks: false,
-            no_ignore: false,
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 pub struct FileEntry {
@@ -55,17 +46,11 @@ pub struct FileEntry {
 }
 
 #[derive(Clone)]
+#[derive(Default)]
 pub struct RepositoryScanner {
     config: RepositoryScannerConfig,
 }
 
-impl Default for RepositoryScanner {
-    fn default() -> Self {
-        Self {
-            config: RepositoryScannerConfig::default(),
-        }
-    }
-}
 
 impl RepositoryScanner {
     /// Create a new scanner with the given configuration.

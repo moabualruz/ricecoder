@@ -729,7 +729,7 @@ async fn index_build_and_update_write_a_searchable_index() {
         run_index(&runtime("", false, false), IndexArgs { command })
             .await
             .unwrap();
-        let handle = Bm25IndexHandle::open(&local_index_dir(dir.path())).unwrap();
+        let handle = Bm25IndexHandle::open(local_index_dir(dir.path())).unwrap();
         assert!(handle.document_count() >= 2);
     }
     for command in [
@@ -759,7 +759,7 @@ async fn index_build_respects_ignore_files_unless_no_ignore_is_set() {
             .await
             .unwrap();
             counts.push(
-                Bm25IndexHandle::open(&local_index_dir(dir.path()))
+                Bm25IndexHandle::open(local_index_dir(dir.path()))
                     .unwrap()
                     .document_count(),
             );
@@ -1062,7 +1062,7 @@ async fn health_degrades_to_unhealthy_json_on_http_and_connection_errors() {
         .await
         .unwrap();
     assert_eq!(down["healthy"], false);
-    assert!(down["error"].as_str().unwrap().len() > 0);
+    assert!(!down["error"].as_str().unwrap().is_empty());
 
     let malformed = Router::new().route("/health", get(|| async { "not json" }));
     let endpoint = spawn_server(malformed).await;
