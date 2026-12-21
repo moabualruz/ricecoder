@@ -197,6 +197,7 @@ pub trait EnterpriseProvider:
 }
 
 /// Blanket implementation for backward compatibility
+#[allow(deprecated)] // ProviderManager stores a dyn object over every provider role, which needs the combined trait
 impl<T> EnterpriseProvider for T where
     T: ProviderCore
         + ProviderMonitoring
@@ -499,10 +500,12 @@ impl ProviderRateLimiting for GenericEnterpriseProvider {
 }
 
 /// Provider manager for managing multiple enterprise providers
+#[allow(deprecated)] // ProviderManager stores a dyn object over every provider role, which needs the combined trait
 pub struct ProviderManager {
     providers: RwLock<HashMap<String, Box<dyn EnterpriseProvider>>>,
 }
 
+#[allow(deprecated)] // ProviderManager stores a dyn object over every provider role, which needs the combined trait
 impl ProviderManager {
     /// Create a new provider manager
     pub fn new() -> Self {

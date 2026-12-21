@@ -191,6 +191,7 @@ impl AuditLogger {
     }
 
     /// Log a failed action
+    #[allow(clippy::too_many_arguments)] // one parameter per AuditEntry field; public signature kept
     pub async fn log_failure(
         &self,
         actor: String,
@@ -228,15 +229,15 @@ impl AuditLogger {
         let mut filtered: Vec<_> = entries
             .iter()
             .filter(|entry| {
-                actor.map_or(true, |a| entry.actor.contains(a))
-                    && action.map_or(true, |a| entry.action.contains(a))
-                    && resource.map_or(true, |r| entry.resource.contains(r))
+                actor.is_none_or(|a| entry.actor.contains(a))
+                    && action.is_none_or(|a| entry.action.contains(a))
+                    && resource.is_none_or(|r| entry.resource.contains(r))
             })
             .cloned()
             .collect();
 
         // Sort by timestamp (newest first)
-        filtered.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        filtered.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         // Apply limit
         if let Some(limit) = limit {
@@ -350,8 +351,8 @@ impl SecurityValidator {
             SecurityCondition::RangeCheck { field, min, max } => {
                 if let Some(value) = Self::get_field_value(data, field) {
                     if let Some(num_value) = value.as_f64() {
-                        let min_violation = min.map_or(false, |min_val| num_value < min_val);
-                        let max_violation = max.map_or(false, |max_val| num_value > max_val);
+                        let min_violation = min.is_some_and(|min_val| num_value < min_val);
+                        let max_violation = max.is_some_and(|max_val| num_value > max_val);
                         min_violation || max_violation
                     } else {
                         true // Not a number, so it violates
@@ -402,9 +403,9 @@ impl SecurityValidator {
     ) -> Option<&'a serde_json::Value> {
         let mut current = data;
         for part in field_path.split('.') {
-            match current.get(part) {
-                Some(value) => current = value,
-                None => return None,
+            {
+                let value = current.get(part)?;
+                current = value
             }
         }
         Some(current)
@@ -455,7 +456,7 @@ impl ComplianceManager {
         let mut results: Vec<_> = checks.iter().cloned().collect();
 
         // Sort by timestamp (newest first)
-        results.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        results.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         // Apply limit
         if let Some(limit) = limit {

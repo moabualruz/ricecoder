@@ -265,15 +265,13 @@ impl ToolRegistry {
 
         // Check required configurations
         for req in &tool_meta.config_requirements {
-            if req.required {
-                if !config.contains_key(&req.key) {
-                    errors.push(ConfigValidationError {
-                        field: req.key.clone(),
-                        error_type: ValidationErrorType::MissingRequired,
-                        message: format!("Required configuration '{}' is missing", req.key),
-                    });
-                    continue;
-                }
+            if req.required && !config.contains_key(&req.key) {
+                errors.push(ConfigValidationError {
+                    field: req.key.clone(),
+                    error_type: ValidationErrorType::MissingRequired,
+                    message: format!("Required configuration '{}' is missing", req.key),
+                });
+                continue;
             }
 
             // Check value type if present
