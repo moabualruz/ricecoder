@@ -2,8 +2,7 @@ use std::collections::HashMap;
 
 use proptest::prelude::*;
 use ricecoder_commands::{
-    ArgumentType, CommandArgument, CommandDefinition, CommandExecutor, CommandRegistry,
-    TemplateProcessor,
+    ArgumentType, CommandArgument, CommandDefinition, CommandRegistry, TemplateProcessor,
 };
 
 // Property 1: Command execution consistency
@@ -108,7 +107,7 @@ proptest! {
         );
 
         // Validation should fail with empty arguments
-        let empty_args: HashMap<String, String> = HashMap::new();
+        let _empty_args: HashMap<String, String> = HashMap::new();
         // Note: validate_parameters is an instance method, not static
         // This test needs to be updated to use a concrete executor instance
 
