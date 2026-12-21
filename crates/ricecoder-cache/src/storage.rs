@@ -84,6 +84,11 @@ pub trait CacheStorage: Send + Sync {
     /// Get number of entries
     async fn len(&self) -> Result<usize>;
 
+    /// Check whether the storage holds no entries
+    async fn is_empty(&self) -> Result<bool> {
+        Ok(self.len().await? == 0)
+    }
+
     /// Get total size in bytes
     async fn size_bytes(&self) -> Result<u64>;
 
@@ -251,7 +256,7 @@ impl CacheStorage for DiskStorage {
             let mut entries = fs::read_dir(&self.base_path).await?;
             while let Some(entry) = entries.next_entry().await? {
                 let path = entry.path();
-                if path.extension().map_or(false, |ext| ext == "cache") {
+                if path.extension().is_some_and(|ext| ext == "cache") {
                     fs::remove_file(&path).await?;
                 }
             }
@@ -267,7 +272,7 @@ impl CacheStorage for DiskStorage {
         let mut count = 0;
         let mut entries = fs::read_dir(&self.base_path).await?;
         while let Some(entry) = entries.next_entry().await? {
-            if entry.path().extension().map_or(false, |ext| ext == "cache") {
+            if entry.path().extension().is_some_and(|ext| ext == "cache") {
                 count += 1;
             }
         }
@@ -282,7 +287,7 @@ impl CacheStorage for DiskStorage {
         let mut total_size = 0u64;
         let mut entries = fs::read_dir(&self.base_path).await?;
         while let Some(entry) = entries.next_entry().await? {
-            if entry.path().extension().map_or(false, |ext| ext == "cache") {
+            if entry.path().extension().is_some_and(|ext| ext == "cache") {
                 if let Ok(metadata) = entry.metadata().await {
                     total_size += metadata.len();
                 }
