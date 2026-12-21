@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::error::{SafetyError, SafetyResult};
+use crate::error::SafetyResult;
 
 /// Security constraint types
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -299,9 +299,7 @@ impl SecurityConstraint {
                 )));
             }
         } else {
-            return Ok(ConstraintResult::Failed(format!(
-                "Security context required but not provided"
-            )));
+            return Ok(ConstraintResult::Failed("Security context required but not provided".to_string()));
         }
         Ok(ConstraintResult::Passed)
     }

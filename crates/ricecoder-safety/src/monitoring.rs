@@ -2,17 +2,14 @@
 
 use std::{
     collections::HashMap,
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Arc,
-    },
+    sync::Arc,
 };
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use crate::{
-    error::{SafetyError, SafetyResult},
+    error::SafetyResult,
     risk::{RiskLevel, RiskScore},
     validation::ValidationResult,
 };
@@ -265,7 +262,7 @@ impl SafetyMonitor {
         let mut result: Vec<_> = alerts.iter().cloned().collect();
 
         // Sort by timestamp (newest first)
-        result.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        result.sort_by_key(|entry| std::cmp::Reverse(entry.timestamp));
 
         // Apply limit
         if let Some(limit) = limit {

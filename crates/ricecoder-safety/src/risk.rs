@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use chrono::Timelike;
 use serde::{Deserialize, Serialize};
 
-use crate::error::{SafetyError, SafetyResult};
+use crate::error::SafetyResult;
 
 /// Risk level classifications
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -71,6 +71,7 @@ pub struct RiskScore {
 
 /// Risk factors contributing to risk score
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Default)]
 pub struct RiskFactors {
     /// User behavior risk factors
     pub user_factors: HashMap<String, u8>,
@@ -82,16 +83,6 @@ pub struct RiskFactors {
     pub historical_factors: HashMap<String, u8>,
 }
 
-impl Default for RiskFactors {
-    fn default() -> Self {
-        Self {
-            user_factors: HashMap::new(),
-            operation_factors: HashMap::new(),
-            environment_factors: HashMap::new(),
-            historical_factors: HashMap::new(),
-        }
-    }
-}
 
 /// Risk scorer for analyzing operations and users
 pub struct RiskScorer {
@@ -195,7 +186,7 @@ impl RiskScorer {
     pub fn record_assessment(&mut self, user_id: &str, score: RiskScore) {
         self.historical_data
             .entry(user_id.to_string())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(score);
 
         // Keep only last 100 assessments per user
@@ -237,7 +228,7 @@ impl RiskScorer {
         self.add_rule(RiskRule {
             name: "new_user".to_string(),
             category: RiskCategory::User,
-            condition: Box::new(|ctx| ctx.account_age_days.map_or(true, |age| age < 7)),
+            condition: Box::new(|ctx| ctx.account_age_days.is_none_or(|age| age < 7)),
             score_calculator: Box::new(|_| 30),
             recommendations: vec![
                 "New user - consider additional verification".to_string(),
@@ -248,7 +239,7 @@ impl RiskScorer {
         self.add_rule(RiskRule {
             name: "high_frequency_actions".to_string(),
             category: RiskCategory::User,
-            condition: Box::new(|ctx| ctx.actions_per_hour.map_or(false, |rate| rate > 100)),
+            condition: Box::new(|ctx| ctx.actions_per_hour.is_some_and(|rate| rate > 100)),
             score_calculator: Box::new(|ctx| {
                 let rate = ctx.actions_per_hour.unwrap_or(0);
                 ((rate as f64 / 100.0).min(3.0) * 25.0) as u8
@@ -266,7 +257,7 @@ impl RiskScorer {
             condition: Box::new(|ctx| {
                 ctx.operation_type
                     .as_ref()
-                    .map_or(false, |op| op.contains("delete"))
+                    .is_some_and(|op| op.contains("delete"))
             }),
             score_calculator: Box::new(|_| 40),
             recommendations: vec![
@@ -278,7 +269,7 @@ impl RiskScorer {
         self.add_rule(RiskRule {
             name: "large_file_operation".to_string(),
             category: RiskCategory::Operation,
-            condition: Box::new(|ctx| ctx.file_size_mb.map_or(false, |size| size > 100.0)),
+            condition: Box::new(|ctx| ctx.file_size_mb.is_some_and(|size| size > 100.0)),
             score_calculator: Box::new(|ctx| {
                 let size = ctx.file_size_mb.unwrap_or(0.0);
                 ((size / 100.0).min(5.0) * 15.0) as u8
@@ -294,9 +285,9 @@ impl RiskScorer {
             name: "unusual_time".to_string(),
             category: RiskCategory::Environment,
             condition: Box::new(|ctx| {
-                ctx.timestamp.map_or(false, |ts| {
+                ctx.timestamp.is_some_and(|ts| {
                     let hour = ts.hour();
-                    hour < 6 || hour > 22 // Outside normal business hours
+                    !(6..=22).contains(&hour) // Outside normal business hours
                 })
             }),
             score_calculator: Box::new(|_| 20),

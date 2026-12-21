@@ -2,14 +2,13 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use crate::{
     constraints::{ConstraintResult, SecurityConstraint, ValidationContext},
     error::{SafetyError, SafetyResult},
-    risk::{RiskContext, RiskScore, RiskScorer},
+    risk::{RiskContext, RiskScorer},
 };
 
 /// Safety validator for operations and workflows
