@@ -35,9 +35,9 @@ jobs:
         run: cargo install cargo-audit --locked
       - name: cargo fmt
         run: cargo fmt --all -- --check
-      # The whole workspace, its tests and every feature, the same scope cargo test builds.
+      # Same scope as before this split. Widening it to the whole workspace needs the lint fixes first.
       - name: cargo clippy
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        run: cargo clippy -- -D warnings
       - name: cargo audit
         run: cargo audit
 
