@@ -126,7 +126,6 @@ pub trait JsonPersistent: Serialize + DeserializeOwned + Default {
 mod tests {
     use super::*;
     use serde::{Deserialize, Serialize};
-    use std::fs;
     use tempfile::tempdir;
 
     #[derive(Debug, Serialize, Deserialize, Default, PartialEq)]
