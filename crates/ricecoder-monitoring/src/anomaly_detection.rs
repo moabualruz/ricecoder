@@ -1,6 +1,6 @@
 //! Anomaly detection for performance metrics
 
-use std::{collections::HashMap, time::Duration};
+use std::time::Duration;
 
 /// Anomaly detector (re-export from performance for convenience)
 pub use crate::performance::AnomalyDetector;
@@ -41,5 +41,11 @@ impl MLAnomalyDetector {
         // In a real implementation, this would use ML models
         // For now, return empty vector
         Vec::new()
+    }
+}
+
+impl Default for MLAnomalyDetector {
+    fn default() -> Self {
+        Self::new()
     }
 }

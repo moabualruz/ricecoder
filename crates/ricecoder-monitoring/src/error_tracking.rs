@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration as StdDuration};
 
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use parking_lot::RwLock;
@@ -123,8 +123,8 @@ impl ErrorTracker {
             .iter()
             .filter_map(|entry| {
                 let event = entry.value();
-                let matches_severity = severity.map_or(true, |s| event.severity == s);
-                let matches_time = since.map_or(true, |t| event.timestamp >= t);
+                let matches_severity = severity.is_none_or(|s| event.severity == s);
+                let matches_time = since.is_none_or(|t| event.timestamp >= t);
 
                 if matches_severity && matches_time {
                     Some(event.clone())
@@ -134,7 +134,7 @@ impl ErrorTracker {
             })
             .collect();
 
-        events.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        events.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         if let Some(limit) = limit {
             events.truncate(limit);
@@ -189,12 +189,7 @@ impl ErrorTracker {
                 }
                 tags
             },
-            extra: event
-                .context
-                .clone()
-                .into_iter()
-                .map(|(k, v)| (k, sentry::protocol::Value::from(v)))
-                .collect(),
+            extra: event.context.clone().into_iter().collect(),
             ..Default::default()
         });
     }
@@ -352,9 +347,9 @@ impl AlertManager {
             .iter()
             .filter_map(|entry| {
                 let alert = entry.value();
-                let matches_status = status.map_or(true, |s| alert.status == s);
-                let matches_severity = severity.map_or(true, |s| alert.severity == s);
-                let matches_time = since.map_or(true, |t| alert.created_at >= t);
+                let matches_status = status.is_none_or(|s| alert.status == s);
+                let matches_severity = severity.is_none_or(|s| alert.severity == s);
+                let matches_time = since.is_none_or(|t| alert.created_at >= t);
 
                 if matches_status && matches_severity && matches_time {
                     Some(alert.clone())
@@ -364,7 +359,7 @@ impl AlertManager {
             })
             .collect();
 
-        alerts.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        alerts.sort_by_key(|a| std::cmp::Reverse(a.created_at));
 
         if let Some(limit) = limit {
             alerts.truncate(limit);
@@ -571,7 +566,7 @@ impl IncidentManager {
         status: IncidentStatus,
         user: Option<String>,
     ) {
-        if let Some(mut incident) = self.incidents.write().get_mut(&incident_id) {
+        if let Some(incident) = self.incidents.write().get_mut(&incident_id) {
             incident.status = status;
             incident.updated_at = chrono::Utc::now();
 
@@ -602,7 +597,7 @@ impl IncidentManager {
         description: String,
         user: Option<String>,
     ) {
-        if let Some(mut incident) = self.incidents.write().get_mut(&incident_id) {
+        if let Some(incident) = self.incidents.write().get_mut(&incident_id) {
             incident.timeline.push(IncidentEvent {
                 timestamp: chrono::Utc::now(),
                 event_type,
@@ -627,8 +622,14 @@ impl IncidentManager {
             result.retain(|i| i.status == status);
         }
 
-        result.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        result.sort_by_key(|a| std::cmp::Reverse(a.created_at));
         result
+    }
+}
+
+impl Default for IncidentManager {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

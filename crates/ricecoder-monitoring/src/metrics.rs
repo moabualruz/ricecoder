@@ -1,12 +1,8 @@
 //! Metrics collection and management
 
-use std::{
-    collections::HashMap,
-    sync::Arc,
-    time::{Duration as StdDuration, Instant},
-};
+use std::{collections::HashMap, sync::Arc, time::Instant};
 
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use parking_lot::RwLock;
@@ -88,10 +84,7 @@ impl MetricsCollector {
         &self,
         metric: Metric,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let definition = Arc::new(MetricDefinition {
-            metric,
-            created_at: chrono::Utc::now(),
-        });
+        let definition = Arc::new(MetricDefinition { metric });
 
         METRICS_REGISTRY.insert(definition.metric.name.clone(), definition);
         Ok(())
@@ -107,7 +100,7 @@ impl MetricsCollector {
 
         METRICS_STORAGE
             .entry(name.to_string())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(point);
     }
 
@@ -142,7 +135,7 @@ impl MetricsCollector {
         if let Ok(cpu_usage) = Self::get_cpu_usage() {
             METRICS_STORAGE
                 .entry("system.cpu.usage".to_string())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(DataPoint {
                     timestamp: chrono::Utc::now(),
                     value: cpu_usage,
@@ -154,7 +147,7 @@ impl MetricsCollector {
         if let Ok(mem_usage) = Self::get_memory_usage() {
             METRICS_STORAGE
                 .entry("system.memory.usage".to_string())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(DataPoint {
                     timestamp: chrono::Utc::now(),
                     value: mem_usage as f64,
@@ -166,7 +159,7 @@ impl MetricsCollector {
         if let Ok(disk_usage) = Self::get_disk_usage() {
             METRICS_STORAGE
                 .entry("system.disk.usage".to_string())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(DataPoint {
                     timestamp: chrono::Utc::now(),
                     value: disk_usage as f64,
@@ -211,7 +204,6 @@ impl MetricsCollector {
 /// Metric definition with metadata
 struct MetricDefinition {
     metric: Metric,
-    created_at: DateTime<Utc>,
 }
 
 /// Metrics exporter trait
@@ -240,6 +232,12 @@ impl PrometheusExporter {
     }
 }
 
+impl Default for PrometheusExporter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait::async_trait]
 impl MetricsExporter for PrometheusExporter {
     async fn export(
@@ -260,6 +258,12 @@ pub struct OpenTelemetryExporter {
 impl OpenTelemetryExporter {
     pub fn new() -> Self {
         Self {}
+    }
+}
+
+impl Default for OpenTelemetryExporter {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -306,14 +310,11 @@ impl PerformanceTimer {
         let name = std::mem::take(&mut self.name);
         let labels = std::mem::take(&mut self.labels);
 
-        METRICS_STORAGE
-            .entry(name)
-            .or_insert_with(Vec::new)
-            .push(DataPoint {
-                timestamp: chrono::Utc::now(),
-                value: duration_ms,
-                labels,
-            });
+        METRICS_STORAGE.entry(name).or_default().push(DataPoint {
+            timestamp: chrono::Utc::now(),
+            value: duration_ms,
+            labels,
+        });
         self.finished = true;
     }
 }
@@ -329,14 +330,11 @@ impl Drop for PerformanceTimer {
         let name = std::mem::take(&mut self.name);
         let labels = std::mem::take(&mut self.labels);
 
-        METRICS_STORAGE
-            .entry(name)
-            .or_insert_with(Vec::new)
-            .push(DataPoint {
-                timestamp: chrono::Utc::now(),
-                value: duration_ms,
-                labels,
-            });
+        METRICS_STORAGE.entry(name).or_default().push(DataPoint {
+            timestamp: chrono::Utc::now(),
+            value: duration_ms,
+            labels,
+        });
         self.finished = true;
     }
 }
@@ -373,7 +371,7 @@ impl Counter {
         let value = self.get() as f64;
         METRICS_STORAGE
             .entry(self.name.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(DataPoint {
                 timestamp: chrono::Utc::now(),
                 value,
@@ -419,7 +417,7 @@ impl Gauge {
         let value = self.get();
         METRICS_STORAGE
             .entry(self.name.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(DataPoint {
                 timestamp: chrono::Utc::now(),
                 value,
@@ -453,10 +451,15 @@ impl Histogram {
         self.samples.read().clone()
     }
 
+    /// Bucket boundaries this histogram was created with
+    pub fn buckets(&self) -> &[f64] {
+        &self.buckets
+    }
+
     fn record_sample(&self, value: f64) {
         METRICS_STORAGE
             .entry(self.name.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(DataPoint {
                 timestamp: chrono::Utc::now(),
                 value,

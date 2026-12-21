@@ -1,6 +1,6 @@
 //! Usage analytics and business intelligence
 
-use std::{collections::HashMap, sync::Arc, time::Duration as StdDuration};
+use std::{collections::HashMap, sync::Arc};
 
 use chrono::{DateTime, TimeDelta, Timelike, Utc};
 use dashmap::DashMap;
@@ -137,10 +137,10 @@ impl AnalyticsEngine {
             .iter()
             .filter_map(|entry| {
                 let event = entry.value();
-                let matches_type = event_type.map_or(true, |t| event.event_type == t);
+                let matches_type = event_type.is_none_or(|t| event.event_type == t);
                 let matches_user =
-                    user_id.map_or(true, |u| event.user_id.as_ref() == Some(&u.to_string()));
-                let matches_time = since.map_or(true, |t| event.timestamp >= t);
+                    user_id.is_none_or(|u| event.user_id.as_ref() == Some(&u.to_string()));
+                let matches_time = since.is_none_or(|t| event.timestamp >= t);
 
                 if matches_type && matches_user && matches_time {
                     Some(event.clone())
@@ -150,7 +150,7 @@ impl AnalyticsEngine {
             })
             .collect();
 
-        events.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        events.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         if let Some(limit) = limit {
             events.truncate(limit);
@@ -226,7 +226,7 @@ impl AnalyticsEngine {
             .map(|entry| entry.value().clone())
             .collect();
 
-        reports.sort_by(|a, b| b.generated_at.cmp(&a.generated_at));
+        reports.sort_by_key(|a| std::cmp::Reverse(a.generated_at));
 
         if let Some(limit) = limit {
             reports.truncate(limit);
@@ -378,7 +378,7 @@ impl UserBehaviorAnalyzer {
         let mut current_session: Option<UserSession> = None;
 
         let mut sorted_events = events.to_vec();
-        sorted_events.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
+        sorted_events.sort_by_key(|a| a.timestamp);
 
         for event in sorted_events {
             match &mut current_session {
@@ -429,7 +429,7 @@ impl UserBehaviorAnalyzer {
         }
 
         let mut features: Vec<_> = feature_counts.into_iter().collect();
-        features.sort_by(|a, b| b.1.cmp(&a.1));
+        features.sort_by_key(|a| std::cmp::Reverse(a.1));
         features.truncate(10); // Top 10 features
         features
     }
@@ -459,7 +459,7 @@ impl UserBehaviorAnalyzer {
 
         let days_active = events
             .iter()
-            .map(|e| e.timestamp.date())
+            .map(|e| e.timestamp.date_naive())
             .collect::<std::collections::HashSet<_>>()
             .len() as f64;
 
@@ -542,7 +542,7 @@ impl FeatureAdoptionAnalyzer {
         let total_usage = events.len();
 
         let daily_usage = events.iter().fold(HashMap::new(), |mut acc, event| {
-            let date = event.timestamp.date();
+            let date = event.timestamp.date_naive();
             *acc.entry(date).or_insert(0) += 1;
             acc
         });
@@ -565,7 +565,7 @@ impl FeatureAdoptionAnalyzer {
     }
 
     /// Calculate adoption trend
-    fn calculate_adoption_trend(daily_usage: &HashMap<chrono::Date<chrono::Utc>, usize>) -> f64 {
+    fn calculate_adoption_trend(daily_usage: &HashMap<chrono::NaiveDate, usize>) -> f64 {
         if daily_usage.len() < 2 {
             return 0.0;
         }
