@@ -36,6 +36,12 @@ impl Clone for OptimisticUpdater {
     }
 }
 
+impl Default for OptimisticUpdater {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl OptimisticUpdater {
     /// Create a new optimistic updater
     pub fn new() -> Self {
@@ -60,7 +66,7 @@ impl OptimisticUpdater {
     /// Rollback an optimistic update
     pub async fn rollback_update(&self, id: &str) {
         let mut updates = self.pending_updates.write().await;
-        if let Some(update) = updates.remove(id) {
+        if let Some(_update) = updates.remove(id) {
             // Execute rollback if available
             if let Some(rollback) = self.rollback_strategies.get(id) {
                 rollback();
@@ -85,6 +91,12 @@ pub struct OptimisticUpdate {
 pub struct LoadingManager {
     /// Active loading states
     active_loaders: Arc<RwLock<HashMap<String, LoadingState>>>,
+}
+
+impl Default for LoadingManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl LoadingManager {
@@ -152,8 +164,6 @@ pub struct VirtualRenderer {
     viewport: (u16, u16),
     /// Virtual DOM root
     root: Option<VirtualNode>,
-    /// Render cache
-    cache: HashMap<String, ratatui::buffer::Buffer>,
 }
 
 impl VirtualRenderer {
@@ -162,7 +172,6 @@ impl VirtualRenderer {
         Self {
             viewport,
             root: None,
-            cache: HashMap::new(),
         }
     }
 
@@ -196,15 +205,14 @@ impl VirtualRenderer {
             VirtualContent::Text(text) => {
                 for (i, ch) in text.chars().enumerate() {
                     if (x + i as u16) < self.viewport.0 && y < self.viewport.1 {
-                        buffer.get_mut(x + i as u16, y).set_char(ch);
+                        buffer[(x + i as u16, y)].set_char(ch);
                     }
                 }
             }
             VirtualContent::Container(children) => {
-                let mut current_y = y;
-                for child in children {
-                    self.render_node(child, buffer, x, current_y);
-                    current_y += 1; // Simple vertical stacking
+                // Simple vertical stacking: one row per child
+                for (offset, child) in children.iter().enumerate() {
+                    self.render_node(child, buffer, x, y + offset as u16);
                 }
             }
         }

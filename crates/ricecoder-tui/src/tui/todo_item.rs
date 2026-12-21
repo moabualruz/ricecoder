@@ -77,7 +77,7 @@ impl TodoItem {
     }
 
     /// Get the status indicator as a styled span
-    fn status_span(&self) -> Span {
+    fn status_span(&self) -> Span<'_> {
         Span::styled(
             format!("[{}] ", self.status.char()),
             Style::default().fg(self.status.color()),
@@ -85,7 +85,7 @@ impl TodoItem {
     }
 
     /// Get the content as a styled span
-    fn content_span(&self) -> Span {
+    fn content_span(&self) -> Span<'_> {
         let color = if self.status == TodoStatus::Pending {
             self.muted_color
         } else {

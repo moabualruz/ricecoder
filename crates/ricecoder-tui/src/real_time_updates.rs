@@ -15,7 +15,7 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
-use crate::error_handling::{ErrorCategory, ErrorManager, ErrorSeverity, RiceError};
+use crate::error_handling::{ErrorManager, RiceError};
 
 /// Stream data types for different kinds of real-time updates
 #[derive(Debug, Clone)]
@@ -89,6 +89,11 @@ pub struct RealTimeStream {
 }
 
 impl RealTimeStream {
+    /// Operation this stream reports on
+    pub fn operation_id(&self) -> &str {
+        &self.operation_id
+    }
+
     /// Create a new real-time stream
     pub fn new(
         operation_id: String,
@@ -201,19 +206,17 @@ pub struct RealTimeUpdates {
     streams: Arc<RwLock<HashMap<String, Arc<RealTimeStream>>>>,
     error_manager: ErrorManager,
     update_sender: broadcast::Sender<(String, StreamData)>,
-    update_receiver: broadcast::Receiver<(String, StreamData)>,
 }
 
 impl RealTimeUpdates {
     /// Create a new real-time updates coordinator
     pub fn new(error_manager: ErrorManager) -> Self {
-        let (tx, rx) = broadcast::channel(1000);
+        let (tx, _) = broadcast::channel(1000);
 
         Self {
             streams: Arc::new(RwLock::new(HashMap::new())),
             error_manager,
             update_sender: tx,
-            update_receiver: rx,
         }
     }
 
@@ -276,7 +279,7 @@ impl RealTimeUpdates {
 
     /// Get global update receiver
     pub fn global_receiver(&self) -> broadcast::Receiver<(String, StreamData)> {
-        self.update_receiver.resubscribe()
+        self.update_sender.subscribe()
     }
 
     /// Process stream updates and forward to global channel
@@ -289,7 +292,7 @@ impl RealTimeUpdates {
                     // Handle different data types
                     match &data {
                         StreamData::Error(error) => {
-                            let _ = self.error_manager.handle_error(error.clone());
+                            self.error_manager.handle_error(error.clone());
                         }
                         StreamData::Completion(_) => {
                             // Could trigger cleanup or notifications
@@ -370,6 +373,11 @@ pub struct ProgressIndicator {
 }
 
 impl ProgressIndicator {
+    /// Operation this indicator tracks
+    pub fn operation_id(&self) -> &str {
+        &self.operation_id
+    }
+
     /// Create a new progress indicator
     pub fn new(operation_id: String) -> Self {
         Self {

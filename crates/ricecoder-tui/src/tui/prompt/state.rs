@@ -98,7 +98,7 @@ impl PromptInfo {
             .text_parts()
             .filter_map(|p| p.source.as_ref().map(|s| (s.start, s.end, &p.text)))
             .collect();
-        text_parts.sort_by(|a, b| b.0.cmp(&a.0));
+        text_parts.sort_by_key(|part| std::cmp::Reverse(part.0));
 
         for (start, end, text) in text_parts {
             if start <= result.len() && end <= result.len() {

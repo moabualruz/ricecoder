@@ -247,7 +247,7 @@ impl Layout {
     /// Check if resize performance meets the 16ms requirement
     pub fn meets_resize_performance_requirement(&self) -> bool {
         self.resize_duration_ms
-            .map_or(true, |duration| duration <= 16)
+            .is_none_or(|duration| duration <= 16)
     }
 
     /// Get the current degradation level based on terminal size
@@ -550,11 +550,9 @@ impl Layout {
 
         // Second pass: handle flexible constraints
         for (i, constraint) in flexible_constraints {
-            let height = if total_flexible_ratio > 0 {
-                (remaining_height as u32 * constraint.value as u32 / total_flexible_ratio) as u16
-            } else {
-                0
-            };
+            let height = (remaining_height as u32 * constraint.value as u32)
+                .checked_div(total_flexible_ratio)
+                .map_or(0, |v| v as u16);
 
             let final_height = match constraint.constraint_type {
                 ConstraintType::Max => height.min(constraint.value),
@@ -619,11 +617,9 @@ impl Layout {
 
         // Second pass: handle flexible constraints
         for (i, constraint) in flexible_constraints {
-            let width = if total_flexible_ratio > 0 {
-                (remaining_width as u32 * constraint.value as u32 / total_flexible_ratio) as u16
-            } else {
-                0
-            };
+            let width = (remaining_width as u32 * constraint.value as u32)
+                .checked_div(total_flexible_ratio)
+                .map_or(0, |v| v as u16);
 
             let final_width = match constraint.constraint_type {
                 ConstraintType::Max => width.min(constraint.value),

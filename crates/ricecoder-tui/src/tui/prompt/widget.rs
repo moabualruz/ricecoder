@@ -13,7 +13,7 @@
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Color, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Paragraph, Widget, Wrap},
 };
@@ -336,9 +336,7 @@ impl<'a> Widget for PromptWidget<'a> {
             self.state.prompt.input.clone()
         };
 
-        let text_style = if self.state.prompt.input.is_empty() {
-            Style::default().fg(self.config.text_muted_color)
-        } else if self.config.leader_active {
+        let text_style = if self.state.prompt.input.is_empty() || self.config.leader_active {
             Style::default().fg(self.config.text_muted_color)
         } else {
             Style::default().fg(self.config.text_color)

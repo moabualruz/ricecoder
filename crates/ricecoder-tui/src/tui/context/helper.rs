@@ -11,11 +11,14 @@ use tokio::sync::{Mutex, RwLock};
 /// Type alias for async init function
 pub type AsyncInit<T> = Pin<Box<dyn Future<Output = Result<T, String>> + Send>>;
 
+/// Initializer closure producing an [`AsyncInit`] future
+type InitFn<T> = Box<dyn Fn() -> AsyncInit<T> + Send + Sync>;
+
 /// Generic context provider with lazy initialization
 #[derive(Clone)]
 pub struct LazyProvider<T: Clone + Send + Sync> {
     value: Arc<RwLock<Option<T>>>,
-    init: Arc<Mutex<Option<Box<dyn Fn() -> AsyncInit<T> + Send + Sync>>>>,
+    init: Arc<Mutex<Option<InitFn<T>>>>,
 }
 
 impl<T: Clone + Send + Sync + 'static> LazyProvider<T> {

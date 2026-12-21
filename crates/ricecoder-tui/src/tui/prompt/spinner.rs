@@ -235,6 +235,11 @@ pub struct Spinner {
 }
 
 impl Spinner {
+    /// Configuration this spinner was built from
+    pub fn config(&self) -> &SpinnerConfig {
+        &self.config
+    }
+
     pub fn new(config: SpinnerConfig) -> Self {
         let frames = create_frames(
             config.color,

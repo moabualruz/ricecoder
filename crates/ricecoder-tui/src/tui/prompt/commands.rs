@@ -140,22 +140,38 @@ impl PromptCommandId {
             Self::Exit,
         ]
     }
+}
 
-    /// Parse from string
-    pub fn from_str(s: &str) -> Option<Self> {
+/// Error returned when a string is not a known prompt command id
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownPromptCommand(pub String);
+
+impl fmt::Display for UnknownPromptCommand {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "unknown prompt command: {}", self.0)
+    }
+}
+
+impl std::error::Error for UnknownPromptCommand {}
+
+impl std::str::FromStr for PromptCommandId {
+    type Err = UnknownPromptCommand;
+
+    /// Parse from a command id string
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
-            "prompt.clear" => Some(Self::Clear),
-            "prompt.submit" => Some(Self::Submit),
-            "prompt.paste" => Some(Self::Paste),
-            "session.interrupt" => Some(Self::Interrupt),
-            "prompt.editor" => Some(Self::OpenEditor),
-            "prompt.stash" => Some(Self::Stash),
-            "prompt.stash.pop" => Some(Self::StashPop),
-            "prompt.stash.list" => Some(Self::StashList),
-            "prompt.shell" => Some(Self::ToggleShell),
-            "prompt.clear_input" => Some(Self::ClearInput),
-            "app.exit" => Some(Self::Exit),
-            _ => None,
+            "prompt.clear" => Ok(Self::Clear),
+            "prompt.submit" => Ok(Self::Submit),
+            "prompt.paste" => Ok(Self::Paste),
+            "session.interrupt" => Ok(Self::Interrupt),
+            "prompt.editor" => Ok(Self::OpenEditor),
+            "prompt.stash" => Ok(Self::Stash),
+            "prompt.stash.pop" => Ok(Self::StashPop),
+            "prompt.stash.list" => Ok(Self::StashList),
+            "prompt.shell" => Ok(Self::ToggleShell),
+            "prompt.clear_input" => Ok(Self::ClearInput),
+            "app.exit" => Ok(Self::Exit),
+            _ => Err(UnknownPromptCommand(s.to_string())),
         }
     }
 }
@@ -259,10 +275,10 @@ mod tests {
     #[test]
     fn test_command_id_from_str() {
         assert_eq!(
-            PromptCommandId::from_str("prompt.submit"),
+            "prompt.submit".parse::<PromptCommandId>().ok(),
             Some(PromptCommandId::Submit)
         );
-        assert_eq!(PromptCommandId::from_str("invalid"), None);
+        assert_eq!("invalid".parse::<PromptCommandId>().ok(), None);
     }
 
     #[test]

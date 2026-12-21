@@ -92,6 +92,16 @@ pub struct TextAreaWidget {
 }
 
 impl TextAreaWidget {
+    /// Maximum height for the textarea
+    pub fn max_height(&self) -> u16 {
+        self.max_height
+    }
+
+    /// Whether vim keybindings are enabled
+    pub fn vim_enabled(&self) -> bool {
+        self.vim_mode
+    }
+
     /// Create a new text area widget
     pub fn new(vim_mode: bool, max_height: u16) -> Self {
         let mut textarea = TextArea::default();
@@ -400,7 +410,7 @@ impl Default for TextAreaWidget {
 impl TextAreaWidget {
     /// Handle keyboard input (crossterm KeyEvent)
     pub fn handle_key(&mut self, key: crossterm::event::KeyEvent) {
-        use crossterm::event::KeyCode;
+        
 
         // Convert crossterm KeyEvent to tui_textarea::Input
         let input = key_event_to_input(key);
@@ -415,6 +425,6 @@ impl TextAreaWidget {
     /// Render the textarea to a buffer
     pub fn render(&self, area: ratatui::layout::Rect, buf: &mut ratatui::buffer::Buffer) {
         use ratatui::widgets::Widget;
-        self.textarea.widget().render(area, buf);
+        (&self.textarea).render(area, buf);
     }
 }

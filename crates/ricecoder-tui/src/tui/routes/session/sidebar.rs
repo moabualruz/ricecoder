@@ -3,7 +3,7 @@
 //! Displays collapsible sections for MCP, LSP, todos, diffs, and context info.
 
 use ratatui::prelude::*;
-use ratatui::widgets::{Block, Borders, List, ListItem, ListState, Paragraph};
+use ratatui::widgets::{Block, Borders, List, ListItem, Paragraph};
 
 /// Sidebar section types
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,8 +79,6 @@ pub struct SessionSidebar {
     pub show_getting_started: bool,
     /// Currently selected section
     pub selected_section: Option<SidebarSection>,
-    /// List state for navigation
-    list_state: ListState,
 }
 
 impl Default for SessionSidebar {
@@ -95,7 +93,6 @@ impl Default for SessionSidebar {
             context_files: Vec::new(),
             show_getting_started: true,
             selected_section: None,
-            list_state: ListState::default(),
         }
     }
 }
@@ -338,12 +335,10 @@ impl SessionSidebar {
 
     /// Render getting started section
     fn render_getting_started(&self, frame: &mut Frame, area: Rect, theme: &SidebarTheme) {
-        let tips = vec![
-            "Type a message to get started",
+        let tips = ["Type a message to get started",
             "Use ? for help",
             "Ctrl+P for command palette",
-            "Press Esc to dismiss",
-        ];
+            "Press Esc to dismiss"];
 
         let block = Block::default()
             .title(" Getting Started ")

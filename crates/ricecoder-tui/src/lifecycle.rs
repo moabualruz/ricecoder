@@ -8,7 +8,6 @@ use std::{
     sync::{Arc, OnceLock, RwLock},
 };
 
-use ricecoder_di::DIContainer;
 use tracing::{debug, info, warn};
 
 /// Component lifecycle states
@@ -56,7 +55,8 @@ pub trait TuiLifecycleComponent: Send + Sync + Debug {
 /// Component registration info for TUI
 #[derive(Clone, Debug)]
 struct TuiComponentInfo {
-    component: Arc<RwLock<dyn TuiLifecycleComponent>>,
+    name: &'static str,
+    component: Arc<tokio::sync::RwLock<dyn TuiLifecycleComponent>>,
     state: TuiLifecycleState,
     dependencies: Vec<String>,
 }
@@ -82,7 +82,7 @@ impl TuiLifecycleManager {
         // Check for component name uniqueness
         let mut names = std::collections::HashSet::new();
         for info in &*components {
-            let name = info.component.read().unwrap().name().to_string();
+            let name = info.name.to_string();
             if !names.insert(name.clone()) {
                 return Err(format!("Duplicate component name: {}", name).into());
             }
@@ -93,11 +93,11 @@ impl TuiLifecycleManager {
             for dep in &info.dependencies {
                 if !components
                     .iter()
-                    .any(|other| other.component.read().unwrap().name() == dep.as_str())
+                    .any(|other| other.name == dep.as_str())
                 {
                     return Err(format!(
                         "Component '{}' depends on non-existent component '{}'",
-                        info.component.read().unwrap().name(),
+                        info.name,
                         dep
                     )
                     .into());
@@ -118,7 +118,8 @@ impl TuiLifecycleManager {
         C: TuiLifecycleComponent + 'static,
     {
         let info = TuiComponentInfo {
-            component: Arc::new(RwLock::new(component)),
+            name: component.name(),
+            component: Arc::new(tokio::sync::RwLock::new(component)),
             state: TuiLifecycleState::Uninitialized,
             dependencies,
         };
@@ -126,10 +127,7 @@ impl TuiLifecycleManager {
         let mut components = self.components.write().unwrap();
         components.push(info.clone());
 
-        info!(
-            "Registered TUI component: {}",
-            info.component.read().unwrap().name()
-        );
+        info!("Registered TUI component: {}", info.name);
         Ok(())
     }
 
@@ -143,16 +141,14 @@ impl TuiLifecycleManager {
         let components = self.components.read().unwrap().clone();
 
         for info in &components {
-            let mut component = info.component.write().unwrap();
-            let name = component.name();
+            let name = info.name;
 
             debug!("Initializing TUI component: {}", name);
 
             // Update state
-            drop(component);
             self.update_component_state(name, TuiLifecycleState::Initializing);
 
-            let mut component = info.component.write().unwrap();
+            let mut component = info.component.write().await;
             match component.initialize().await {
                 Ok(()) => {
                     debug!("TUI component initialized successfully: {}", name);
@@ -183,8 +179,8 @@ impl TuiLifecycleManager {
                 continue;
             }
 
-            let mut component = info.component.write().unwrap();
-            let name = component.name();
+            let mut component = info.component.write().await;
+            let name = info.name;
 
             debug!("Starting TUI component: {}", name);
 
@@ -211,11 +207,11 @@ impl TuiLifecycleManager {
 
         // Stop in reverse order
         for info in components.iter().rev() {
-            let name = info.component.read().unwrap().name();
+            let name = info.name;
 
             debug!("Stopping TUI component: {}", name);
             self.update_component_state(name, TuiLifecycleState::ShuttingDown);
-            let mut component = info.component.write().unwrap();
+            let mut component = info.component.write().await;
 
             match component.stop().await {
                 Ok(()) => {
@@ -246,8 +242,8 @@ impl TuiLifecycleManager {
                 continue;
             }
 
-            let component = info.component.read().unwrap();
-            let name = component.name().to_string();
+            let component = info.component.read().await;
+            let name = info.name.to_string();
 
             let result = component.health_check().await;
             results.push((name, result));
@@ -261,7 +257,7 @@ impl TuiLifecycleManager {
         let components = self.components.read().unwrap();
         components
             .iter()
-            .find(|info| info.component.read().unwrap().name() == name)
+            .find(|info| info.name == name)
             .map(|info| info.state)
     }
 
@@ -271,7 +267,7 @@ impl TuiLifecycleManager {
         components
             .iter()
             .map(|info| {
-                let name = info.component.read().unwrap().name().to_string();
+                let name = info.name.to_string();
                 (name, info.state)
             })
             .collect()
@@ -282,7 +278,7 @@ impl TuiLifecycleManager {
         let mut components = self.components.write().unwrap();
         if let Some(info) = components
             .iter_mut()
-            .find(|info| info.component.read().unwrap().name() == name)
+            .find(|info| info.name == name)
         {
             info.state = state;
         }

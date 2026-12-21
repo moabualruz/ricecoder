@@ -5,12 +5,10 @@
 
 use std::{
     collections::HashMap,
-    sync::Arc,
     time::{Duration, Instant},
 };
 
 use serde::{Deserialize, Serialize};
-use tokio::sync::RwLock;
 
 use crate::error::TuiResult;
 
@@ -45,6 +43,12 @@ pub enum SafetySeverity {
     Medium,
     High,
     Critical,
+}
+
+impl Default for MemorySafetyMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MemorySafetyMonitor {
@@ -168,6 +172,12 @@ pub struct UserExperienceMetrics {
     user_satisfaction: Vec<f64>,              // 1-5 scale
     feature_adoption: HashMap<String, Instant>, // When features were first used
     workflow_efficiency: Vec<WorkflowMetrics>,
+}
+
+impl Default for UserExperienceMetrics {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl UserExperienceMetrics {
@@ -532,6 +542,12 @@ pub struct PerformanceMonitor {
     max_samples: usize,
 }
 
+impl Default for PerformanceMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PerformanceMonitor {
     /// Create a new performance monitor
     pub fn new() -> Self {
@@ -651,6 +667,12 @@ impl FpsCalculator {
     }
 }
 
+impl Default for FpsCalculator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Anonymous usage statistics (privacy-preserving)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnonymousStatistics {
@@ -714,6 +736,12 @@ pub struct SessionData {
     pub duration: Option<Duration>,
     pub actions_performed: usize,
     pub features_used: Vec<String>,
+}
+
+impl Default for UsageAnalytics {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl UsageAnalytics {
@@ -907,7 +935,7 @@ impl UsageAnalytics {
             .map(|(name, stats)| (name.clone(), stats.count))
             .collect();
 
-        actions.sort_by(|a, b| b.1.cmp(&a.1));
+        actions.sort_by_key(|action| std::cmp::Reverse(action.1));
         actions.into_iter().take(limit).collect()
     }
 }
@@ -917,6 +945,12 @@ pub struct MetricsCollector {
     counters: HashMap<String, u64>,
     gauges: HashMap<String, f64>,
     histograms: HashMap<String, Vec<f64>>,
+}
+
+impl Default for MetricsCollector {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MetricsCollector {
@@ -943,7 +977,7 @@ impl MetricsCollector {
     pub fn record_histogram(&mut self, name: &str, value: f64) {
         self.histograms
             .entry(name.to_string())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(value);
 
         // Keep only last 1000 samples
@@ -1036,6 +1070,12 @@ pub struct CompletedProfile {
     pub checkpoints: Vec<(String, Duration)>,
     pub memory_peak: usize,
     pub memory_avg: usize,
+}
+
+impl Default for PerformanceProfiler {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl PerformanceProfiler {

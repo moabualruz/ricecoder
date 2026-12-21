@@ -183,7 +183,7 @@ impl DidYouKnow {
     }
 
     /// Get the current tip as styled spans
-    fn tip_spans(&self) -> Vec<Span> {
+    fn tip_spans(&self) -> Vec<Span<'_>> {
         let tips = get_tips();
         let tip = tips.get(self.tip_index).map(|s| s.as_str()).unwrap_or("");
         let parts = parse_tip(tip);
@@ -202,7 +202,7 @@ impl DidYouKnow {
     }
 
     /// Create the title line with borders
-    fn title_line(&self) -> Line {
+    fn title_line(&self) -> Line<'_> {
         let dashes = BOX_WIDTH.saturating_sub(TITLE.len() as u16 + 3);
         vec![
             Span::styled("╭─", Style::default().fg(self.border_color)),
@@ -297,7 +297,7 @@ mod tests {
     #[test]
     fn test_did_you_know_randomize() {
         let mut widget = DidYouKnow::new();
-        let first_index = widget.tip_index;
+        let _first_index = widget.tip_index;
         widget.randomize();
         // Might be same by chance, but verifies it's valid
         assert!(widget.tip_index < super::get_tips().len());

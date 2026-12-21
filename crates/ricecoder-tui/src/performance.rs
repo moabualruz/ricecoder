@@ -8,7 +8,7 @@ use std::{
     collections::{HashMap, VecDeque},
     sync::{
         atomic::{AtomicU64, Ordering},
-        Arc, Mutex, Weak,
+        Arc, Mutex,
     },
     time::{Duration, Instant},
 };
@@ -545,7 +545,7 @@ impl<T> ContentCache<T> {
         CacheStats {
             entries: cache.len(),
             max_size: self.max_size,
-            size_bytes: self.current_size.load(Ordering::Relaxed) as u64,
+            size_bytes: self.current_size.load(Ordering::Relaxed),
             hit_rate: 0.0, // TODO: Implement hit rate tracking
         }
     }
@@ -673,7 +673,7 @@ impl std::fmt::Debug for JobTask {
                     url, method
                 )
             }
-            JobTask::Custom { name, data } => {
+            JobTask::Custom { name, data: _ } => {
                 write!(f, "JobTask::Custom {{ name: {:?}, data: <json> }}", name)
             }
         }
@@ -709,6 +709,12 @@ pub enum JobResult {
     Success(serde_json::Value),
     Error(String),
     Cancelled,
+}
+
+impl Default for JobQueue {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl JobQueue {
@@ -877,14 +883,14 @@ impl JobQueue {
                     )),
                 },
             },
-            JobTask::NetworkRequest { url, method } => {
+            JobTask::NetworkRequest { url: _, method: _ } => {
                 // TODO: Implement actual network request
                 tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                 JobResult::Success(serde_json::Value::String(
                     "Network request completed".to_string(),
                 ))
             }
-            JobTask::Custom { name, data } => {
+            JobTask::Custom { name, data: _ } => {
                 // TODO: Implement custom task execution
                 tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                 JobResult::Success(serde_json::Value::String(format!(
@@ -893,69 +899,6 @@ impl JobQueue {
                 )))
             }
         }
-    }
-
-    /// Execute file operations
-    async fn execute_file_operation(
-        path: std::path::PathBuf,
-        operation: FileOperationType,
-    ) -> JobResult {
-        match operation {
-            FileOperationType::Read => match tokio::fs::read(&path).await {
-                Ok(data) => JobResult::Success(serde_json::json!({
-                    "operation": "read",
-                    "path": path.to_string_lossy(),
-                    "size": data.len()
-                })),
-                Err(e) => {
-                    JobResult::Error(format!("Failed to read file {}: {}", path.display(), e))
-                }
-            },
-            FileOperationType::Write(data) => match tokio::fs::write(&path, data).await {
-                Ok(()) => JobResult::Success(serde_json::json!({
-                    "operation": "write",
-                    "path": path.to_string_lossy()
-                })),
-                Err(e) => {
-                    JobResult::Error(format!("Failed to write file {}: {}", path.display(), e))
-                }
-            },
-            FileOperationType::Delete => match tokio::fs::remove_file(&path).await {
-                Ok(()) => JobResult::Success(serde_json::json!({
-                    "operation": "delete",
-                    "path": path.to_string_lossy()
-                })),
-                Err(e) => {
-                    JobResult::Error(format!("Failed to delete file {}: {}", path.display(), e))
-                }
-            },
-            FileOperationType::Copy(dest) => match tokio::fs::copy(&path, &dest).await {
-                Ok(bytes) => JobResult::Success(serde_json::json!({
-                    "operation": "copy",
-                    "from": path.to_string_lossy(),
-                    "to": dest.to_string_lossy(),
-                    "bytes": bytes
-                })),
-                Err(e) => JobResult::Error(format!(
-                    "Failed to copy {} to {}: {}",
-                    path.display(),
-                    dest.display(),
-                    e
-                )),
-            },
-        }
-    }
-
-    /// Execute network requests (placeholder)
-    async fn execute_network_request(url: String, method: String) -> JobResult {
-        // Placeholder for network request execution
-        tracing::info!("Executing network request: {} {}", method, url);
-        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
-        JobResult::Success(serde_json::json!({
-            "method": method,
-            "url": url,
-            "status": "simulated"
-        }))
     }
 
     /// Get queue statistics
@@ -1041,6 +984,12 @@ pub struct ProgressTracker {
     pub status: ProgressStatus,
     pub nested_trackers: Vec<ProgressTracker>,
     pub parent_id: Option<String>,
+}
+
+impl Default for ProgressReporter {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ProgressReporter {
@@ -1346,6 +1295,12 @@ pub struct MemoryStats {
     pub deallocation_count: u64,
 }
 
+impl Default for PerformanceProfiler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PerformanceProfiler {
     /// Create a new performance profiler
     pub fn new() -> Self {
@@ -1543,6 +1498,12 @@ pub struct ProfileStats {
     pub avg_span_duration: std::time::Duration,
 }
 
+impl Default for CpuMonitor {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl CpuMonitor {
     /// Create a new CPU monitor
     pub fn new() -> Self {
@@ -1620,6 +1581,12 @@ pub struct CpuStats {
     pub total_percent: f64,
     pub thread_count: usize,
     pub timestamp: std::time::Instant,
+}
+
+impl Default for MemoryProfiler {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl MemoryProfiler {
