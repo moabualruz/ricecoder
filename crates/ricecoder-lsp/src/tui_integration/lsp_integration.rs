@@ -3,8 +3,6 @@
 //! This module provides integration between LSP servers and the TUI diagnostics system,
 //! converting LSP diagnostic responses into TUI-compatible diagnostic items.
 
-use std::collections::HashMap;
-
 use serde_json::Value;
 
 use super::diagnostics_widget::{
@@ -152,10 +150,9 @@ fn parse_related_information(related: &Value) -> Option<DiagnosticRelatedInforma
     let message = related.get("message")?.as_str()?;
 
     // Convert URI to file path (simplified - assumes file:// scheme)
-    let file_path = if uri.starts_with("file://") {
-        uri[7..].to_string()
-    } else {
-        uri.to_string()
+    let file_path = match uri.strip_prefix("file://") {
+        Some(path) => path.to_string(),
+        None => uri.to_string(),
     };
 
     Some(DiagnosticRelatedInformation {

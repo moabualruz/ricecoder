@@ -297,8 +297,10 @@ async fn test_completion_configuration_performance_impact() {
     assert!(result.is_ok());
 
     // Test with custom config (reduced max completions)
-    let mut custom_config = CompletionConfig::default();
-    custom_config.max_completions = 10;
+    let custom_config = CompletionConfig {
+        max_completions: 10,
+        ..Default::default()
+    };
     server.set_completion_config(custom_config);
 
     let start = Instant::now();

@@ -150,7 +150,7 @@ fn prop_code_actions_resolve_diagnostics() {
 
         // For each diagnostic, try to get code actions
         for diag in &diagnostics {
-            let actions_result = action_engine.suggest_code_actions(&diag, &code);
+            let actions_result = action_engine.suggest_code_actions(diag, &code);
             assert!(actions_result.is_ok());
 
             let actions = actions_result.unwrap();
@@ -177,14 +177,14 @@ fn prop_code_actions_produce_valid_code() {
 
         // For each diagnostic, try to get and apply code actions
         for diag in &diagnostics {
-            let actions_result = action_engine.suggest_code_actions(&diag, &code);
+            let actions_result = action_engine.suggest_code_actions(diag, &code);
             assert!(actions_result.is_ok());
 
             let actions = actions_result.unwrap();
 
             // Try to apply each action
             for action in &actions {
-                let apply_result = action_engine.apply_code_action(&code, &action);
+                let apply_result = action_engine.apply_code_action(&code, action);
 
                 // Application should either succeed or fail gracefully
                 match apply_result {
@@ -220,14 +220,14 @@ fn prop_code_actions_dont_introduce_issues() {
 
         // For each diagnostic, try to get and apply code actions
         for diag in &diagnostics {
-            let actions_result = action_engine.suggest_code_actions(&diag, &code);
+            let actions_result = action_engine.suggest_code_actions(diag, &code);
             assert!(actions_result.is_ok());
 
             let actions = actions_result.unwrap();
 
             // Try to apply each action
             for action in &actions {
-                let apply_result = action_engine.apply_code_action(&code, &action);
+                let apply_result = action_engine.apply_code_action(&code, action);
 
                 if let Ok(new_code) = apply_result {
                     // Check diagnostics on the new code
@@ -324,7 +324,7 @@ fn prop_code_action_titles_non_empty() {
         let diagnostics = result.unwrap();
 
         for diag in &diagnostics {
-            let actions_result = action_engine.suggest_code_actions(&diag, &code);
+            let actions_result = action_engine.suggest_code_actions(diag, &code);
             assert!(actions_result.is_ok());
 
             let actions = actions_result.unwrap();

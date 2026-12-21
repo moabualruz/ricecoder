@@ -227,8 +227,10 @@ async fn test_completion_disabled() {
     let mut server = LspServer::new();
 
     // Create completion config with completion disabled
-    let mut config = CompletionConfig::default();
-    config.enabled = false;
+    let config = CompletionConfig {
+        enabled: false,
+        ..Default::default()
+    };
 
     server.set_completion_config(config);
     server.set_state(ServerState::Initialized);

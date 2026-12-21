@@ -435,8 +435,10 @@ mod tests {
 
     #[test]
     fn test_completion_config_validation_invalid_timeout() {
-        let mut config = CompletionConfig::default();
-        config.timeout_ms = 0;
+        let config = CompletionConfig {
+            timeout_ms: 0,
+            ..Default::default()
+        };
         assert!(config.validate().is_err());
     }
 
@@ -446,8 +448,10 @@ mod tests {
         let completion_config = registry.completion_config();
         assert!(completion_config.enabled);
 
-        let mut new_config = CompletionConfig::default();
-        new_config.enabled = false;
+        let new_config = CompletionConfig {
+            enabled: false,
+            ..Default::default()
+        };
         assert!(registry.set_completion_config(new_config).is_ok());
         assert!(!registry.completion_config().enabled);
     }
