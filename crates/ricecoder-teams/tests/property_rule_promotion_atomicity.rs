@@ -207,11 +207,10 @@ mod property_tests {
         )| {
             // Property: Scope transitions should follow the hierarchy
             // Project → Team → Organization
-            let is_valid_transition = match (from_scope, to_scope) {
-                (RuleScope::Project, RuleScope::Team) => true,
-                (RuleScope::Team, RuleScope::Organization) => true,
-                _ => false,
-            };
+            let is_valid_transition = matches!(
+                (from_scope, to_scope),
+                (RuleScope::Project, RuleScope::Team) | (RuleScope::Team, RuleScope::Organization)
+            );
 
             prop_assert!(is_valid_transition);
         });

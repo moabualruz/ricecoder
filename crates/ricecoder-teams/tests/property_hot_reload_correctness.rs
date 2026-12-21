@@ -25,7 +25,6 @@ fn arb_message() -> impl Strategy<Value = String> {
 async fn test_sync_service_creation() {
     let _sync_service = SyncService::new();
     // Service should be created successfully
-    assert!(true);
 }
 
 #[tokio::test]
