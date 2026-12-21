@@ -72,8 +72,11 @@ pub enum FileError {
     /// External modification detected
     #[error("File {path:?} was modified externally after read at {read_at:?}, modified at {modified_at:?}")]
     ExternalModification {
+        /// File that changed
         path: PathBuf,
+        /// When the file was last read in this session
         read_at: std::time::SystemTime,
+        /// Current modification time on disk
         modified_at: std::time::SystemTime,
     },
 }

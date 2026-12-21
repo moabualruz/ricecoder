@@ -473,7 +473,7 @@ mod tests {
 
     #[test]
     fn test_git_integration_default() {
-        let git = GitIntegration::default();
+        let git = GitIntegration;
         assert_eq!(format!("{:?}", git), "GitIntegration");
     }
 

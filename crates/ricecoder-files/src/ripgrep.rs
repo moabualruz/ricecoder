@@ -8,30 +8,37 @@ use std::process::Stdio;
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::Command;
-use tracing::{debug, info, warn};
+use tracing::info;
 
 /// Ripgrep errors
 #[derive(Error, Debug)]
 pub enum RipgrepError {
+    /// No ripgrep binary is available
     #[error("Ripgrep binary not found")]
     BinaryNotFound,
 
+    /// Downloading the ripgrep release failed
     #[error("Failed to download ripgrep: {0}")]
     DownloadFailed(String),
 
+    /// Extracting the ripgrep archive failed
     #[error("Failed to extract ripgrep: {0}")]
     ExtractionFailed(String),
 
+    /// No ripgrep build exists for this platform
     #[error("Unsupported platform: {0}")]
     UnsupportedPlatform(String),
 
+    /// Underlying I/O failure
     #[error("IO error: {0}")]
     Io(#[from] std::io::Error),
 
+    /// Running the search failed
     #[error("Search failed: {0}")]
     SearchFailed(String),
 }
 
+/// Result type for ripgrep operations
 pub type RipgrepResult<T> = Result<T, RipgrepError>;
 
 /// Ripgrep binary manager and search interface
@@ -82,10 +89,10 @@ impl Ripgrep {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| RipgrepError::Io(e))?
+            .map_err(RipgrepError::Io)?
             .wait_with_output()
             .await
-            .map_err(|e| RipgrepError::Io(e))?;
+            .map_err(RipgrepError::Io)?;
 
         if !output.status.success() {
             let stderr = String::from_utf8_lossy(&output.stderr);
@@ -138,7 +145,7 @@ impl Ripgrep {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|e| RipgrepError::Io(e))?;
+            .map_err(RipgrepError::Io)?;
 
         let stdout = child
             .stdout
@@ -149,7 +156,7 @@ impl Ripgrep {
         let mut lines = reader.lines();
         let mut matches = Vec::new();
 
-        while let Some(line) = lines.next_line().await.map_err(|e| RipgrepError::Io(e))? {
+        while let Some(line) = lines.next_line().await.map_err(RipgrepError::Io)? {
             if let Ok(result) = serde_json::from_str::<RipgrepJsonOutput>(&line) {
                 if let RipgrepResultType::Match(match_data) = result.type_field {
                     matches.push(SearchMatch {
@@ -161,7 +168,7 @@ impl Ripgrep {
             }
         }
 
-        child.wait().await.map_err(|e| RipgrepError::Io(e))?;
+        child.wait().await.map_err(RipgrepError::Io)?;
 
         Ok(matches)
     }
@@ -172,7 +179,7 @@ impl Ripgrep {
         let limit = limit.unwrap_or(50);
 
         // Build tree structure (simplified version)
-        let mut tree = String::from(format!("{}/\n", cwd.display()));
+        let mut tree = format!("{}/\n", cwd.display());
 
         for (i, file) in files.iter().enumerate() {
             if i >= limit {
@@ -194,8 +201,11 @@ impl Ripgrep {
 /// Search match result
 #[derive(Debug, Clone)]
 pub struct SearchMatch {
+    /// File containing the match
     pub path: PathBuf,
+    /// 1-based line number of the match
     pub line_number: u64,
+    /// Text of the matching line
     pub line_text: String,
 }
 
@@ -250,11 +260,9 @@ mod tests {
         match result {
             Ok(_) => {
                 // Ripgrep found in PATH
-                assert!(true);
             }
             Err(RipgrepError::BinaryNotFound) => {
                 // Expected if ripgrep not installed
-                assert!(true);
             }
             Err(e) => {
                 panic!("Unexpected error: {}", e);
