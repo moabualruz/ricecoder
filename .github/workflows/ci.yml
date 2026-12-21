@@ -13,7 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  ci:
+  # Lint and test run side by side. Each keeps its own rust-cache entry, because clippy keeps only check
+  # metadata while cargo test needs full test-profile builds of the same dependencies. Only main saves: a
+  # pull request cache (1.3 GiB each) would only crowd main's entries out of the 10 GB repository limit.
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,16 +28,37 @@ jobs:
           toolchain: stable
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: lint
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
       - name: cargo fmt
         run: cargo fmt --all -- --check
+      # Same scope as before this split. Widening it to the whole workspace needs the lint fixes first.
       - name: cargo clippy
         run: cargo clippy -- -D warnings
-      - name: cargo test
-        run: cargo test --workspace --all-features
       - name: cargo audit
         run: cargo audit
+
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      # A new key: the old "ci" entry (2026-12-13) matched exactly, so it was restored and never saved again, yet
+      # cargo test rebuilt all 816 dependencies on top of it (8m56s on main run 50738956479).
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: test
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: cargo test
+        run: cargo test --workspace --all-features
 
   # The instrumented coverage run repeats the whole test suite (about 21 minutes), so pull requests rely on
   # cargo test above and coverage runs on main, nightly and on demand.
@@ -59,14 +83,16 @@ jobs:
 
   required:
     if: ${{ always() }}
-    needs: [ci, coverage]
+    needs: [lint, ci, coverage]
     runs-on: ubuntu-latest
     steps:
-      - name: Require the CI gate and, outside pull requests, the coverage job to succeed
+      - name: Require lint and the CI gate and, outside pull requests, the coverage job to succeed
         env:
+          LINT_RESULT: ${{ needs.lint.result }}
           CI_RESULT: ${{ needs.ci.result }}
           COVERAGE_RESULT: ${{ needs.coverage.result }}
           EVENT: ${{ github.event_name }}
         run: |
+          test "$LINT_RESULT" = success
           test "$CI_RESULT" = success
           if [ "$EVENT" = pull_request ]; then test "$COVERAGE_RESULT" = skipped; else test "$COVERAGE_RESULT" = success; fi
