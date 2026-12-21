@@ -232,7 +232,7 @@ mod tests {
     fn test_reset_manager_creation() {
         let manager = ThemeResetManager::new();
         // Should have at least one theme (fallback if no JSON files)
-        assert!(manager.builtin_theme_names().len() >= 1);
+        assert!(!manager.builtin_theme_names().is_empty());
     }
 
     #[test]
@@ -401,7 +401,7 @@ mod tests {
     fn test_builtin_theme_names() {
         let manager = create_test_manager();
         let names = manager.builtin_theme_names();
-        assert!(names.len() >= 1);
+        assert!(!names.is_empty());
         assert!(names.contains(&"fallback".to_string()));
     }
 
