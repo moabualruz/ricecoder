@@ -16,9 +16,7 @@ use crate::errors::{ApplicationError, ApplicationResult};
 use crate::events::{ApplicationEvent, EventPublisher};
 use crate::ports::UnitOfWork;
 
-use ricecoder_domain::repositories::{
-    ProjectRepository, SpecificationReader, SpecificationRepository, SpecificationWriter,
-};
+use ricecoder_domain::repositories::{ProjectRepository, SpecificationRepository};
 use ricecoder_domain::specification::{SpecStatus, Specification};
 use ricecoder_domain::value_objects::{ProjectId, RequirementId, SpecificationId, TaskId};
 
@@ -91,7 +89,7 @@ where
         // Create specification
         let version = cmd.version.unwrap_or_else(|| "1.0.0".to_string());
         let (spec, _event) = Specification::create(
-            project_id.clone(),
+            project_id,
             name.to_string(),
             cmd.description.clone(),
             version,
@@ -365,7 +363,7 @@ where
 
         // Delete within transaction
         let repo = Arc::clone(&self.spec_repository);
-        let id = sid.clone();
+        let id = sid;
         self.uow
             .execute(async move {
                 repo.delete(&id)
@@ -385,6 +383,7 @@ mod tests {
     use crate::ports::NoOpUnitOfWork;
     use async_trait::async_trait;
     use ricecoder_domain::project::Project;
+    use ricecoder_domain::repositories::{SpecificationReader, SpecificationWriter};
     use ricecoder_domain::value_objects::ProgrammingLanguage;
     use ricecoder_domain::DomainResult;
     use std::collections::HashMap;

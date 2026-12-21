@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use ricecoder_domain::project::{Project, ProjectStatus};
+use ricecoder_domain::project::Project;
 use ricecoder_domain::value_objects::ProgrammingLanguage;
 
 /// Command to create a new project

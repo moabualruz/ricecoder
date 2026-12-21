@@ -3,7 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use ricecoder_domain::specification::{SpecStatus, Specification};
+use ricecoder_domain::specification::Specification;
 
 /// Command to create a new specification
 #[derive(Debug, Clone, Serialize, Deserialize)]

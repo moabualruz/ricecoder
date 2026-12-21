@@ -77,7 +77,7 @@ where
 
         // Create session (default max_messages = 100)
         let max_messages = cmd.max_messages.unwrap_or(100);
-        let (session, _events) = Session::create(project_id.clone(), max_messages)
+        let (session, _events) = Session::create(project_id, max_messages)
             .map_err(|e| ApplicationError::DomainError(e.to_string()))?;
 
         let session_id = session.id().to_string();
@@ -308,7 +308,7 @@ where
 
         // Delete within transaction
         let repo = Arc::clone(&self.session_repository);
-        let id = sid.clone();
+        let id = sid;
         self.uow
             .execute(async move {
                 repo.delete(&id)

@@ -272,13 +272,15 @@ mod project_service_tests {
 mod session_service_tests {
     use super::*;
 
+    type TestSessionService = SessionService<
+        MockSessionRepository,
+        MockProjectRepository,
+        MockUnitOfWork,
+        MockEventPublisher,
+    >;
+
     fn create_session_service() -> (
-        SessionService<
-            MockSessionRepository,
-            MockProjectRepository,
-            MockUnitOfWork,
-            MockEventPublisher,
-        >,
+        TestSessionService,
         Arc<MockSessionRepository>,
         Arc<MockProjectRepository>,
         Arc<MockEventPublisher>,
