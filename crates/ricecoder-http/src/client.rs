@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use reqwest::{header::HeaderMap, Body, Method, Response};
+use reqwest::{Body, Method, Response};
 use tracing::debug;
 
 use crate::{
@@ -95,6 +95,12 @@ impl HttpClient {
     /// Get configuration
     pub fn config(&self) -> &HttpConfig {
         &self.config
+    }
+
+    /// Get the retry policy built from this client's configuration, for
+    /// callers that retry requests themselves (e.g. requests with bodies)
+    pub fn retry(&self) -> &RetryMiddleware {
+        &self.retry
     }
 }
 
