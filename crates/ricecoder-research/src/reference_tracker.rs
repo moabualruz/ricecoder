@@ -11,9 +11,11 @@ use ricecoder_parsers::{
     ASTNode, Language as ParserLanguage, NodeType,
 };
 
+#[cfg(feature = "parsers")]
+use crate::models::ReferenceKind;
 use crate::{
     error::ResearchError,
-    models::{Language, ReferenceKind, SymbolReference},
+    models::{Language, SymbolReference},
 };
 
 /// Tracks symbol references across files
