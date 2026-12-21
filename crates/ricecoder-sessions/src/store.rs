@@ -342,25 +342,24 @@ impl SessionStore {
             let entry = entry?;
             let path = entry.path();
 
-            if path.is_file() && path.extension().map_or(false, |ext| ext == "json") {
+            if path.is_file() && path.extension().is_some_and(|ext| ext == "json") {
                 // Check file modification time
                 if let Ok(metadata) = entry.metadata() {
                     if let Ok(modified) = metadata.modified() {
-                        if let Ok(modified_datetime) = DateTime::<Utc>::try_from(modified) {
-                            if modified_datetime < cutoff_time {
-                                if let Some(file_name) = path.file_stem() {
-                                    if let Some(session_id) = file_name.to_str() {
-                                        match self.delete(session_id).await {
-                                            Ok(_) => {
-                                                cleaned_count += 1;
-                                                debug!("Cleaned up old session: {}", session_id);
-                                            }
-                                            Err(e) => {
-                                                warn!(
-                                                    "Failed to clean up session {}: {}",
-                                                    session_id, e
-                                                );
-                                            }
+                        let modified_datetime = DateTime::<Utc>::from(modified);
+                        if modified_datetime < cutoff_time {
+                            if let Some(file_name) = path.file_stem() {
+                                if let Some(session_id) = file_name.to_str() {
+                                    match self.delete(session_id).await {
+                                        Ok(_) => {
+                                            cleaned_count += 1;
+                                            debug!("Cleaned up old session: {}", session_id);
+                                        }
+                                        Err(e) => {
+                                            warn!(
+                                                "Failed to clean up session {}: {}",
+                                                session_id, e
+                                            );
                                         }
                                     }
                                 }
@@ -387,7 +386,7 @@ impl SessionStore {
             let entry = entry?;
             let path = entry.path();
 
-            if path.is_file() && path.extension().map_or(false, |ext| ext == "json") {
+            if path.is_file() && path.extension().is_some_and(|ext| ext == "json") {
                 // Load session and check last activity
                 if let Some(file_name) = path.file_stem() {
                     if let Some(session_id) = file_name.to_str() {
@@ -475,10 +474,8 @@ impl SessionStore {
             if path.is_file() {
                 if let Ok(metadata) = entry.metadata() {
                     if let Ok(modified) = metadata.modified() {
-                        if modified < cutoff_time {
-                            if fs::remove_file(&path).is_ok() {
-                                cleaned_count += 1;
-                            }
+                        if modified < cutoff_time && fs::remove_file(&path).is_ok() {
+                            cleaned_count += 1;
                         }
                     }
                 }
@@ -494,8 +491,7 @@ impl SessionStore {
         let count = entries
             .filter_map(|entry| entry.ok())
             .filter(|entry| {
-                entry.path().is_file()
-                    && entry.path().extension().map_or(false, |ext| ext == "json")
+                entry.path().is_file() && entry.path().extension().is_some_and(|ext| ext == "json")
             })
             .count();
         Ok(count)
@@ -517,21 +513,17 @@ impl SessionStore {
 
         // Sum session files
         let session_entries = fs::read_dir(&self.sessions_dir)?;
-        for entry in session_entries {
-            if let Ok(entry) = entry {
-                if let Ok(metadata) = entry.metadata() {
-                    total_size += metadata.len();
-                }
+        for entry in session_entries.flatten() {
+            if let Ok(metadata) = entry.metadata() {
+                total_size += metadata.len();
             }
         }
 
         // Sum archive files
         let archive_entries = fs::read_dir(&self.archive_dir)?;
-        for entry in archive_entries {
-            if let Ok(entry) = entry {
-                if let Ok(metadata) = entry.metadata() {
-                    total_size += metadata.len();
-                }
+        for entry in archive_entries.flatten() {
+            if let Ok(metadata) = entry.metadata() {
+                total_size += metadata.len();
             }
         }
 
@@ -615,11 +607,11 @@ impl SessionStore {
     pub async fn restore_enterprise_backup(
         &self,
         backup_path: &Path,
-        master_password: Option<&str>,
+        _master_password: Option<&str>,
     ) -> SessionResult<usize> {
         use tokio::fs;
 
-        let mut restored_count = 0;
+        let restored_count;
         let temp_dir = tempfile::tempdir()?;
 
         if let Some(ref key_manager) = self.key_manager {
@@ -647,7 +639,7 @@ impl SessionStore {
             while let Some(entry) = entries.next_entry().await? {
                 if entry.file_type().await?.is_file() {
                     let dest_path = self.session_path(
-                        &entry
+                        entry
                             .file_name()
                             .to_string_lossy()
                             .trim_end_matches(".json"),
@@ -664,7 +656,7 @@ impl SessionStore {
             while let Some(entry) = entries.next_entry().await? {
                 if entry.file_type().await?.is_file() {
                     let dest_path = self.archive_path(
-                        &entry
+                        entry
                             .file_name()
                             .to_string_lossy()
                             .trim_end_matches(".json"),
@@ -683,7 +675,7 @@ impl SessionStore {
         use tokio::process::Command;
 
         let output = Command::new("tar")
-            .args(&[
+            .args([
                 "-czf",
                 &dest_path.to_string_lossy(),
                 "-C",
@@ -708,7 +700,7 @@ impl SessionStore {
         use tokio::process::Command;
 
         let output = Command::new("tar")
-            .args(&[
+            .args([
                 "-xzf",
                 &archive_path.to_string_lossy(),
                 "-C",
@@ -727,7 +719,7 @@ impl SessionStore {
         // Count extracted files
         let mut count = 0;
         let mut entries = tokio::fs::read_dir(dest_dir).await?;
-        while let Some(_) = entries.next_entry().await? {
+        while entries.next_entry().await?.is_some() {
             count += 1;
         }
 
@@ -758,7 +750,7 @@ impl SessionStore {
                                     0,
                                 )
                             })
-                            .unwrap_or_else(|| Utc::now()),
+                            .unwrap_or_else(Utc::now),
                         size_bytes: entry.metadata()?.len(),
                         encrypted: true,
                     });
@@ -778,7 +770,7 @@ impl SessionStore {
                                     0,
                                 )
                             })
-                            .unwrap_or_else(|| Utc::now()),
+                            .unwrap_or_else(Utc::now),
                         size_bytes: entry.metadata()?.len(),
                         encrypted: false,
                     });
@@ -787,7 +779,7 @@ impl SessionStore {
         }
 
         // Sort by creation time (newest first)
-        backups.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        backups.sort_by_key(|a| std::cmp::Reverse(a.created_at));
 
         Ok(backups)
     }

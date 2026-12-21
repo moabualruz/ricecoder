@@ -5,10 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::{
-    error::{SessionError, SessionResult},
-    models::{Session, SessionStatus},
-};
+use crate::error::{SessionError, SessionResult};
 
 /// Session manager for handling session lifecycle
 pub struct TuiSessionManager {

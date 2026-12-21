@@ -562,7 +562,7 @@ impl TryFrom<LegacyMessage> for Message {
             .collect();
 
         let timestamp = chrono::DateTime::from_timestamp(legacy.metadata.time.created / 1000, 0)
-            .unwrap_or_else(|| chrono::Utc::now());
+            .unwrap_or_else(chrono::Utc::now);
 
         Ok(Message {
             id: legacy.id,
@@ -939,9 +939,8 @@ impl Message {
     /// Get the primary text content (first text part, for backwards compatibility)
     pub fn content(&self) -> String {
         for part in &self.parts {
-            match part {
-                MessagePart::Text { text, .. } => return text.clone(),
-                _ => {}
+            if let MessagePart::Text { text, .. } = part {
+                return text.clone();
             }
         }
         String::new()

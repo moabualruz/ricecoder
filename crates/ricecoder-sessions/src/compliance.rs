@@ -3,7 +3,6 @@
 use std::{collections::HashMap, path::PathBuf, time::Duration};
 
 use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
 use tokio::fs;
 use uuid::Uuid;
 
@@ -12,7 +11,7 @@ use crate::{
     models::{
         ComplianceAlertLevel, ComplianceEvent, ComplianceEventType, DataErasureRequest,
         DataExportFormat, DataExportRequest, DataMinimizationSettings, DataRetentionPolicy,
-        DataType, ErasureReason, PrivacySettings, Session,
+        DataType, PrivacySettings, Session,
     },
     store::SessionStore,
 };
@@ -323,8 +322,8 @@ impl ComplianceManager {
     /// Validate data processing consent
     pub fn validate_consent(
         &self,
-        user_id: &str,
-        data_processing_type: &str,
+        _user_id: &str,
+        _data_processing_type: &str,
     ) -> SessionResult<bool> {
         // In a real implementation, this would check a consent store
         // For now, assume consent is granted
@@ -363,7 +362,7 @@ impl ComplianceManager {
         Ok(export_dir)
     }
 
-    async fn collect_user_sessions(&self, user_id: &str) -> SessionResult<Vec<Session>> {
+    async fn collect_user_sessions(&self, _user_id: &str) -> SessionResult<Vec<Session>> {
         // In a real implementation, this would query sessions by user_id
         // For now, return empty vec
         Ok(Vec::new())
@@ -371,7 +370,7 @@ impl ComplianceManager {
 
     async fn collect_user_audit_logs(
         &self,
-        user_id: &str,
+        _user_id: &str,
     ) -> SessionResult<Vec<serde_json::Value>> {
         // In a real implementation, this would query audit logs by user_id
         Ok(Vec::new())
@@ -379,7 +378,7 @@ impl ComplianceManager {
 
     async fn collect_user_sharing_history(
         &self,
-        user_id: &str,
+        _user_id: &str,
     ) -> SessionResult<Vec<serde_json::Value>> {
         // In a real implementation, this would query sharing history by user_id
         Ok(Vec::new())
@@ -417,7 +416,7 @@ impl ComplianceManager {
         )
     }
 
-    fn convert_to_csv(&self, data: &serde_json::Value) -> String {
+    fn convert_to_csv(&self, _data: &serde_json::Value) -> String {
         // Simple CSV conversion - in production, use a proper CSV library
         "field1,field2\nvalue1,value2\n".to_string()
     }
@@ -427,7 +426,10 @@ impl ComplianceManager {
         // For now, return JSON as base64
         format!(
             "PDF:{}",
-            base64::encode(serde_json::to_string(data).unwrap_or_default())
+            base64::Engine::encode(
+                &base64::engine::general_purpose::STANDARD,
+                serde_json::to_string(data).unwrap_or_default(),
+            )
         )
     }
 
@@ -441,22 +443,22 @@ impl ComplianceManager {
         Ok(())
     }
 
-    async fn erase_user_sessions(&self, user_id: &str) -> SessionResult<usize> {
+    async fn erase_user_sessions(&self, _user_id: &str) -> SessionResult<usize> {
         // In a real implementation, this would delete user sessions
         Ok(0)
     }
 
-    async fn erase_user_audit_logs(&self, user_id: &str) -> SessionResult<usize> {
+    async fn erase_user_audit_logs(&self, _user_id: &str) -> SessionResult<usize> {
         // In a real implementation, this would delete user audit logs
         Ok(0)
     }
 
-    async fn erase_user_sharing_history(&self, user_id: &str) -> SessionResult<usize> {
+    async fn erase_user_sharing_history(&self, _user_id: &str) -> SessionResult<usize> {
         // In a real implementation, this would delete user sharing history
         Ok(0)
     }
 
-    async fn erase_user_preferences(&self, user_id: &str) -> SessionResult<usize> {
+    async fn erase_user_preferences(&self, _user_id: &str) -> SessionResult<usize> {
         // In a real implementation, this would delete user preferences
         Ok(0)
     }
@@ -466,19 +468,19 @@ impl ComplianceManager {
         Ok(0)
     }
 
-    async fn count_user_sessions(&self, user_id: &str) -> SessionResult<usize> {
+    async fn count_user_sessions(&self, _user_id: &str) -> SessionResult<usize> {
         Ok(0)
     }
 
-    async fn count_user_audit_logs(&self, user_id: &str) -> SessionResult<usize> {
+    async fn count_user_audit_logs(&self, _user_id: &str) -> SessionResult<usize> {
         Ok(0)
     }
 
-    async fn count_user_sharing_history(&self, user_id: &str) -> SessionResult<usize> {
+    async fn count_user_sharing_history(&self, _user_id: &str) -> SessionResult<usize> {
         Ok(0)
     }
 
-    async fn get_user_last_activity(&self, user_id: &str) -> SessionResult<Option<DateTime<Utc>>> {
+    async fn get_user_last_activity(&self, _user_id: &str) -> SessionResult<Option<DateTime<Utc>>> {
         Ok(Some(Utc::now()))
     }
 

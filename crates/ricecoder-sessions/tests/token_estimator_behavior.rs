@@ -219,7 +219,7 @@ fn output_budget_is_capped_at_the_global_maximum() {
     assert_eq!(max_output_tokens(None), OUTPUT_TOKEN_MAX);
     assert_eq!(max_output_tokens(Some(1_000)), 1_000);
     assert_eq!(max_output_tokens(Some(1_000_000)), OUTPUT_TOKEN_MAX);
-    assert!(PRUNE_PROTECT > PRUNE_MINIMUM);
+    const { assert!(PRUNE_PROTECT > PRUNE_MINIMUM) };
 }
 
 #[test]

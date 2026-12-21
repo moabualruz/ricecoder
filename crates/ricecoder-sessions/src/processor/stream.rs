@@ -5,7 +5,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 
 /// Maximum number of recent tool calls to track for doom loop detection
@@ -126,7 +126,6 @@ pub enum ProcessResult {
 struct ToolCallRecord {
     tool: String,
     input: Value,
-    timestamp: Instant,
 }
 
 /// Session processor for handling AI streams
@@ -370,7 +369,6 @@ impl SessionProcessor {
         self.recent_calls.push_back(ToolCallRecord {
             tool: tool_name.to_string(),
             input: input.clone(),
-            timestamp: Instant::now(),
         });
 
         // Keep only recent calls

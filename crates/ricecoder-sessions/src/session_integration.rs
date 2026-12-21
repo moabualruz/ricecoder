@@ -4,10 +4,7 @@
 //! the TUI session display widgets, ensuring session status is properly displayed
 //! and session switching is routed correctly.
 
-use crate::{
-    models::{Session, SessionStatus as CoreSessionStatus},
-    SessionManager,
-};
+use crate::{models::Session, SessionManager};
 
 /// Integrates core session management with TUI display
 /// Note: This is a simplified version moved from ricecoder-tui.
@@ -151,7 +148,7 @@ impl SessionIntegration {
         }
 
         // Get active session
-        let session = self.manager.get_active_session()?;
+        let _session = self.manager.get_active_session()?;
 
         // Estimate tokens for the message
         let token_count = {

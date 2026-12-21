@@ -11,11 +11,6 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    error::{SessionError, SessionResult},
-    models::Session,
-};
-
 /// Session performance metrics
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SessionMetrics {
