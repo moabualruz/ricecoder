@@ -14,10 +14,10 @@ use std::{
 
 use futures::FutureExt;
 use tokio::{
-    sync::{mpsc, RwLock, Semaphore},
+    sync::{Mutex, RwLock, Semaphore},
     task::{self, JoinHandle},
 };
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 /// Task priority levels
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -60,7 +60,8 @@ impl PrioritizedTask {
 
 /// Async task scheduler with prioritization
 pub struct TaskScheduler {
-    task_queue: Arc<RwLock<HashMap<TaskPriority, VecDeque<PrioritizedTask>>>>,
+    // Mutex, not RwLock: queued task closures are Send but not Sync
+    task_queue: Arc<Mutex<HashMap<TaskPriority, VecDeque<PrioritizedTask>>>>,
     concurrency_limit: Arc<Semaphore>,
     active_tasks: Arc<RwLock<HashMap<String, JoinHandle<()>>>>,
     max_queue_size: usize,
@@ -81,7 +82,7 @@ impl TaskScheduler {
         }
 
         Self {
-            task_queue: Arc::new(RwLock::new(task_queue)),
+            task_queue: Arc::new(Mutex::new(task_queue)),
             concurrency_limit: Arc::new(Semaphore::new(max_concurrent)),
             active_tasks: Arc::new(RwLock::new(HashMap::new())),
             max_queue_size,
@@ -93,7 +94,7 @@ impl TaskScheduler {
     pub async fn schedule_task(&self, task: PrioritizedTask) -> Result<String, TaskSchedulerError> {
         let task_id = task.id.clone();
 
-        let mut queue = self.task_queue.write().await;
+        let mut queue = self.task_queue.lock().await;
 
         // Check queue size limits
         let total_queued = queue.values().map(|q| q.len()).sum::<usize>();
@@ -123,7 +124,7 @@ impl TaskScheduler {
         let permit = self.concurrency_limit.clone().acquire_owned().await;
 
         let task = {
-            let mut queue = self.task_queue.write().await;
+            let mut queue = self.task_queue.lock().await;
 
             // Find highest priority non-empty queue
             let mut found_task = None;
@@ -189,8 +190,11 @@ impl TaskScheduler {
             handle.await.map_err(|_| TaskSchedulerError::TaskPanic)?;
         } else {
             // Check if task is queued
-            let queued = self.task_queue.read().await;
-            let is_queued = queued.values().any(|q| q.iter().any(|t| t.id == task_id));
+            // Release the queue lock before waiting so the dispatcher can dequeue the task
+            let is_queued = {
+                let queued = self.task_queue.lock().await;
+                queued.values().any(|q| q.iter().any(|t| t.id == task_id))
+            };
 
             if !is_queued {
                 return Err(TaskSchedulerError::TaskNotFound);
@@ -213,7 +217,7 @@ impl TaskScheduler {
     /// Cancel a queued or running task
     pub async fn cancel_task(&self, task_id: &str) -> Result<bool, TaskSchedulerError> {
         // Try to remove from queue first
-        let mut queue = self.task_queue.write().await;
+        let mut queue = self.task_queue.lock().await;
         let mut removed_from_queue = false;
 
         for priority_queue in queue.values_mut() {
@@ -240,7 +244,7 @@ impl TaskScheduler {
 
     /// Get scheduler statistics
     pub async fn stats(&self) -> SchedulerStats {
-        let queue = self.task_queue.read().await;
+        let queue = self.task_queue.lock().await;
         let active = self.active_tasks.read().await;
 
         let queued_tasks = queue.values().map(|q| q.len()).sum::<usize>();
@@ -258,7 +262,7 @@ impl TaskScheduler {
         info!("Shutting down task scheduler...");
 
         // Cancel all queued tasks
-        let mut queue = self.task_queue.write().await;
+        let mut queue = self.task_queue.lock().await;
         for priority_queue in queue.values_mut() {
             priority_queue.clear();
         }
@@ -397,7 +401,6 @@ pub struct ResourceAwareSpawner {
 struct TaskResourceUsage {
     cpu_cores: usize,
     memory_mb: usize,
-    start_time: Instant,
 }
 
 impl ResourceAwareSpawner {
@@ -456,7 +459,6 @@ impl ResourceAwareSpawner {
                 TaskResourceUsage {
                     cpu_cores,
                     memory_mb,
-                    start_time: Instant::now(),
                 },
             );
         }
@@ -668,7 +670,7 @@ mod tests {
             async {
                 yield_until(|| {
                     s.task_queue
-                        .try_read()
+                        .try_lock()
                         .map(|q| q.values().map(|v| v.len()).sum::<usize>() == 1)
                         .unwrap_or(false)
                 })

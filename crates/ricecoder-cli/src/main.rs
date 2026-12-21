@@ -42,8 +42,9 @@ async fn main() {
         std::process::exit(1);
     }
 
-    // Initialize lifecycle manager
-    let lifecycle_manager = lifecycle::initialize_lifecycle_manager();
+    // Lifecycle manager is a DI service registered by initialize_di_container
+    let lifecycle_manager =
+        ricecoder_cli::di::get_service::<lifecycle::LifecycleManager>().unwrap_or_default();
 
     // Initialize all components
     if let Err(e) = lifecycle_manager.initialize_all().await {

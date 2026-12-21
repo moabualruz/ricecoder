@@ -262,16 +262,18 @@ pub struct AccessibilitySettings {
     pub reduced_motion: bool,
 }
 
-impl AccessibilitySettings {
+impl Default for AccessibilitySettings {
     /// Create default settings
-    pub fn default() -> Self {
+    fn default() -> Self {
         Self {
             screen_reader: false,
             high_contrast: false,
             reduced_motion: false,
         }
     }
+}
 
+impl AccessibilitySettings {
     /// Load settings from environment
     pub fn from_env() -> Self {
         AccessibilityFeatures::get_settings()

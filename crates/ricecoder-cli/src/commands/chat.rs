@@ -1,7 +1,6 @@
 // Interactive chat mode
 // Adapted from automation/src/cli/prompts.rs
 
-use async_trait::async_trait;
 use ricecoder_providers::models::ChatRequest;
 use ricecoder_storage::{ConfigLoader, PathResolver};
 

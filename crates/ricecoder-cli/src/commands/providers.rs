@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use ricecoder_agents::use_cases::{
     ProviderCommunityUseCase, ProviderFailoverUseCase, ProviderHealthUseCase, ProviderModelUseCase,
     ProviderPerformanceUseCase, ProviderSwitchingUseCase,
@@ -43,6 +42,16 @@ pub enum ProvidersAction {
     },
 }
 
+/// Provider use cases resolved from the DI container
+type ProviderUseCases = (
+    Arc<ProviderSwitchingUseCase>,
+    Arc<ProviderPerformanceUseCase>,
+    Arc<ProviderFailoverUseCase>,
+    Arc<ProviderModelUseCase>,
+    Arc<ProviderHealthUseCase>,
+    Arc<ProviderCommunityUseCase>,
+);
+
 /// Providers command handler
 pub struct ProvidersCommand {
     action: ProvidersAction,
@@ -55,16 +64,7 @@ impl ProvidersCommand {
     }
 
     /// Get provider use cases from DI container
-    fn get_use_cases(
-        &self,
-    ) -> CliResult<(
-        Arc<ProviderSwitchingUseCase>,
-        Arc<ProviderPerformanceUseCase>,
-        Arc<ProviderFailoverUseCase>,
-        Arc<ProviderModelUseCase>,
-        Arc<ProviderHealthUseCase>,
-        Arc<ProviderCommunityUseCase>,
-    )> {
+    fn get_use_cases(&self) -> CliResult<ProviderUseCases> {
         // Get services from DI container
         let switching = crate::di::get_service::<ProviderSwitchingUseCase>().ok_or_else(|| {
             CliError::Internal("ProviderSwitchingUseCase not available in DI container".to_string())

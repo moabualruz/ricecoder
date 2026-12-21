@@ -2,7 +2,6 @@
 
 use std::io::{self, Write};
 
-use async_trait::async_trait;
 
 use super::Command;
 use crate::{
