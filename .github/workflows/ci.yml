@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    # Nightly coverage, so a coverage drop that landed between pushes is still reported.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,8 +27,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Install cargo-audit
         run: cargo install cargo-audit --locked
-      - name: Install cargo-tarpaulin
-        run: cargo install cargo-tarpaulin --locked
       - name: cargo fmt
         run: cargo fmt --all -- --check
       - name: cargo clippy
@@ -33,15 +35,38 @@ jobs:
         run: cargo test --workspace --all-features
       - name: cargo audit
         run: cargo audit
+
+  # The instrumented coverage run repeats the whole test suite (about 21 minutes), so pull requests rely on
+  # cargo test above and coverage runs on main, nightly and on demand.
+  coverage:
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: coverage
+      - name: Install cargo-tarpaulin
+        run: cargo install cargo-tarpaulin --locked
       - name: cargo tarpaulin
         run: cargo tarpaulin --engine llvm --timeout 600 --workspace --all-features --fail-under 65
 
   required:
     if: ${{ always() }}
-    needs: [ci]
+    needs: [ci, coverage]
     runs-on: ubuntu-latest
     steps:
-      - name: Require the CI gate job to succeed
+      - name: Require the CI gate and, outside pull requests, the coverage job to succeed
         env:
           CI_RESULT: ${{ needs.ci.result }}
-        run: test "$CI_RESULT" = success
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          test "$CI_RESULT" = success
+          if [ "$EVENT" = pull_request ]; then test "$COVERAGE_RESULT" = skipped; else test "$COVERAGE_RESULT" = success; fi

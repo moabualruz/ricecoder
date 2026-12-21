@@ -255,7 +255,8 @@ cargo test
 # Run security audit
 cargo audit
 
-# Check workspace coverage. The current 45.13% ratchet will rise to 80% in [issue #17](https://github.com/moabualruz/ricecoder/issues/17).
+# Check workspace coverage. CI runs this on main, nightly and on demand, not on pull requests.
+# The 65% floor will rise to 80% in [issue #17](https://github.com/moabualruz/ricecoder/issues/17).
 cargo tarpaulin --engine llvm --timeout 600 --workspace --all-features --fail-under 65
 ```
 

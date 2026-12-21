@@ -1,5 +1,8 @@
-# Repository gate: the same checks .github/workflows/ci.yml runs, in the same order.
-ci: fmt clippy test audit coverage
+# Repository gate: the checks .github/workflows/ci.yml runs on main, in the same order.
+ci: pr coverage
+
+# The pull request gate: everything but the coverage run, which CI runs on main, nightly and on demand.
+pr: fmt clippy test audit
 
 fmt:
     cargo fmt --all -- --check
