@@ -15,9 +15,7 @@ use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
-
-use tracing::{debug, error, info, warn};
+use std::time::Instant;
 
 /// Log levels matching OpenCode
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -28,17 +26,34 @@ pub enum LogLevel {
     Error = 3,
 }
 
-impl LogLevel {
-    /// Parse log level from string
-    pub fn from_str(s: &str) -> Option<Self> {
+/// Error returned when a string is not a known log level.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParseLogLevelError(String);
+
+impl std::fmt::Display for ParseLogLevelError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "unknown log level: {}", self.0)
+    }
+}
+
+impl std::error::Error for ParseLogLevelError {}
+
+impl std::str::FromStr for LogLevel {
+    type Err = ParseLogLevelError;
+
+    /// Parse log level from string (case-insensitive)
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_uppercase().as_str() {
-            "DEBUG" => Some(LogLevel::Debug),
-            "INFO" => Some(LogLevel::Info),
-            "WARN" => Some(LogLevel::Warn),
-            "ERROR" => Some(LogLevel::Error),
-            _ => None,
+            "DEBUG" => Ok(LogLevel::Debug),
+            "INFO" => Ok(LogLevel::Info),
+            "WARN" => Ok(LogLevel::Warn),
+            "ERROR" => Ok(LogLevel::Error),
+            _ => Err(ParseLogLevelError(s.to_string())),
         }
     }
+}
+
+impl LogLevel {
 
     /// Convert to string
     pub fn as_str(&self) -> &'static str {
@@ -224,7 +239,7 @@ impl LoggerInner {
         let formatted = format!("{} {}\n", level.as_str(), message);
 
         // Write to file if configured
-        if let Some(mut writer) = self.state.file_writer.lock().unwrap().as_mut() {
+        if let Some(writer) = self.state.file_writer.lock().unwrap().as_mut() {
             let _ = writer.write_all(formatted.as_bytes());
             let _ = writer.flush();
         } else {
@@ -342,7 +357,7 @@ fn cleanup(log_dir: &Path) -> std::io::Result<()> {
         .collect();
 
     // Sort by modification time (newest first)
-    log_files.sort_by(|a, b| b.1.cmp(&a.1));
+    log_files.sort_by_key(|a| std::cmp::Reverse(a.1));
 
     // Delete files beyond the 10 newest
     for (path, _) in log_files.iter().skip(10) {
@@ -423,11 +438,11 @@ mod tests {
 
     #[test]
     fn test_log_level_parsing() {
-        assert_eq!(LogLevel::from_str("DEBUG"), Some(LogLevel::Debug));
-        assert_eq!(LogLevel::from_str("info"), Some(LogLevel::Info));
-        assert_eq!(LogLevel::from_str("WARN"), Some(LogLevel::Warn));
-        assert_eq!(LogLevel::from_str("error"), Some(LogLevel::Error));
-        assert_eq!(LogLevel::from_str("invalid"), None);
+        assert_eq!("DEBUG".parse::<LogLevel>().ok(), Some(LogLevel::Debug));
+        assert_eq!("info".parse::<LogLevel>().ok(), Some(LogLevel::Info));
+        assert_eq!("WARN".parse::<LogLevel>().ok(), Some(LogLevel::Warn));
+        assert_eq!("error".parse::<LogLevel>().ok(), Some(LogLevel::Error));
+        assert_eq!("invalid".parse::<LogLevel>().ok(), None);
     }
 
     #[test]
@@ -473,10 +488,7 @@ mod tests {
         use std::io;
 
         let inner_error = io::Error::new(io::ErrorKind::NotFound, "file not found");
-        let outer_error = io::Error::new(
-            io::ErrorKind::Other,
-            format!("operation failed: {}", inner_error),
-        );
+        let outer_error = io::Error::other(format!("operation failed: {}", inner_error));
 
         let formatted = format_error(&outer_error);
         assert!(formatted.contains("operation failed"));
