@@ -426,11 +426,7 @@ impl ProjectAnalyzer {
         }
 
         // Check for Dockerfile (common in services)
-        if root.join("Dockerfile").exists() {
-            return Ok(true);
-        }
-
-        Ok(false)
+        Ok(root.join("Dockerfile").exists())
     }
 
     /// Find source directories in the project
@@ -621,7 +617,7 @@ mod tests {
 
     #[test]
     fn test_project_analyzer_default() {
-        let analyzer = ProjectAnalyzer::default();
+        let analyzer = ProjectAnalyzer;
         assert_eq!(std::mem::size_of_val(&analyzer), 0);
     }
 
