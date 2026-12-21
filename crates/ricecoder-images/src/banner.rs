@@ -329,6 +329,12 @@ impl Default for BannerRenderer {
     }
 }
 
+impl Default for BannerCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl BannerCache {
     /// Create a new banner cache.
     pub fn new() -> Self {

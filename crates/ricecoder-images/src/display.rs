@@ -368,7 +368,7 @@ mod tests {
 
         // Should have multiple lines
         let lines: Vec<&str> = placeholder.lines().collect();
-        assert!(lines.len() > 0);
+        assert!(!lines.is_empty());
 
         // Should fit within max dimensions
         assert!(lines.len() as u32 <= display.config.max_height);
@@ -472,7 +472,7 @@ mod tests {
         // Should contain separator characters
         assert!(separator.contains("─"));
         // Should be approximately max_width length
-        assert!(separator.len() > 0);
+        assert!(!separator.is_empty());
     }
 
     #[test]
