@@ -29,7 +29,7 @@ use std::{
     sync::{Arc, RwLock},
 };
 
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 /// Errors that can occur during dependency injection operations
 #[derive(Debug, thiserror::Error)]
@@ -69,13 +69,19 @@ pub enum ServiceLifetime {
     Scoped,
 }
 
+/// Type-erased service instance
+type AnyService = Arc<dyn Any + Send + Sync>;
+/// Factory that builds a service instance from the container
+type ServiceFactory = Arc<dyn Fn(&DIContainer) -> DIResult<AnyService> + Send + Sync>;
+/// Health check run against a built service instance
+type ServiceHealthCheck = Box<dyn Fn(&AnyService) -> DIResult<HealthStatus> + Send + Sync>;
+
 /// Service descriptor containing registration information
 struct ServiceDescriptor {
-    factory: Arc<dyn Fn(&DIContainer) -> DIResult<Arc<dyn Any + Send + Sync>> + Send + Sync>,
+    factory: ServiceFactory,
     lifetime: ServiceLifetime,
-    instance: Option<Arc<dyn Any + Send + Sync>>,
-    health_check:
-        Option<Box<dyn Fn(&Arc<dyn Any + Send + Sync>) -> DIResult<HealthStatus> + Send + Sync>>,
+    instance: Option<AnyService>,
+    health_check: Option<ServiceHealthCheck>,
 }
 
 /// Service scope for managing scoped service instances
@@ -536,7 +542,7 @@ impl DIContainerBuilder {
     }
 
     /// Register a service
-    pub fn register<F, T>(mut self, factory: F) -> DIResult<Self>
+    pub fn register<F, T>(self, factory: F) -> DIResult<Self>
     where
         F: Fn(&DIContainer) -> DIResult<Arc<T>> + Send + Sync + 'static,
         T: Send + Sync + 'static,
@@ -546,7 +552,7 @@ impl DIContainerBuilder {
     }
 
     /// Register a transient service
-    pub fn register_transient<F, T>(mut self, factory: F) -> DIResult<Self>
+    pub fn register_transient<F, T>(self, factory: F) -> DIResult<Self>
     where
         F: Fn(&DIContainer) -> DIResult<Arc<T>> + Send + Sync + 'static,
         T: Send + Sync + 'static,
@@ -556,7 +562,7 @@ impl DIContainerBuilder {
     }
 
     /// Register a scoped service
-    pub fn register_scoped<F, T>(mut self, factory: F) -> DIResult<Self>
+    pub fn register_scoped<F, T>(self, factory: F) -> DIResult<Self>
     where
         F: Fn(&DIContainer) -> DIResult<Arc<T>> + Send + Sync + 'static,
         T: Send + Sync + 'static,
