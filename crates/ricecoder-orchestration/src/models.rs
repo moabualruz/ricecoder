@@ -462,11 +462,12 @@ mod tests {
 
     #[test]
     fn test_workspace_metrics_update() {
-        let mut metrics = WorkspaceMetrics::default();
-        metrics.total_projects = 10;
-        metrics.total_dependencies = 15;
-        metrics.compliance_score = 0.95;
-        metrics.health_status = HealthStatus::Warning;
+        let metrics = WorkspaceMetrics {
+            total_projects: 10,
+            total_dependencies: 15,
+            compliance_score: 0.95,
+            health_status: HealthStatus::Warning,
+        };
 
         assert_eq!(metrics.total_projects, 10);
         assert_eq!(metrics.total_dependencies, 15);

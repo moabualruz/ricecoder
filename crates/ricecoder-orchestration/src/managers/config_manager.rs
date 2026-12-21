@@ -362,12 +362,10 @@ impl ConfigManager {
                     ));
                 }
             }
-            "array" => {
-                if !value.is_array() {
-                    return Err(crate::error::OrchestrationError::ConfigurationError(
-                        format!("{} must be an array", key),
-                    ));
-                }
+            "array" if !value.is_array() => {
+                return Err(crate::error::OrchestrationError::ConfigurationError(
+                    format!("{} must be an array", key),
+                ));
             }
             _ => {}
         }

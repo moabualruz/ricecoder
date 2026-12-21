@@ -25,68 +25,65 @@ fn create_test_project(name: &str) -> Project {
 
 /// Helper to create a test workspace
 fn create_test_workspace() -> Workspace {
-    let mut workspace = Workspace::default();
-
-    workspace.projects = vec![
-        create_test_project("core"),
-        create_test_project("storage"),
-        create_test_project("api"),
-        create_test_project("cli"),
-    ];
-
-    workspace.dependencies = vec![
-        ProjectDependency {
-            from: "storage".to_string(),
-            to: "core".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.1.0".to_string(),
-        },
-        ProjectDependency {
-            from: "api".to_string(),
-            to: "core".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.1.0".to_string(),
-        },
-        ProjectDependency {
-            from: "api".to_string(),
-            to: "storage".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.1.0".to_string(),
-        },
-        ProjectDependency {
-            from: "cli".to_string(),
-            to: "core".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.1.0".to_string(),
-        },
-    ];
-
-    workspace.config = WorkspaceConfig {
-        rules: vec![
-            WorkspaceRule {
-                name: "no-circular-dependencies".to_string(),
-                rule_type: RuleType::DependencyConstraint,
-                enabled: true,
+    Workspace {
+        projects: vec![
+            create_test_project("core"),
+            create_test_project("storage"),
+            create_test_project("api"),
+            create_test_project("cli"),
+        ],
+        dependencies: vec![
+            ProjectDependency {
+                from: "storage".to_string(),
+                to: "core".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.1.0".to_string(),
             },
-            WorkspaceRule {
-                name: "naming-convention".to_string(),
-                rule_type: RuleType::NamingConvention,
-                enabled: true,
+            ProjectDependency {
+                from: "api".to_string(),
+                to: "core".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.1.0".to_string(),
             },
-            WorkspaceRule {
-                name: "architectural-boundary".to_string(),
-                rule_type: RuleType::ArchitecturalBoundary,
-                enabled: false,
+            ProjectDependency {
+                from: "api".to_string(),
+                to: "storage".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.1.0".to_string(),
+            },
+            ProjectDependency {
+                from: "cli".to_string(),
+                to: "core".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.1.0".to_string(),
             },
         ],
-        settings: serde_json::json!({
-            "max_dependencies_per_project": 5,
-            "allowed_project_types": ["rust", "typescript", "python"],
-            "version_constraint_format": "semver"
-        }),
-    };
-
-    workspace
+        config: WorkspaceConfig {
+            rules: vec![
+                WorkspaceRule {
+                    name: "no-circular-dependencies".to_string(),
+                    rule_type: RuleType::DependencyConstraint,
+                    enabled: true,
+                },
+                WorkspaceRule {
+                    name: "naming-convention".to_string(),
+                    rule_type: RuleType::NamingConvention,
+                    enabled: true,
+                },
+                WorkspaceRule {
+                    name: "architectural-boundary".to_string(),
+                    rule_type: RuleType::ArchitecturalBoundary,
+                    enabled: false,
+                },
+            ],
+            settings: serde_json::json!({
+                "max_dependencies_per_project": 5,
+                "allowed_project_types": ["rust", "typescript", "python"],
+                "version_constraint_format": "semver"
+            }),
+        },
+        ..Default::default()
+    }
 }
 
 /// Integration test: Configuration loading and application
@@ -322,7 +319,7 @@ fn integration_test_multiple_violations_detection() {
 
     // Verify: Multiple violations are detected
     if !result.violations.is_empty() {
-        assert!(result.violations.len() >= 1);
+        assert!(!result.violations.is_empty());
     }
 }
 

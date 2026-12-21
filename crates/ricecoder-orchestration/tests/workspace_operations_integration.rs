@@ -15,8 +15,8 @@ use std::{
 };
 
 use ricecoder_orchestration::{
-    BatchExecutionConfig, BatchExecutor, DependencyGraph, DependencyType, OrchestrationError,
-    Project, ProjectDependency, ProjectOperation, ProjectStatus, Result, WorkspaceScanner,
+    BatchExecutor, DependencyGraph, DependencyType, Project, ProjectDependency, ProjectOperation,
+    ProjectStatus, Result,
 };
 
 /// Helper to create a test project

@@ -2,30 +2,8 @@
 //! **Feature: ricecoder-orchestration, Property 6: Transaction Atomicity**
 //! **Validates: Requirements 2.5**
 
-use proptest::prelude::*;
 use ricecoder_orchestration::{Operation, SyncManager, TransactionState};
 use serde_json::json;
-
-/// Generate random operations for testing
-fn arb_operation() -> impl Strategy<Value = Operation> {
-    (
-        "[a-z0-9]{1,10}",
-        "[a-z0-9]{1,10}",
-        "[a-z_]{1,10}",
-        r#"{"[a-z_]{1,5}": "[a-z0-9]{1,10}"}"#,
-    )
-        .prop_map(|(id, project, op_type, data)| Operation {
-            id,
-            project,
-            operation_type: op_type,
-            data: serde_json::from_str(&data).unwrap_or_else(|_| json!({})),
-        })
-}
-
-/// Generate random operation sequences
-fn arb_operations() -> impl Strategy<Value = Vec<Operation>> {
-    prop::collection::vec(arb_operation(), 0..10)
-}
 
 #[tokio::test]
 async fn test_transaction_atomicity_commit() {

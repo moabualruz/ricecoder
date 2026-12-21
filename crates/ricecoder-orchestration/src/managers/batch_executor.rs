@@ -282,7 +282,7 @@ mod tests {
         let graph = DependencyGraph::new(false);
         let executor = BatchExecutor::with_graph(graph);
 
-        assert_eq!(executor.config.parallel, false);
+        assert!(!executor.config.parallel);
         assert_eq!(executor.config.max_concurrent, 4);
     }
 

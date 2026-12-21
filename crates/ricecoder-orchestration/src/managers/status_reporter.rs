@@ -375,71 +375,67 @@ mod tests {
     };
 
     fn create_test_workspace() -> Workspace {
-        let mut workspace = Workspace::default();
-
-        workspace.projects = vec![
-            Project {
-                path: "/path/to/project1".into(),
-                name: "project1".to_string(),
-                project_type: "rust".to_string(),
-                version: "0.1.0".to_string(),
-                status: ProjectStatus::Healthy,
-            },
-            Project {
-                path: "/path/to/project2".into(),
-                name: "project2".to_string(),
-                project_type: "rust".to_string(),
-                version: "0.1.0".to_string(),
-                status: ProjectStatus::Warning,
-            },
-            Project {
-                path: "/path/to/project3".into(),
-                name: "project3".to_string(),
-                project_type: "rust".to_string(),
-                version: "0.1.0".to_string(),
-                status: ProjectStatus::Healthy,
-            },
-        ];
-
-        workspace.dependencies = vec![
-            ProjectDependency {
-                from: "project1".to_string(),
-                to: "project2".to_string(),
-                dependency_type: DependencyType::Direct,
-                version_constraint: "^0.1.0".to_string(),
-            },
-            ProjectDependency {
-                from: "project2".to_string(),
-                to: "project3".to_string(),
-                dependency_type: DependencyType::Direct,
-                version_constraint: "^0.1.0".to_string(),
-            },
-        ];
-
-        workspace.config = WorkspaceConfig {
-            rules: vec![
-                WorkspaceRule {
-                    name: "no-circular-deps".to_string(),
-                    rule_type: RuleType::DependencyConstraint,
-                    enabled: true,
+        Workspace {
+            projects: vec![
+                Project {
+                    path: "/path/to/project1".into(),
+                    name: "project1".to_string(),
+                    project_type: "rust".to_string(),
+                    version: "0.1.0".to_string(),
+                    status: ProjectStatus::Healthy,
                 },
-                WorkspaceRule {
-                    name: "naming-convention".to_string(),
-                    rule_type: RuleType::NamingConvention,
-                    enabled: true,
+                Project {
+                    path: "/path/to/project2".into(),
+                    name: "project2".to_string(),
+                    project_type: "rust".to_string(),
+                    version: "0.1.0".to_string(),
+                    status: ProjectStatus::Warning,
+                },
+                Project {
+                    path: "/path/to/project3".into(),
+                    name: "project3".to_string(),
+                    project_type: "rust".to_string(),
+                    version: "0.1.0".to_string(),
+                    status: ProjectStatus::Healthy,
                 },
             ],
-            settings: serde_json::json!({}),
-        };
-
-        workspace.metrics = WorkspaceMetrics {
-            total_projects: 3,
-            total_dependencies: 2,
-            compliance_score: 0.95,
-            health_status: HealthStatus::Healthy,
-        };
-
-        workspace
+            dependencies: vec![
+                ProjectDependency {
+                    from: "project1".to_string(),
+                    to: "project2".to_string(),
+                    dependency_type: DependencyType::Direct,
+                    version_constraint: "^0.1.0".to_string(),
+                },
+                ProjectDependency {
+                    from: "project2".to_string(),
+                    to: "project3".to_string(),
+                    dependency_type: DependencyType::Direct,
+                    version_constraint: "^0.1.0".to_string(),
+                },
+            ],
+            config: WorkspaceConfig {
+                rules: vec![
+                    WorkspaceRule {
+                        name: "no-circular-deps".to_string(),
+                        rule_type: RuleType::DependencyConstraint,
+                        enabled: true,
+                    },
+                    WorkspaceRule {
+                        name: "naming-convention".to_string(),
+                        rule_type: RuleType::NamingConvention,
+                        enabled: true,
+                    },
+                ],
+                settings: serde_json::json!({}),
+            },
+            metrics: WorkspaceMetrics {
+                total_projects: 3,
+                total_dependencies: 2,
+                compliance_score: 0.95,
+                health_status: HealthStatus::Healthy,
+            },
+            ..Default::default()
+        }
     }
 
     #[test]

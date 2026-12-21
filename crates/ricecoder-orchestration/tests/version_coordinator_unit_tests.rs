@@ -3,9 +3,7 @@
 
 use std::path::PathBuf;
 
-use ricecoder_orchestration::{
-    DependencyGraph, Project, ProjectStatus, Version, VersionCoordinator, VersionValidator,
-};
+use ricecoder_orchestration::{DependencyGraph, Project, ProjectStatus, VersionCoordinator};
 
 fn create_project(name: &str, version: &str) -> Project {
     Project {

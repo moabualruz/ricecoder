@@ -3,21 +3,11 @@
 //! **Feature: ricecoder-orchestration, Property 1: Workspace Discovery Completeness**
 //! **Validates: Requirements 1.1**
 
-use std::path::PathBuf;
+use std::path::Path;
 
 use proptest::prelude::*;
 use ricecoder_orchestration::WorkspaceScanner;
 use tempfile::TempDir;
-
-/// Strategy for generating project types
-fn project_type_strategy() -> impl Strategy<Value = &'static str> {
-    prop_oneof![Just("rust"), Just("nodejs"), Just("python"),]
-}
-
-/// Strategy for generating project names
-fn project_name_strategy() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9-]{0,20}".prop_map(|s| s.to_string())
-}
 
 /// Strategy for generating unique project specs
 fn unique_project_specs_strategy() -> impl Strategy<Value = Vec<(String, String, String)>> {
@@ -42,17 +32,8 @@ fn unique_project_specs_strategy() -> impl Strategy<Value = Vec<(String, String,
     })
 }
 
-/// Strategy for generating version strings
-fn version_strategy() -> impl Strategy<Value = String> {
-    r"[0-9]\.[0-9]\.[0-9]".prop_map(|s| s.to_string())
-}
-
 /// Creates a manifest file for a given project type
-fn create_manifest(
-    project_dir: &PathBuf,
-    project_type: &str,
-    version: &str,
-) -> std::io::Result<()> {
+fn create_manifest(project_dir: &Path, project_type: &str, version: &str) -> std::io::Result<()> {
     match project_type {
         "rust" => {
             std::fs::write(

@@ -200,7 +200,7 @@ async fn test_batch_executor_error_handling_continue_on_error() {
         should_fail_on: Some("project-a".to_string()),
     });
 
-    let result = executor
+    let _result = executor
         .execute_batch(vec![project_a, project_b], operation.clone())
         .await
         .unwrap();
