@@ -6,7 +6,6 @@
 //! For any sequence of changes, performing undo operations followed by redo operations
 //! should restore the system to its original state.
 
-use chrono::Utc;
 use proptest::prelude::*;
 use ricecoder_undo_redo::{Change, ChangeType, HistoryConfig, HistoryManager};
 

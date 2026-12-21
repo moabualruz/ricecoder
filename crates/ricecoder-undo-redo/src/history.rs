@@ -140,7 +140,7 @@ impl HistoryManager {
                 let session_entry = HistoryEntry::new(change.clone(), index);
                 self.session_changes
                     .entry(session_id.clone())
-                    .or_insert_with(Vec::new)
+                    .or_default()
                     .push(session_entry);
             }
         }
@@ -149,12 +149,12 @@ impl HistoryManager {
         let file_change_info = FileChangeInfo {
             file_path: PathBuf::from(change.file_path.clone()),
             change_type: change.change_type,
-            session_id: session_id,
+            session_id,
             timestamp: change.timestamp,
         };
         self.file_changes
             .entry(file_change_info.file_path.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(file_change_info);
 
         Ok(())
@@ -506,9 +506,9 @@ mod tests {
         for i in 0..5 {
             let change = Change::new(
                 "test.txt",
-                &format!("before{}", i),
-                &format!("after{}", i),
-                &format!("Modify {}", i),
+                format!("before{}", i),
+                format!("after{}", i),
+                format!("Modify {}", i),
                 ChangeType::Modify,
             )
             .unwrap();

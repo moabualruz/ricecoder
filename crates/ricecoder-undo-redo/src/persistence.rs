@@ -463,7 +463,7 @@ mod tests {
                 "test.txt",
                 "before",
                 "after",
-                &format!("Change {}", i),
+                format!("Change {}", i),
                 ChangeType::Modify,
             )
             .unwrap();
@@ -561,10 +561,10 @@ mod tests {
         let mut changes = Vec::new();
         for i in 0..5 {
             let change = Change::new(
-                &format!("file{}.txt", i),
+                format!("file{}.txt", i),
                 "before",
                 "after",
-                &format!("Change {}", i),
+                format!("Change {}", i),
                 ChangeType::Modify,
             )
             .unwrap();
