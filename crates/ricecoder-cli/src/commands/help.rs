@@ -1,6 +1,5 @@
 // Help and tutorial command
 
-
 use super::Command;
 use crate::{error::CliResult, output::OutputStyle};
 

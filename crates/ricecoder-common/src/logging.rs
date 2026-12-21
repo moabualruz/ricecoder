@@ -54,7 +54,6 @@ impl std::str::FromStr for LogLevel {
 }
 
 impl LogLevel {
-
     /// Convert to string
     pub fn as_str(&self) -> &'static str {
         match self {

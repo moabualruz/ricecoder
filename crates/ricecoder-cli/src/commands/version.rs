@@ -1,6 +1,5 @@
 // Display version information
 
-
 use super::Command;
 use crate::{error::CliResult, output::OutputStyle};
 

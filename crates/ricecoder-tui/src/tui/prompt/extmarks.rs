@@ -341,8 +341,10 @@ mod tests {
     #[test]
     fn test_render_with_extmarks() {
         let text = "hello world test";
-        let extmarks = [Extmark::new(1, 0, 5, "[IMG]", ExtmarkStyle::File),
-            Extmark::new(2, 6, 11, "@build", ExtmarkStyle::Agent)];
+        let extmarks = [
+            Extmark::new(1, 0, 5, "[IMG]", ExtmarkStyle::File),
+            Extmark::new(2, 6, 11, "@build", ExtmarkStyle::Agent),
+        ];
         let refs: Vec<_> = extmarks.iter().collect();
 
         let result = render_with_extmarks(text, &refs);

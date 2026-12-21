@@ -1,9 +1,6 @@
 //! Continuous security monitoring and compliance validation pipeline
 
-use std::{
-    collections::HashMap,
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use ricecoder_monitoring::{
     compliance::{AuditLogger, ComplianceEngine},
@@ -180,11 +177,7 @@ impl SecurityMonitoringPipeline {
 
     /// Get security insights
     pub async fn get_insights(&self) -> Result<SecurityInsights, ContinuousImprovementError> {
-        let compliance_summary = self
-            .compliance_engine
-            .lock()
-            .await
-            .get_compliance_summary();
+        let compliance_summary = self.compliance_engine.lock().await.get_compliance_summary();
 
         // Get compliance status
         let compliance_status = compliance_summary.standards_status;

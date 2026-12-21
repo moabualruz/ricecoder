@@ -928,8 +928,7 @@ fn analyze_test_project(project_path: &std::path::Path) -> TestProjectAnalysis {
 
     for entry in walkdir::WalkDir::new(project_path) {
         let entry = entry.expect("Failed to read test directory entry");
-        if entry.file_type().is_file() && entry.path().extension().is_some_and(|ext| ext == "rs")
-        {
+        if entry.file_type().is_file() && entry.path().extension().is_some_and(|ext| ext == "rs") {
             total_files += 1;
             if let Ok(content) = std::fs::read_to_string(entry.path()) {
                 total_lines += content.lines().count();

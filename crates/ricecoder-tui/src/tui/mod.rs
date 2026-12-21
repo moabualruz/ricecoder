@@ -77,8 +77,7 @@ use std::time::Duration;
 use ricecoder_themes::Theme;
 
 /// Current route in the TUI
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum Route {
     /// Home screen - shows logo and prompt
     #[default]
@@ -86,7 +85,6 @@ pub enum Route {
     /// Active session with chat
     Session { session_id: String },
 }
-
 
 /// Application state for TUI (local UI state)
 #[derive(Debug, Clone)]
@@ -118,15 +116,16 @@ pub struct TuiState {
 }
 
 /// Session status
-#[derive(Debug, Clone, PartialEq)]
-#[derive(Default)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum SessionStatus {
     #[default]
     Idle,
     Running,
-    Retry { attempt: u8, message: String },
+    Retry {
+        attempt: u8,
+        message: String,
+    },
 }
-
 
 /// Chat message
 #[derive(Debug, Clone)]
@@ -698,13 +697,15 @@ fn render_command_palette(frame: &mut Frame, area: Rect, state: &TuiState) {
     frame.render_widget(Clear, overlay_area);
 
     // Command palette
-    let commands = ["/new - Create new session",
+    let commands = [
+        "/new - Create new session",
         "/sessions - List sessions",
         "/model - Switch model",
         "/agent - Switch agent",
         "/status - View status",
         "/help - Show help",
-        "/exit - Exit app"];
+        "/exit - Exit app",
+    ];
 
     let content: Vec<Line> = commands
         .iter()
@@ -765,7 +766,9 @@ impl TuiApp {
 
         // Command palette handling
         if self.state.command_palette_visible {
-            if let KeyCode::Char('q') = code { self.state.command_palette_visible = false }
+            if let KeyCode::Char('q') = code {
+                self.state.command_palette_visible = false
+            }
             return;
         }
 

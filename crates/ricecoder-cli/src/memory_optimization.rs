@@ -277,7 +277,7 @@ impl Default for MemoryOptimizationReport {
 
 /// Advanced memory optimization techniques
 pub mod advanced {
-    
+
     use std::alloc::{GlobalAlloc, Layout};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -422,7 +422,6 @@ pub mod advanced {
 
     /// Memory-efficient data structures
     pub mod data_structures {
-        
 
         /// Compact vector that reuses allocations
         pub struct CompactVec<T> {
@@ -539,7 +538,6 @@ pub mod advanced {
 
 /// Memory optimization patterns
 pub mod patterns {
-    
 
     /// Pattern 1: Use references instead of clones
     ///

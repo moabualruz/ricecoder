@@ -134,7 +134,6 @@ impl Painter {
             text.to_string()
         }
     }
-
 }
 
 /// Format file content with line numbers and optional colors

@@ -373,9 +373,9 @@ When using the Task tool, you must specify a subagent_type parameter to select w
         // Build model config from command's model field if present
         let model_override = command.model.as_ref().and_then(|m| {
             m.find('/').map(|pos| ModelConfig {
-                    provider_id: m[..pos].to_string(),
-                    model_id: m[pos + 1..].to_string(),
-                })
+                provider_id: m[..pos].to_string(),
+                model_id: m[pos + 1..].to_string(),
+            })
         });
 
         // Execute as task

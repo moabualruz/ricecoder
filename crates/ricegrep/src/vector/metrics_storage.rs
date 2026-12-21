@@ -216,7 +216,9 @@ impl MetricsStorage {
             accumulator.add_snapshot(snapshot);
         }
 
-        buckets.into_values().map(|bucket| bucket.into_entry())
+        buckets
+            .into_values()
+            .map(|bucket| bucket.into_entry())
             .collect()
     }
 

@@ -94,8 +94,8 @@ mod tests {
     use async_trait::async_trait;
 
     use super::*;
-    use crate::vector::qdrant::VectorHit;
     use crate::vector::fallback::{FallbackArtifacts, FallbackWeights, PmiGraph};
+    use crate::vector::qdrant::VectorHit;
 
     struct DummyEmbedding {
         dimension: usize,

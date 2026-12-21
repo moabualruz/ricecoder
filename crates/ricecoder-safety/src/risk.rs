@@ -70,8 +70,7 @@ pub struct RiskScore {
 }
 
 /// Risk factors contributing to risk score
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[derive(Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct RiskFactors {
     /// User behavior risk factors
     pub user_factors: HashMap<String, u8>,
@@ -82,7 +81,6 @@ pub struct RiskFactors {
     /// Historical risk factors
     pub historical_factors: HashMap<String, u8>,
 }
-
 
 /// Risk scorer for analyzing operations and users
 pub struct RiskScorer {

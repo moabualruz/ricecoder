@@ -20,7 +20,7 @@ fn create_local_models_services() -> Vec<ServiceEntry> {
 
 #[cfg(test)]
 mod tests {
-    
+
     use ricecoder_common::di::list_discovered_factories;
 
     #[test]

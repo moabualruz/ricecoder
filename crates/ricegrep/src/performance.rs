@@ -5,9 +5,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::lexical::{
-    Bm25IndexHandle, LexicalError, LexicalHit, LexicalSearcher,
-};
+use crate::lexical::{Bm25IndexHandle, LexicalError, LexicalHit, LexicalSearcher};
 
 /// Retrieval modes exercised by the benchmarking harness.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]

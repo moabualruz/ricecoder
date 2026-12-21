@@ -1,7 +1,7 @@
 //! Authentication API handlers
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use axum::{extract::State, http::StatusCode, Json};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 use crate::{
     error::ApiResult,

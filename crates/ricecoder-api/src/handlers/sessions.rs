@@ -1,6 +1,5 @@
 //! Session management API handlers
 
-
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,

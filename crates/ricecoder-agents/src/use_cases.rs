@@ -18,8 +18,8 @@ use ricecoder_security::{
     compliance::{ComplianceValidator, DataClassification as SecurityDataClassification},
 };
 use ricecoder_sessions::{
-    DataClassification, EnterpriseSharingPolicy,
-    Session, SessionContext, SessionManager, SessionStore, SharePermissions, ShareService,
+    DataClassification, EnterpriseSharingPolicy, Session, SessionContext, SessionManager,
+    SessionStore, SharePermissions, ShareService,
 };
 use serde_json::json;
 use tracing::{debug, error, info, warn};

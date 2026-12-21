@@ -299,7 +299,9 @@ impl SecurityConstraint {
                 )));
             }
         } else {
-            return Ok(ConstraintResult::Failed("Security context required but not provided".to_string()));
+            return Ok(ConstraintResult::Failed(
+                "Security context required but not provided".to_string(),
+            ));
         }
         Ok(ConstraintResult::Passed)
     }

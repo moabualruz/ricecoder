@@ -111,7 +111,6 @@ impl EnterpriseSimulator {
         let codebase_analyzer =
             self.spawn_codebase_analyzer(simulation_state.clone(), shutdown_tx.clone());
 
-
         // Wait for all tasks
         let (session_result, mcp_result, memory_result, codebase_result) = tokio::join!(
             session_simulator,

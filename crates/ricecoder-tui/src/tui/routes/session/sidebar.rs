@@ -335,10 +335,12 @@ impl SessionSidebar {
 
     /// Render getting started section
     fn render_getting_started(&self, frame: &mut Frame, area: Rect, theme: &SidebarTheme) {
-        let tips = ["Type a message to get started",
+        let tips = [
+            "Type a message to get started",
             "Use ? for help",
             "Ctrl+P for command palette",
-            "Press Esc to dismiss"];
+            "Press Esc to dismiss",
+        ];
 
         let block = Block::default()
             .title(" Getting Started ")

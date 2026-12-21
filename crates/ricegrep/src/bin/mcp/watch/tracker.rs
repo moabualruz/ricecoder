@@ -52,7 +52,6 @@ impl ChangeTracker {
     pub fn change_count(&self) -> usize {
         self.debounce_buffer.event_count()
     }
-
 }
 
 #[cfg(test)]

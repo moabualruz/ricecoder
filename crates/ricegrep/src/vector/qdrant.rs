@@ -7,7 +7,6 @@ use std::{
 
 use anyhow::{anyhow, Result};
 use async_trait::async_trait;
-use tokio::sync::Mutex;
 use qdrant_client::{
     qdrant::{
         self, value::Kind, Condition, CreateCollection, Distance, Filter, HnswConfigDiff,
@@ -18,6 +17,7 @@ use qdrant_client::{
     Qdrant,
 };
 use serde::Deserialize;
+use tokio::sync::Mutex;
 use tracing::warn;
 
 use crate::vector::observability::{
@@ -55,14 +55,12 @@ fn default_enable_sharding() -> bool {
     true
 }
 
-#[derive(Clone, Debug)]
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 pub struct SearchFilters {
     pub language: Option<String>,
     pub repository_id: Option<u32>,
     pub file_path_pattern: Option<String>,
 }
-
 
 pub struct VectorIndexer {
     client: Qdrant,

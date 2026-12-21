@@ -91,14 +91,10 @@ impl TuiLifecycleManager {
         // Check for circular dependencies (simplified check)
         for info in &*components {
             for dep in &info.dependencies {
-                if !components
-                    .iter()
-                    .any(|other| other.name == dep.as_str())
-                {
+                if !components.iter().any(|other| other.name == dep.as_str()) {
                     return Err(format!(
                         "Component '{}' depends on non-existent component '{}'",
-                        info.name,
-                        dep
+                        info.name, dep
                     )
                     .into());
                 }
@@ -276,10 +272,7 @@ impl TuiLifecycleManager {
     /// Update component state
     fn update_component_state(&self, name: &str, state: TuiLifecycleState) {
         let mut components = self.components.write().unwrap();
-        if let Some(info) = components
-            .iter_mut()
-            .find(|info| info.name == name)
-        {
+        if let Some(info) = components.iter_mut().find(|info| info.name == name) {
             info.state = state;
         }
     }

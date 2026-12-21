@@ -28,9 +28,7 @@ impl FilterExtractor {
     }
 
     fn build_filter(&self, token: &str) -> Option<QueryFilter> {
-        let normalized = token
-            .trim()
-            .trim_end_matches([',', '.']);
+        let normalized = token.trim().trim_end_matches([',', '.']);
         if let Some((key, value)) = Self::split_filter(normalized, ':') {
             return self.selected_filter(key, value);
         }

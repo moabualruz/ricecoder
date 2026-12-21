@@ -27,8 +27,7 @@ impl RepositorySource {
     }
 }
 
-#[derive(Debug, Clone)]
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct RepositoryScannerConfig {
     pub include_patterns: Vec<Pattern>,
     pub exclude_patterns: Vec<Pattern>,
@@ -38,19 +37,16 @@ pub struct RepositoryScannerConfig {
     pub no_ignore: bool,
 }
 
-
 #[derive(Debug, Clone)]
 pub struct FileEntry {
     pub path: PathBuf,
     pub size: u64,
 }
 
-#[derive(Clone)]
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct RepositoryScanner {
     config: RepositoryScannerConfig,
 }
-
 
 impl RepositoryScanner {
     /// Create a new scanner with the given configuration.

@@ -69,10 +69,7 @@ struct RicegrepMcp {
 }
 
 impl RicegrepMcp {
-    pub fn new(
-        server_endpoint: Option<String>,
-        show_all_tools: bool,
-    ) -> Self {
+    pub fn new(server_endpoint: Option<String>, show_all_tools: bool) -> Self {
         Self {
             server_endpoint,
             show_all_tools,
@@ -156,9 +153,8 @@ impl RicegrepMcp {
         response::sort_results_by_mtime(&mut response).await;
 
         // GAP-4 FIX: Check if results were truncated (limit reached)
-        let truncated = limit.is_some_and(|max| {
-            response.results.len() > max || response.total_found > max
-        });
+        let truncated =
+            limit.is_some_and(|max| response.results.len() > max || response.total_found > max);
         if let Some(max) = limit {
             let counted_results = response.total_found == response.results.len();
             response.results.truncate(max);
@@ -380,10 +376,7 @@ pub async fn run_mcp(args: McpArgs) -> Result<()> {
         std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from("."))
     };
 
-    let mcp = RicegrepMcp::new(
-        args.server_endpoint.clone(),
-        args.all_tools,
-    );
+    let mcp = RicegrepMcp::new(args.server_endpoint.clone(), args.all_tools);
     let tool_router = &mcp.tool_router;
 
     let mut watch_manager = watch::WatchManager::new();

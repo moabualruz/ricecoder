@@ -1,13 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tantivy::{
-    directory::Directory,
-    doc,
-    indexer::IndexWriter,
-    schema::TantivyDocument,
-    Index,
-};
+use tantivy::{directory::Directory, doc, indexer::IndexWriter, schema::TantivyDocument, Index};
 
 use crate::{
     chunking::Chunk,

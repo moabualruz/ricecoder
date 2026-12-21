@@ -1,9 +1,6 @@
 //! Feature usage analytics and prioritization pipeline
 
-use std::{
-    collections::HashMap,
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use ricecoder_monitoring::analytics::AnalyticsEngine;
 use tokio::{

@@ -1,6 +1,5 @@
 //! Error types for the updates crate
 
-
 use thiserror::Error;
 
 /// Result type alias for update operations

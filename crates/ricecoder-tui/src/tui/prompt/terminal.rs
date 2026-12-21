@@ -107,8 +107,6 @@ impl TerminalCapabilities {
     /// Note: This is blocking and may not work in all terminals
     #[cfg(not(windows))]
     pub fn query_background(&mut self) -> Option<Color> {
-        
-
         // This is a simplified version - real implementation would need
         // to handle terminal modes and timeouts properly
 

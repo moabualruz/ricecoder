@@ -230,12 +230,12 @@ impl<'a> PromptHandler<'a> {
         if self.state.mode == PromptMode::Shell
             && (key.code == KeyCode::Esc
                 || (key.code == KeyCode::Backspace && self.input.cursor().offset == 0))
-            {
-                self.state.mode = PromptMode::Normal;
-                self.pending_events
-                    .push(PromptEvent::ModeChanged(PromptMode::Normal));
-                return true;
-            }
+        {
+            self.state.mode = PromptMode::Normal;
+            self.pending_events
+                .push(PromptEvent::ModeChanged(PromptMode::Normal));
+            return true;
+        }
 
         // Submit
         if KeybindConfig::matches(&self.keybind_config.submit, &key) {
@@ -251,17 +251,19 @@ impl<'a> PromptHandler<'a> {
 
         // Clear
         if KeybindConfig::matches(&self.keybind_config.clear, &key)
-            && !self.state.prompt.input.is_empty() {
-                self.clear();
-                return true;
-            }
+            && !self.state.prompt.input.is_empty()
+        {
+            self.clear();
+            return true;
+        }
 
         // Exit
         if KeybindConfig::matches(&self.keybind_config.exit, &key)
-            && self.state.prompt.input.is_empty() {
-                self.pending_events.push(PromptEvent::Exit);
-                return true;
-            }
+            && self.state.prompt.input.is_empty()
+        {
+            self.pending_events.push(PromptEvent::Exit);
+            return true;
+        }
 
         // Interrupt
         if KeybindConfig::matches(&self.keybind_config.interrupt, &key) {
@@ -273,10 +275,11 @@ impl<'a> PromptHandler<'a> {
 
         // History navigation
         if KeybindConfig::matches(&self.keybind_config.history_prev, &key)
-            && self.input.cursor().offset == 0 {
-                // Signal to navigate history - actual history handled externally
-                return false; // Let parent handle
-            }
+            && self.input.cursor().offset == 0
+        {
+            // Signal to navigate history - actual history handled externally
+            return false; // Let parent handle
+        }
         if KeybindConfig::matches(&self.keybind_config.history_next, &key) {
             let text_len = self.input.plain_text().len();
             if self.input.cursor().offset == text_len {

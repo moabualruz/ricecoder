@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 use ricecoder_performance::{
     create_default_pipeline, AlertConfig, AlertDestination, AlertSeverity, EnterpriseMonitor,
-    EnterpriseSimulator, PerformanceBaseline, PerformanceProfiler,
-    PerformanceRegressionDetector, PerformanceValidator,
+    EnterpriseSimulator, PerformanceBaseline, PerformanceProfiler, PerformanceRegressionDetector,
+    PerformanceValidator,
 };
 
 /// RiceCoder Performance Validation Tool

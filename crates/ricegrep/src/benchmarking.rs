@@ -94,8 +94,7 @@ impl BenchmarkStorage {
     {
         let file = File::create(path)?;
         let writer = BufWriter::new(file);
-        serde_json::to_writer_pretty(writer, records)
-            .map_err(io::Error::other)
+        serde_json::to_writer_pretty(writer, records).map_err(io::Error::other)
     }
 
     pub fn persist(&self, record: &BenchmarkRecord) -> io::Result<()> {

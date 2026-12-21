@@ -1,9 +1,6 @@
 //! MCP tool execution API handlers
 
-use axum::{
-    extract::State,
-    Json,
-};
+use axum::{extract::State, Json};
 
 use crate::{
     error::{ApiError, ApiResult},

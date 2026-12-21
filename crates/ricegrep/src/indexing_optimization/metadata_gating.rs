@@ -99,9 +99,7 @@ impl FileIndexEntry {
         let mtime = modified
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(|e| {
-                MetadataGatingError::Io(std::io::Error::other(
-                    format!("time error: {}", e),
-                ))
+                MetadataGatingError::Io(std::io::Error::other(format!("time error: {}", e)))
             })?
             .as_secs();
 
@@ -122,9 +120,7 @@ impl FileIndexEntry {
         let current_mtime = modified
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_err(|e| {
-                MetadataGatingError::Io(std::io::Error::other(
-                    format!("time error: {}", e),
-                ))
+                MetadataGatingError::Io(std::io::Error::other(format!("time error: {}", e)))
             })?
             .as_secs();
 
@@ -143,9 +139,7 @@ impl FileIndexEntry {
                 let current_mtime = modified
                     .duration_since(SystemTime::UNIX_EPOCH)
                     .map_err(|e| {
-                        MetadataGatingError::Io(std::io::Error::other(
-                            format!("time error: {}", e),
-                        ))
+                        MetadataGatingError::Io(std::io::Error::other(format!("time error: {}", e)))
                     })?
                     .as_secs();
 

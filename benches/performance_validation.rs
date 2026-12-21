@@ -393,7 +393,7 @@ fn benchmark_concurrent_sessions(c: &mut Criterion) {
                         // Simulate session operations
                         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                         // Simulate some work
-                        
+
                         (0..1000).map(|i| i * session_id).sum::<i32>()
                     });
                     tasks.push(task);

@@ -410,8 +410,6 @@ impl Default for TextAreaWidget {
 impl TextAreaWidget {
     /// Handle keyboard input (crossterm KeyEvent)
     pub fn handle_key(&mut self, key: crossterm::event::KeyEvent) {
-        
-
         // Convert crossterm KeyEvent to tui_textarea::Input
         let input = key_event_to_input(key);
         self.textarea.input(input);

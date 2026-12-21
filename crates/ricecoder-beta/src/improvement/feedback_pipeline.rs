@@ -129,11 +129,7 @@ impl FeedbackPipeline {
 
     /// Get feedback insights
     pub async fn get_insights(&self) -> Result<FeedbackInsights, ContinuousImprovementError> {
-        let satisfaction_score = self
-            .analytics
-            .lock()
-            .await
-            .calculate_satisfaction_score();
+        let satisfaction_score = self.analytics.lock().await.calculate_satisfaction_score();
 
         // Get top pain points (simplified - would analyze feedback content)
         let top_pain_points = vec![

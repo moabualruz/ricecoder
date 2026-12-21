@@ -503,20 +503,15 @@ mod tests {
     fn test_are_technologies_incompatible() {
         let detector = ConflictDetector::new();
 
-        assert!(detector.are_technologies_incompatible(
-            &["React".to_string()],
-            &["Angular".to_string()]
-        ));
+        assert!(detector
+            .are_technologies_incompatible(&["React".to_string()], &["Angular".to_string()]));
 
-        assert!(detector.are_technologies_incompatible(
-            &["Webpack".to_string()],
-            &["Vite".to_string()]
-        ));
+        assert!(
+            detector.are_technologies_incompatible(&["Webpack".to_string()], &["Vite".to_string()])
+        );
 
-        assert!(!detector.are_technologies_incompatible(
-            &["React".to_string()],
-            &["Node.js".to_string()]
-        ));
+        assert!(!detector
+            .are_technologies_incompatible(&["React".to_string()], &["Node.js".to_string()]));
     }
 
     #[test]

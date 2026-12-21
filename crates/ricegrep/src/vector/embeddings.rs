@@ -14,8 +14,7 @@ use serde::Deserialize;
 use crate::{chunking::Chunk, vector::observability::VectorTelemetry};
 
 /// Supported embedding model types.
-#[derive(Debug, Clone, Deserialize, Eq, PartialEq, Hash)]
-#[derive(Default)]
+#[derive(Debug, Clone, Deserialize, Eq, PartialEq, Hash, Default)]
 pub enum EmbeddingModelKind {
     /// all-MiniLM-L6-v2: Fast, general-purpose (384 dimensions)
     #[default]
@@ -49,7 +48,6 @@ impl EmbeddingModelKind {
         }
     }
 }
-
 
 /// Configuration for the embedding system.
 #[derive(Debug, Clone, Deserialize)]

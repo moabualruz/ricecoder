@@ -2,7 +2,6 @@
 
 use std::io::{self, Write};
 
-
 use super::Command;
 use crate::{
     error::{CliError, CliResult},

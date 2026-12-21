@@ -18,9 +18,7 @@ use ricecoder_providers::provider::Provider;
 
 use super::context::ChatContext;
 use super::error::{ChatError, Result};
-use super::types::{
-    ChatMessage, ContentBlock, Role, StopReason, ToolApprovalInfo, Usage,
-};
+use super::types::{ChatMessage, ContentBlock, Role, StopReason, ToolApprovalInfo, Usage};
 use crate::tool_registry::ToolRegistry;
 
 /// Type alias for approval callback function

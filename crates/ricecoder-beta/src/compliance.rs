@@ -1,6 +1,5 @@
 //! Compliance validation for enterprise beta testing
 
-
 use serde::{Deserialize, Serialize};
 
 use crate::analytics::EnterpriseValidationAnalytics;

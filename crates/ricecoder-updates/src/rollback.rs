@@ -303,7 +303,7 @@ impl RollbackManager {
         let second: u32 = timestamp_str[13..15].parse().ok()?;
 
         Utc.with_ymd_and_hms(year, month, day, hour, minute, second)
-                .single()
+            .single()
     }
 
     /// Copy installation to backup

@@ -28,10 +28,10 @@ mod tests {
         AgentOutput {
             findings,
             metadata: AgentMetadata {
-            agent_id: agent_id.to_string(),
-            execution_time_ms: 100,
-            tokens_used: 50,
-        },
+                agent_id: agent_id.to_string(),
+                execution_time_ms: 100,
+                tokens_used: 50,
+            },
             ..Default::default()
         }
     }

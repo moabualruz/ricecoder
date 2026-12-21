@@ -547,7 +547,6 @@ impl BinaryUpdater {
 
 #[cfg(test)]
 mod tests {
-    
 
     use tempfile::TempDir;
 

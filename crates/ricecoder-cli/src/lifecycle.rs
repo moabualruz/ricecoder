@@ -237,10 +237,7 @@ impl LifecycleManager {
     /// Update component state
     fn update_component_state(&self, name: &str, state: LifecycleState) {
         let mut components = self.components.write().unwrap();
-        if let Some(info) = components
-            .iter_mut()
-            .find(|info| info.name == name)
-        {
+        if let Some(info) = components.iter_mut().find(|info| info.name == name) {
             info.state = state;
         }
     }

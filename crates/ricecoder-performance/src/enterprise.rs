@@ -5,9 +5,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    monitor::PerformanceMetrics, validation::ValidationResult,
-};
+use crate::{monitor::PerformanceMetrics, validation::ValidationResult};
 
 /// Enterprise performance monitor with alerting capabilities
 pub struct EnterpriseMonitor {

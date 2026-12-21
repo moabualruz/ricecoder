@@ -9,9 +9,7 @@ use crate::{
     metadata::{ChunkMetadataView, MetadataStore},
     nlq::{IntentClassifier, QueryEnricher, QueryFilter, QueryParser},
     vector::{
-        fallback::FallbackHit,
-        qdrant::SearchFilters as VectorFilters,
-        search::HybridQueryEngine,
+        fallback::FallbackHit, qdrant::SearchFilters as VectorFilters, search::HybridQueryEngine,
     },
 };
 

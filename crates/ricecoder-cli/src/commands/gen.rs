@@ -6,7 +6,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-
 use super::Command;
 use crate::{
     error::{CliError, CliResult},

@@ -80,7 +80,9 @@ impl std::str::FromStr for Domain {
             "api" => Ok(Domain::Api),
             "testing" => Ok(Domain::Testing),
             "documentation" => Ok(Domain::Documentation),
-            _ => Err(crate::error::DomainAgentError::DomainNotFound(s.to_string())),
+            _ => Err(crate::error::DomainAgentError::DomainNotFound(
+                s.to_string(),
+            )),
         }
     }
 }

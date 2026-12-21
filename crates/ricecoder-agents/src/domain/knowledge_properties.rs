@@ -159,12 +159,14 @@ mod tests {
             // All technologies should be web-related
             for tech in &practice.technologies {
                 assert!(
-                    ["React",
+                    [
+                        "React",
                         "Vue",
                         "Angular",
                         "CSS",
                         "Tailwind CSS",
-                        "styled-components"]
+                        "styled-components"
+                    ]
                     .contains(&tech.as_str()),
                     "Technology {} is not web-related",
                     tech
@@ -179,14 +181,16 @@ mod tests {
             assert_eq!(rec.domain, "web");
             // All technologies should be web-related
             assert!(
-                ["React",
+                [
+                    "React",
                     "Vue",
                     "Angular",
                     "Vite",
                     "Webpack",
                     "Jest",
                     "Vitest",
-                    "Playwright"]
+                    "Playwright"
+                ]
                 .contains(&rec.technology.as_str()),
                 "Technology {} is not web-related",
                 rec.technology
@@ -330,14 +334,16 @@ mod tests {
             assert_eq!(rec.domain, "backend");
             // All technologies should be backend-related
             assert!(
-                ["REST",
+                [
+                    "REST",
                     "GraphQL",
                     "gRPC",
                     "PostgreSQL",
                     "MongoDB",
                     "Redis",
                     "OAuth 2.0",
-                    "JWT"]
+                    "JWT"
+                ]
                 .contains(&rec.technology.as_str()),
                 "Technology {} is not backend-related",
                 rec.technology
@@ -496,7 +502,8 @@ mod tests {
             assert_eq!(rec.domain, "devops");
             // All technologies should be DevOps-related
             assert!(
-                ["GitHub Actions",
+                [
+                    "GitHub Actions",
                     "GitLab CI",
                     "Jenkins",
                     "Terraform",
@@ -505,7 +512,8 @@ mod tests {
                     "Docker",
                     "Kubernetes",
                     "Prometheus",
-                    "Grafana"]
+                    "Grafana"
+                ]
                 .contains(&rec.technology.as_str()),
                 "Technology {} is not DevOps-related",
                 rec.technology

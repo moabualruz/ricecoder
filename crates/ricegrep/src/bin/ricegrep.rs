@@ -7,16 +7,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, ExitCode, Stdio};
 use std::time::{Duration, Instant};
 
-
 use anyhow::{Context, Result};
 use clap::parser::ValueSource;
 use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser, Subcommand};
 use ignore::WalkBuilder;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use ricegrep::admin::AdminToolset;
-use ricegrep::api::models::{
-    SearchFilters, SearchRequest, SearchResponse, SearchResult,
-};
+use ricegrep::api::models::{SearchFilters, SearchRequest, SearchResponse, SearchResult};
 use ricegrep::chunking::{ChunkMetadata, LanguageDetector, LanguageKind};
 use ricegrep::lexical::{
     Bm25IndexHandle, LexicalHit, LexicalSearcher, SearchFilters as LexicalFilters,

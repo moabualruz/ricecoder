@@ -134,7 +134,8 @@ impl Evaluator {
             test_dir
                 .file_name()
                 .unwrap_or_default()
-                .to_string_lossy().as_ref(),
+                .to_string_lossy()
+                .as_ref(),
         )
     }
 }

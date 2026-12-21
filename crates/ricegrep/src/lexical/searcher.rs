@@ -7,10 +7,7 @@ use std::{
 use tantivy::{
     collector::TopDocs,
     query::QueryParser,
-    schema::{
-        document::TantivyDocument,
-        Value,
-    },
+    schema::{document::TantivyDocument, Value},
     Term,
 };
 use tracing::{info, warn};

@@ -2,7 +2,6 @@
 
 use std::path::PathBuf;
 
-
 use crate::{
     commands::Command,
     error::{CliError, CliResult},

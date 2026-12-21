@@ -19,9 +19,9 @@ use ricecoder_mcp::{
     MCPToolExecutor, ServerManager, ServerState, ToolExecutionContext, ToolExecutor,
 };
 use ricecoder_providers::{
-    AnthropicProvider, ChatRequest, Message as ProviderMessage,
-    OllamaProvider, OpenAiProvider, Provider, ProviderManager, ProviderRegistry,
-    TokenUsage as ProviderTokenUsage, WordStream, ZenProvider,
+    AnthropicProvider, ChatRequest, Message as ProviderMessage, OllamaProvider, OpenAiProvider,
+    Provider, ProviderManager, ProviderRegistry, TokenUsage as ProviderTokenUsage, WordStream,
+    ZenProvider,
 };
 use ricecoder_sessions::{
     Message, MessageRole, Session, SessionContext, SessionManager, SessionMode, SessionStatus,

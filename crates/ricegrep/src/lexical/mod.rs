@@ -1,6 +1,5 @@
 //! BM25 lexical index implementation built on Tantivy.
 
-
 pub use self::{
     errors::{LexicalError, LexicalResult},
     indexer::{Bm25IndexBuilder, Bm25IndexHandle, Bm25IndexWriter},

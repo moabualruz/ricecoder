@@ -1,6 +1,5 @@
 // Review code
 
-
 use super::Command;
 use crate::error::CliResult;
 

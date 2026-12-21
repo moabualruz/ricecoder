@@ -3,10 +3,7 @@
 //! This module provides automatic project type detection, configuration loading,
 //! and integration initialization when RiceCoder starts in a project directory.
 
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-};
+use std::{collections::HashMap, path::PathBuf};
 
 // Project analysis moved to ricecoder-research crate
 // use ricecoder_research::{ProjectAnalyzer, ProjectType, Language};
@@ -112,9 +109,14 @@ impl ProjectBootstrap {
         // Check for common project files
         if self.working_directory.join("Cargo.toml").exists() {
             Ok(ProjectType::Library) // Could be Application, but Library is safer default
-        } else if ["package.json", "requirements.txt", "pyproject.toml", "go.mod"]
-            .iter()
-            .any(|marker| self.working_directory.join(marker).exists())
+        } else if [
+            "package.json",
+            "requirements.txt",
+            "pyproject.toml",
+            "go.mod",
+        ]
+        .iter()
+        .any(|marker| self.working_directory.join(marker).exists())
         {
             Ok(ProjectType::Application)
         } else {

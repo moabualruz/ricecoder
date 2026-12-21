@@ -1,6 +1,5 @@
 //! Benchmark results and statistics
 
-
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
