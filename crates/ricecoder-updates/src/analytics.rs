@@ -220,7 +220,7 @@ impl AnalyticsCollector {
     /// Get installation ID file path
     fn installation_id_path() -> std::path::PathBuf {
         dirs::data_dir()
-            .unwrap_or_else(|| std::env::temp_dir())
+            .unwrap_or_else(std::env::temp_dir)
             .join("ricecoder")
             .join("installation.id")
     }

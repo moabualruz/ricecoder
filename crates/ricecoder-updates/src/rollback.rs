@@ -8,11 +8,10 @@ use std::{
 use chrono::{DateTime, Duration, TimeZone, Utc};
 use tokio::fs;
 use tracing::{error, info, warn};
-use uuid::Uuid;
 
 use crate::{
     error::{Result, UpdateError},
-    models::{ReleaseChannel, RollbackInfo, UpdateOperation, UpdateStatus},
+    models::{ReleaseChannel, RollbackInfo},
 };
 
 /// Rollback manager for version management
@@ -131,7 +130,7 @@ impl RollbackManager {
         }
 
         // Sort by creation time (newest first)
-        backups.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        backups.sort_by_key(|backup| std::cmp::Reverse(backup.created_at));
 
         Ok(backups)
     }
@@ -277,7 +276,7 @@ impl RollbackManager {
         let version = semver::Version::parse(version_str).ok()?;
         let created_at = self.parse_timestamp(timestamp_str)?;
 
-        let metadata = fs::metadata(path).await.ok()?;
+        let _metadata = fs::metadata(path).await.ok()?;
         let size_bytes = self.calculate_directory_size(path).await.ok()?;
 
         Some(BackupInfo {
@@ -303,11 +302,8 @@ impl RollbackManager {
         let minute: u32 = timestamp_str[11..13].parse().ok()?;
         let second: u32 = timestamp_str[13..15].parse().ok()?;
 
-        Some(
-            Utc.with_ymd_and_hms(year, month, day, hour, minute, second)
-                .single()?
-                .into(),
-        )
+        Utc.with_ymd_and_hms(year, month, day, hour, minute, second)
+                .single()
     }
 
     /// Copy installation to backup
@@ -541,6 +537,11 @@ impl StagedReleaseManager {
             staging_dir,
             release_channels,
         }
+    }
+
+    /// Release channels this manager knows, keyed by name
+    pub fn release_channels(&self) -> &HashMap<String, ReleaseChannel> {
+        &self.release_channels
     }
 
     /// Stage a release for gradual rollout
