@@ -116,7 +116,7 @@ impl Locale {
 
         let ellipsis = "…";
         let ellipsis_len = 1; // ellipsis is 1 character
-        let keep_start = (max_length.saturating_sub(ellipsis_len) + 1) / 2;
+        let keep_start = max_length.saturating_sub(ellipsis_len).div_ceil(2);
         let keep_end = (max_length.saturating_sub(ellipsis_len)) / 2;
 
         let chars: Vec<char> = s.chars().collect();

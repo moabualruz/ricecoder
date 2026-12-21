@@ -4,7 +4,6 @@
 
 use ricegrep::indexing_optimization::{DebounceBuffer, FileChangeEvent, FileChangeKind};
 use std::path::PathBuf;
-use std::time::Duration;
 
 /// Tracks file changes for deduplication and batching
 #[derive(Debug)]
@@ -17,13 +16,6 @@ impl ChangeTracker {
     pub fn new() -> Self {
         Self {
             debounce_buffer: DebounceBuffer::new(),
-        }
-    }
-
-    /// Create with custom debounce window duration
-    pub fn with_duration(duration: Duration) -> Self {
-        Self {
-            debounce_buffer: DebounceBuffer::with_duration(duration),
         }
     }
 
@@ -59,16 +51,6 @@ impl ChangeTracker {
     /// Get count of tracked changes
     pub fn change_count(&self) -> usize {
         self.debounce_buffer.event_count()
-    }
-
-    /// Get remaining time until debounce window expires
-    pub fn remaining(&self) -> Option<Duration> {
-        self.debounce_buffer.remaining()
-    }
-
-    /// Get current debouncing statistics
-    pub fn stats(&self) -> ricegrep::indexing_optimization::DebouncingStats {
-        self.debounce_buffer.stats()
     }
 }
 

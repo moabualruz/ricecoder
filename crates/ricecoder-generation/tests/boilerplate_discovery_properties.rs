@@ -107,13 +107,13 @@ scripts: []
     assert_eq!(bp1, bp2, "Discovery should return same boilerplates");
 }
 
-/// Property 5: Boilerplate Discovery Precedence (Project Scope Priority)
-///
-/// *For any* boilerplate that exists in both project and global scopes with the same ID,
-/// the project-scoped version SHALL be returned (project scope takes precedence).
-///
-/// **Feature: ricecoder-templates, Property 5: Boilerplate Discovery Precedence**
-/// **Validates: Requirements 4.1, 4.2, 4.3**
+// Property 5: Boilerplate Discovery Precedence (Project Scope Priority)
+//
+// *For any* boilerplate that exists in both project and global scopes with the same ID,
+// the project-scoped version SHALL be returned (project scope takes precedence).
+//
+// **Feature: ricecoder-templates, Property 5: Boilerplate Discovery Precedence**
+// **Validates: Requirements 4.1, 4.2, 4.3**
 proptest! {
     #[test]
     fn prop_boilerplate_discovery_project_precedence(

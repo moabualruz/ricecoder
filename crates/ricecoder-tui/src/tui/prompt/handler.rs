@@ -14,9 +14,9 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::clipboard::{Clipboard, PasteConfig, PastedContent};
-use super::commands::{CommandContext, CommandResult, PromptCommandId};
+use super::commands::CommandContext;
 use super::editor::{EditorConfig, EditorResult, ExternalEditor};
-use super::extmarks::{Extmark, ExtmarkManager, ExtmarkStyle};
+use super::extmarks::{ExtmarkManager, ExtmarkStyle};
 use super::input::PromptInput;
 use super::parts::{
     AgentPart, AgentSource, FilePart, FileSource, PromptPart, TextPart, TextSource,
@@ -227,15 +227,14 @@ impl<'a> PromptHandler<'a> {
         }
 
         // Shell mode exit
-        if self.state.mode == PromptMode::Shell {
-            if key.code == KeyCode::Esc
-                || (key.code == KeyCode::Backspace && self.input.cursor().offset == 0)
-            {
-                self.state.mode = PromptMode::Normal;
-                self.pending_events
-                    .push(PromptEvent::ModeChanged(PromptMode::Normal));
-                return true;
-            }
+        if self.state.mode == PromptMode::Shell
+            && (key.code == KeyCode::Esc
+                || (key.code == KeyCode::Backspace && self.input.cursor().offset == 0))
+        {
+            self.state.mode = PromptMode::Normal;
+            self.pending_events
+                .push(PromptEvent::ModeChanged(PromptMode::Normal));
+            return true;
         }
 
         // Submit
@@ -251,19 +250,19 @@ impl<'a> PromptHandler<'a> {
         }
 
         // Clear
-        if KeybindConfig::matches(&self.keybind_config.clear, &key) {
-            if !self.state.prompt.input.is_empty() {
-                self.clear();
-                return true;
-            }
+        if KeybindConfig::matches(&self.keybind_config.clear, &key)
+            && !self.state.prompt.input.is_empty()
+        {
+            self.clear();
+            return true;
         }
 
         // Exit
-        if KeybindConfig::matches(&self.keybind_config.exit, &key) {
-            if self.state.prompt.input.is_empty() {
-                self.pending_events.push(PromptEvent::Exit);
-                return true;
-            }
+        if KeybindConfig::matches(&self.keybind_config.exit, &key)
+            && self.state.prompt.input.is_empty()
+        {
+            self.pending_events.push(PromptEvent::Exit);
+            return true;
         }
 
         // Interrupt
@@ -275,11 +274,11 @@ impl<'a> PromptHandler<'a> {
         }
 
         // History navigation
-        if KeybindConfig::matches(&self.keybind_config.history_prev, &key) {
-            if self.input.cursor().offset == 0 {
-                // Signal to navigate history - actual history handled externally
-                return false; // Let parent handle
-            }
+        if KeybindConfig::matches(&self.keybind_config.history_prev, &key)
+            && self.input.cursor().offset == 0
+        {
+            // Signal to navigate history - actual history handled externally
+            return false; // Let parent handle
         }
         if KeybindConfig::matches(&self.keybind_config.history_next, &key) {
             let text_len = self.input.plain_text().len();
@@ -568,7 +567,7 @@ impl<'a> PromptHandler<'a> {
         self.state.prompt.input = self.input.plain_text();
 
         // Sync extmarks with parts
-        self.extmarks.sync_with_parts(|extmark_id, start, end| {
+        self.extmarks.sync_with_parts(|extmark_id, _start, _end| {
             if let Some(part_index) = self.state.get_part_for_extmark(extmark_id) {
                 if let Some(part) = self.state.prompt.parts.get_mut(part_index) {
                     part.shift_source(0); // Update would require more complex logic

@@ -2,7 +2,7 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration as StdDuration};
 
-use chrono::{DateTime, TimeDelta, Utc};
+use chrono::{DateTime, Utc};
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
 use parking_lot::RwLock;
@@ -91,7 +91,7 @@ impl PerformanceMonitor {
     pub fn record_metric(&self, metric: PerformanceMetric) {
         PERFORMANCE_METRICS
             .entry(metric.name.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(metric);
     }
 
@@ -172,7 +172,7 @@ impl PerformanceMonitor {
         };
         PERFORMANCE_METRICS
             .entry(response_time.name.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(response_time);
 
         // Memory usage
@@ -186,7 +186,7 @@ impl PerformanceMonitor {
             };
             PERFORMANCE_METRICS
                 .entry(memory_metric.name.clone())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(memory_metric);
         }
 
@@ -201,7 +201,7 @@ impl PerformanceMonitor {
             };
             PERFORMANCE_METRICS
                 .entry(cpu_metric.name.clone())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(cpu_metric);
         }
 
@@ -368,7 +368,12 @@ impl PerformanceMonitor {
         let z_score = (stats.p95 - stats.mean) / stats.std_dev;
         // Convert z-score to confidence (simplified)
         let confidence = 1.0 - (-z_score.abs() / 3.0).exp();
-        (confidence * 100.0).min(99.9).max(50.0)
+        // A zero std_dev yields NaN; the old min(99.9).max(50.0) chain mapped it to 99.9, so keep that
+        if confidence.is_nan() {
+            99.9
+        } else {
+            (confidence * 100.0).clamp(50.0, 99.9)
+        }
     }
 }
 
@@ -444,7 +449,7 @@ impl AnomalyDetector {
                 expected_value: mean,
                 actual_value: current_value,
                 deviation,
-                confidence: confidence.min(99.9).max(50.0),
+                confidence: confidence.clamp(50.0, 99.9),
                 timestamp: chrono::Utc::now(),
                 labels: {
                     let mut labels = HashMap::new();
@@ -476,7 +481,7 @@ impl AnomalyDetector {
             })
             .collect();
 
-        anomalies.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        anomalies.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
         anomalies
     }
 }
@@ -535,8 +540,14 @@ impl PerformanceProfiler {
             }
         }
 
-        bottlenecks.sort_by(|a, b| b.avg_duration_ms.cmp(&a.avg_duration_ms));
+        bottlenecks.sort_by_key(|a| std::cmp::Reverse(a.avg_duration_ms));
         bottlenecks
+    }
+}
+
+impl Default for PerformanceProfiler {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -559,10 +570,7 @@ impl Drop for TraceHandle {
         };
 
         let mut traces = self.profiler.write();
-        traces
-            .entry(self.name.clone())
-            .or_insert_with(Vec::new)
-            .push(event);
+        traces.entry(self.name.clone()).or_default().push(event);
     }
 }
 

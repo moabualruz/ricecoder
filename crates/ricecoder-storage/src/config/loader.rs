@@ -165,7 +165,7 @@ impl ConfigLoader {
             .map_err(|e| StorageError::Internal(format!("Invalid regex pattern: {}", e)))?;
 
         // Substitute in API keys
-        for (_, value) in config.providers.api_keys.iter_mut() {
+        for value in config.providers.api_keys.values_mut() {
             if re.is_match(value) {
                 let substituted = re
                     .replace_all(value, |caps: &regex::Captures| {
@@ -178,7 +178,7 @@ impl ConfigLoader {
         }
 
         // Substitute in endpoints
-        for (_, value) in config.providers.endpoints.iter_mut() {
+        for value in config.providers.endpoints.values_mut() {
             if re.is_match(value) {
                 let substituted = re
                     .replace_all(value, |caps: &regex::Captures| {
@@ -191,7 +191,7 @@ impl ConfigLoader {
         }
 
         // Substitute in custom settings
-        for (_, value) in config.custom.iter_mut() {
+        for value in config.custom.values_mut() {
             if let serde_json::Value::String(s) = value {
                 if re.is_match(s) {
                     let substituted = re

@@ -76,6 +76,12 @@ impl ReportGenerator {
     }
 }
 
+impl Default for ReportGenerator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Performance report
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PerformanceReport {
@@ -130,6 +136,12 @@ impl ReportScheduler {
     /// Cancel a scheduled report
     pub fn cancel_report(&mut self, id: &str) {
         self.scheduled_reports.remove(id);
+    }
+}
+
+impl Default for ReportScheduler {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

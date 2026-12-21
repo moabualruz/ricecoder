@@ -7,25 +7,13 @@ use ricecoder_monitoring::types::ComplianceStatus;
 use serde::{Deserialize, Serialize};
 
 /// Configuration for the continuous improvement pipeline
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ContinuousImprovementConfig {
     pub feedback_config: FeedbackPipelineConfig,
     pub analytics_config: AnalyticsPipelineConfig,
     pub issue_detection_config: IssueDetectionPipelineConfig,
     pub security_config: SecurityMonitoringConfig,
     pub roadmap_config: RoadmapPlanningConfig,
-}
-
-impl Default for ContinuousImprovementConfig {
-    fn default() -> Self {
-        Self {
-            feedback_config: FeedbackPipelineConfig::default(),
-            analytics_config: AnalyticsPipelineConfig::default(),
-            issue_detection_config: IssueDetectionPipelineConfig::default(),
-            security_config: SecurityMonitoringConfig::default(),
-            roadmap_config: RoadmapPlanningConfig::default(),
-        }
-    }
 }
 
 /// Feedback pipeline configuration

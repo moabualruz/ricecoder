@@ -27,7 +27,7 @@ fn property_2_configuration_consistency() {
         enable_logging in any::<bool>(),
     )| {
         // Create a configuration with specific settings
-        let config = WorkspaceConfig {
+        let _config = WorkspaceConfig {
             rules: vec![],
             settings: json!({
                 "max_parallel_operations": max_parallel,
@@ -295,8 +295,8 @@ fn property_3_validation_deterministic() {
 #[test]
 fn property_configuration_validation_rejects_invalid() {
     proptest!(|(
-        invalid_parallel in 0u32 | 33u32..1000,
-        invalid_timeout in 0u32 | 300001u32..1000000,
+        invalid_parallel in 33u32..1000,
+        _invalid_timeout in 300001u32..1000000,
     )| {
         let manager = ConfigManager::new(PathBuf::from("/workspace"));
 

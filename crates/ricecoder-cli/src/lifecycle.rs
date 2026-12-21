@@ -5,7 +5,6 @@
 
 use std::sync::{Arc, OnceLock, RwLock};
 
-use ricecoder_di::DIContainer;
 use tracing::{debug, info, warn};
 
 /// Component lifecycle states
@@ -53,7 +52,8 @@ pub trait LifecycleComponent: Send + Sync {
 /// Component registration info
 #[derive(Clone)]
 struct ComponentInfo {
-    component: Arc<RwLock<dyn LifecycleComponent>>,
+    name: &'static str,
+    component: Arc<tokio::sync::RwLock<dyn LifecycleComponent>>,
     state: LifecycleState,
     dependencies: Vec<String>,
 }
@@ -81,7 +81,8 @@ impl LifecycleManager {
         C: LifecycleComponent + 'static,
     {
         let info = ComponentInfo {
-            component: Arc::new(RwLock::new(component)),
+            name: component.name(),
+            component: Arc::new(tokio::sync::RwLock::new(component)),
             state: LifecycleState::Uninitialized,
             dependencies,
         };
@@ -89,10 +90,7 @@ impl LifecycleManager {
         let mut components = self.components.write().unwrap();
         components.push(info.clone());
 
-        info!(
-            "Registered component: {}",
-            info.component.read().unwrap().name()
-        );
+        info!("Registered component: {}", info.name);
         Ok(())
     }
 
@@ -103,23 +101,21 @@ impl LifecycleManager {
         // Sort components by dependencies (simple topological sort)
         self.sort_by_dependencies()?;
 
-        let components_guard = self.components.read().unwrap();
-        let components: Vec<_> = components_guard
+        let components: Vec<_> = self
+            .components
+            .read()
+            .unwrap()
             .iter()
-            .map(|info| info.component.clone())
+            .map(|info| (info.name, info.component.clone()))
             .collect();
-        drop(components_guard);
 
-        for comp_arc in components.into_iter() {
-            let name = comp_arc.read().unwrap().name();
-
+        for (name, comp_arc) in components.into_iter() {
             debug!("Initializing component: {}", name);
 
-            // Update state before taking the write lock: the state update reads
-            // every component, which would deadlock against our own write guard
+            // Update state before taking the component write lock
             self.update_component_state(name, LifecycleState::Initializing);
 
-            let mut component = comp_arc.write().unwrap();
+            let mut component = comp_arc.write().await;
             match component.initialize().await {
                 Ok(()) => {
                     debug!("Component initialized successfully: {}", name);
@@ -143,15 +139,15 @@ impl LifecycleManager {
     pub async fn start_all(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         info!("Starting all components...");
 
-        let components = self.components.read().unwrap();
+        let components: Vec<_> = self.components.read().unwrap().iter().cloned().collect();
 
         for info in components.iter() {
             if info.state != LifecycleState::Ready {
                 continue;
             }
 
-            let mut component = info.component.write().unwrap();
-            let name = component.name();
+            let mut component = info.component.write().await;
+            let name = info.name;
 
             debug!("Starting component: {}", name);
 
@@ -174,17 +170,17 @@ impl LifecycleManager {
     pub async fn stop_all(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         info!("Stopping all components...");
 
-        let components_guard = self.components.read().unwrap();
-        let components: Vec<_> = components_guard
+        let components: Vec<_> = self
+            .components
+            .read()
+            .unwrap()
             .iter()
-            .map(|info| info.component.clone())
+            .map(|info| (info.name, info.component.clone()))
             .collect();
-        drop(components_guard);
 
         // Stop in reverse order
-        for comp_arc in components.into_iter().rev() {
-            let mut component = comp_arc.write().unwrap();
-            let name = component.name();
+        for (name, comp_arc) in components.into_iter().rev() {
+            let mut component = comp_arc.write().await;
             info!("Stopping component: {}", name);
             if let Err(e) = component.stop().await {
                 warn!("Component stop failed: {} - {}", name, e);
@@ -199,9 +195,7 @@ impl LifecycleManager {
     pub async fn health_check_all(
         &self,
     ) -> Vec<(String, Result<(), Box<dyn std::error::Error + Send + Sync>>)> {
-        let components_guard = self.components.read().unwrap();
-        let infos: Vec<_> = components_guard.iter().cloned().collect();
-        drop(components_guard);
+        let infos: Vec<_> = self.components.read().unwrap().iter().cloned().collect();
         let mut results = Vec::new();
 
         for info in infos.into_iter() {
@@ -209,8 +203,8 @@ impl LifecycleManager {
                 continue;
             }
 
-            let component = info.component.read().unwrap();
-            let name = component.name().to_string();
+            let component = info.component.read().await;
+            let name = info.name.to_string();
 
             let result = component.health_check().await;
             results.push((name, result));
@@ -224,7 +218,7 @@ impl LifecycleManager {
         let components = self.components.read().unwrap();
         components
             .iter()
-            .find(|info| info.component.read().unwrap().name() == name)
+            .find(|info| info.name == name)
             .map(|info| info.state)
     }
 
@@ -234,7 +228,7 @@ impl LifecycleManager {
         components
             .iter()
             .map(|info| {
-                let name = info.component.read().unwrap().name().to_string();
+                let name = info.name.to_string();
                 (name, info.state)
             })
             .collect()
@@ -243,10 +237,7 @@ impl LifecycleManager {
     /// Update component state
     fn update_component_state(&self, name: &str, state: LifecycleState) {
         let mut components = self.components.write().unwrap();
-        if let Some(info) = components
-            .iter_mut()
-            .find(|info| info.component.read().unwrap().name() == name)
-        {
+        if let Some(info) = components.iter_mut().find(|info| info.name == name) {
             info.state = state;
         }
     }

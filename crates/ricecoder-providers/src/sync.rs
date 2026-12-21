@@ -323,11 +323,13 @@ struct CommunityDatabaseResponse {
     /// Provider configurations
     configurations: Vec<CommunityProviderConfig>,
     /// Database metadata
+    #[allow(dead_code)] // wire-format field: parsed for strictness, not read
     metadata: Option<CommunityDatabaseMetadata>,
 }
 
 /// Community database metadata
 #[derive(Debug, Deserialize)]
+#[allow(dead_code)] // wire-format struct: parsed for strictness, not read
 struct CommunityDatabaseMetadata {
     /// Database version
     version: String,

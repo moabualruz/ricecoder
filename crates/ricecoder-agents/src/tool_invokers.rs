@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use serde_json::json;
 use tokio::sync::RwLock;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, info};
 
 use crate::tool_registry::{ToolInvoker, ToolMetadata};
 
@@ -1212,6 +1212,12 @@ impl ToolInvoker for GrepToolInvoker {
 /// including MCP servers, external APIs, and custom implementations.
 pub struct ExtensibleToolInvoker {
     backend: Arc<RwLock<Option<Box<dyn ToolBackend + Send + Sync>>>>,
+}
+
+impl Default for ExtensibleToolInvoker {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ExtensibleToolInvoker {

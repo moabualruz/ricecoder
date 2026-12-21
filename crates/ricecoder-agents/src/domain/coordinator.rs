@@ -77,7 +77,7 @@ impl DomainCoordinator {
         }
 
         // Validate that all requested domains are known
-        let valid_domains = vec!["web", "backend", "devops"];
+        let valid_domains = ["web", "backend", "devops"];
         for domain in &request.domains {
             if !valid_domains.contains(&domain.as_str()) && !domain.starts_with("custom-") {
                 return Err(DomainError::coordination_error(format!(

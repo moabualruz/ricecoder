@@ -12,15 +12,10 @@
 //! - Audit logging integration
 //! - Enterprise security features
 
-use std::{
-    fmt::Debug,
-    io::{BufRead, BufReader, Write},
-    process::Stdio,
-    sync::Arc,
-};
+use std::{fmt::Debug, process::Stdio, sync::Arc};
 
 use async_trait::async_trait;
-use futures_util::{StreamExt, TryFutureExt};
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader as AsyncBufReader},
@@ -122,7 +117,7 @@ impl StdioTransport {
         let stdin = child.stdin.take();
         let stdout = child.stdout.take();
 
-        let stdout_reader = stdout.map(|s| AsyncBufReader::new(s));
+        let stdout_reader = stdout.map(AsyncBufReader::new);
 
         Ok(Self {
             child: std::sync::Mutex::new(Some(child)),
@@ -135,9 +130,9 @@ impl StdioTransport {
 #[async_trait]
 impl MCPTransport for StdioTransport {
     async fn send(&self, message: &MCPMessage) -> Result<()> {
-        let mut stdin = self.stdin.lock().unwrap().take();
+        let stdin = self.stdin.lock().unwrap().take();
         if let Some(mut stdin) = stdin {
-            let json = serde_json::to_string(message).map_err(|e| Error::SerializationError(e))?;
+            let json = serde_json::to_string(message).map_err(Error::SerializationError)?;
 
             // Add newline for message framing
             let framed_message = format!("{}\n", json);
@@ -162,7 +157,7 @@ impl MCPTransport for StdioTransport {
     }
 
     async fn receive(&self) -> Result<MCPMessage> {
-        let mut reader = self.stdout_reader.lock().unwrap().take();
+        let reader = self.stdout_reader.lock().unwrap().take();
         if let Some(mut reader) = reader {
             let mut line = String::new();
             let bytes_read = reader.read_line(&mut line).await.map_err(|e| {
@@ -175,7 +170,7 @@ impl MCPTransport for StdioTransport {
             }
 
             let message: MCPMessage =
-                serde_json::from_str(line.trim()).map_err(|e| Error::SerializationError(e))?;
+                serde_json::from_str(line.trim()).map_err(Error::SerializationError)?;
 
             debug!("Received MCP message via stdio: {:?}", message);
             *self.stdout_reader.lock().unwrap() = Some(reader);
@@ -189,7 +184,7 @@ impl MCPTransport for StdioTransport {
         let mut child_guard = self.child.lock().unwrap();
         child_guard
             .as_mut()
-            .map_or(false, |c| c.try_wait().unwrap_or(None).is_none())
+            .is_some_and(|c| c.try_wait().unwrap_or(None).is_none())
     }
 
     async fn close(&self) -> Result<()> {
@@ -332,7 +327,7 @@ impl MCPTransport for HTTPTransport {
                 if let Some(auth_config) = &self.auth_config {
                     if let HTTPAuthType::OAuth2 = auth_config.auth_type {
                         if let Some(oauth_manager) = &self.oauth_manager {
-                            if let (Some(token_id), Some(user_id)) = (
+                            if let (Some(token_id), Some(_user_id)) = (
                                 auth_config.credentials.get("token_id"),
                                 auth_config.credentials.get("user_id"),
                             ) {
@@ -415,7 +410,7 @@ impl MCPTransport for HTTPTransport {
         // Simple connectivity check
         match self
             .client
-            .get(&format!("{}/health", self.base_url))
+            .get(format!("{}/health", self.base_url))
             .send()
             .await
         {
@@ -521,7 +516,7 @@ impl SSETransport {
 
 #[async_trait]
 impl MCPTransport for SSETransport {
-    async fn send(&self, message: &MCPMessage) -> Result<()> {
+    async fn send(&self, _message: &MCPMessage) -> Result<()> {
         // SSE is typically receive-only, but we could implement sending via a separate HTTP endpoint
         Err(Error::ValidationError(
             "SSE transport does not support sending messages".to_string(),
@@ -529,12 +524,12 @@ impl MCPTransport for SSETransport {
     }
 
     async fn receive(&self) -> Result<MCPMessage> {
-        let mut receiver = self.event_receiver.lock().unwrap().take();
+        let receiver = self.event_receiver.lock().unwrap().take();
         if let Some(mut receiver) = receiver {
             match receiver.recv().await {
                 Some(data) => {
                     let message: MCPMessage =
-                        serde_json::from_str(&data).map_err(|e| Error::SerializationError(e))?;
+                        serde_json::from_str(&data).map_err(Error::SerializationError)?;
                     debug!("Received MCP message via SSE: {:?}", message);
                     *self.event_receiver.lock().unwrap() = Some(receiver);
                     Ok(message)
@@ -597,7 +592,7 @@ impl TransportFactory {
                     .sse_config
                     .as_ref()
                     .ok_or_else(|| Error::ConfigError("SSE config required".to_string()))?;
-                let mut transport = SSETransport::new(&sse_config.url);
+                let transport = SSETransport::new(&sse_config.url);
                 // Note: connect() should be called separately for SSE
                 Ok(Arc::new(transport))
             }

@@ -312,7 +312,7 @@ impl {{Name}} {
 
     // Step 2: Extract placeholders
     let placeholders = TemplateParser::extract_placeholders(template).unwrap();
-    assert!(placeholders.len() >= 1);
+    assert!(!placeholders.is_empty());
 
     // Step 3: Verify template structure
     assert!(!parsed.elements.is_empty());

@@ -1,9 +1,6 @@
 //! Continuous security monitoring and compliance validation pipeline
 
-use std::{
-    collections::HashMap,
-    sync::{Arc, Mutex},
-};
+use std::{collections::HashMap, sync::Arc};
 
 use ricecoder_monitoring::{
     compliance::{AuditLogger, ComplianceEngine},
@@ -13,7 +10,10 @@ use ricecoder_updates::{
     checker::UpdateChecker, error::UpdateError, models::UpdateCheckResult, policy::UpdatePolicy,
 };
 use semver::Version;
-use tokio::{sync::mpsc, time};
+use tokio::{
+    sync::{mpsc, Mutex},
+    time,
+};
 
 use super::types::*;
 
@@ -86,7 +86,7 @@ impl SecurityMonitoringPipeline {
 
         self.compliance_engine
             .lock()
-            .unwrap()
+            .await
             .start()
             .await
             .map_err(|e| ContinuousImprovementError::SecurityMonitoringError(e.to_string()))?;
@@ -151,7 +151,7 @@ impl SecurityMonitoringPipeline {
 
         self.compliance_engine
             .lock()
-            .unwrap()
+            .await
             .stop()
             .await
             .map_err(|e| ContinuousImprovementError::SecurityMonitoringError(e.to_string()))?;
@@ -161,7 +161,7 @@ impl SecurityMonitoringPipeline {
     }
 
     /// Log security event
-    pub fn log_security_event(
+    pub async fn log_security_event(
         &self,
         event_type: &str,
         user_id: Option<String>,
@@ -171,17 +171,13 @@ impl SecurityMonitoringPipeline {
     ) {
         self.audit_logger
             .lock()
-            .unwrap()
+            .await
             .log_event(event_type, user_id, resource, action, details);
     }
 
     /// Get security insights
     pub async fn get_insights(&self) -> Result<SecurityInsights, ContinuousImprovementError> {
-        let compliance_summary = self
-            .compliance_engine
-            .lock()
-            .unwrap()
-            .get_compliance_summary();
+        let compliance_summary = self.compliance_engine.lock().await.get_compliance_summary();
 
         // Get compliance status
         let compliance_status = compliance_summary.standards_status;
@@ -226,7 +222,7 @@ impl SecurityMonitoringPipeline {
         tracing::info!("Performing security monitoring");
 
         // Clean up old audit events
-        audit_logger.lock().unwrap().cleanup_old_events();
+        audit_logger.lock().await.cleanup_old_events();
 
         // Check for suspicious activities (simplified)
         let suspicious_activities = Self::detect_suspicious_activities();
@@ -238,7 +234,7 @@ impl SecurityMonitoringPipeline {
             );
 
             for activity in suspicious_activities {
-                audit_logger.lock().unwrap().log_event(
+                audit_logger.lock().await.log_event(
                     "suspicious_activity",
                     None,
                     "system",
@@ -272,7 +268,7 @@ impl SecurityMonitoringPipeline {
             // Generate compliance report (simplified - would run actual checks)
             let reports = compliance_engine
                 .lock()
-                .unwrap()
+                .await
                 .get_compliance_reports(Some(standard), Some(1));
 
             if let Some(report) = reports.first() {

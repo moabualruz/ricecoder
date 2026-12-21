@@ -26,7 +26,7 @@ fn arb_approver_name() -> impl Strategy<Value = String> {
 }
 
 fn arb_feedback() -> impl Strategy<Value = Option<String>> {
-    prop_oneof![Just(None), "[A-Za-z0-9 ]{1,50}".prop_map(|s| Some(s)),]
+    prop_oneof![Just(None), "[A-Za-z0-9 ]{1,50}".prop_map(Some),]
 }
 
 fn arb_spec_writing_session() -> impl Strategy<Value = SpecWritingSession> {
@@ -100,13 +100,11 @@ proptest! {
         mut session in arb_spec_writing_session(),
         approver in arb_approver_name(),
     ) {
-        let expected_phases = vec![
-            SpecPhase::Discovery,
+        let expected_phases = [SpecPhase::Discovery,
             SpecPhase::Requirements,
             SpecPhase::Design,
             SpecPhase::Tasks,
-            SpecPhase::Execution,
-        ];
+            SpecPhase::Execution];
 
         for (i, expected_phase) in expected_phases.iter().enumerate() {
             // Property 7.3: Current phase matches expected phase

@@ -6,8 +6,7 @@
 //! Provides the text input component for the prompt widget.
 
 use ratatui::style::{Color, Style};
-use std::collections::HashMap;
-use tui_textarea::{CursorMove, Input, Key, TextArea};
+use tui_textarea::{CursorMove, Input, TextArea};
 
 /// Text input actions matching OpenCode's TEXTAREA_ACTIONS
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -304,7 +303,7 @@ impl<'a> PromptInput<'a> {
     }
 
     /// Get the textarea widget
-    pub fn widget(&'a self) -> &TextArea<'a> {
+    pub fn widget(&'a self) -> &'a TextArea<'a> {
         &self.textarea
     }
 

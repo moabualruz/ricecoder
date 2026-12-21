@@ -324,9 +324,16 @@ impl ServiceRegistration {
     }
 }
 
-// Collect legacy ServiceRegistration for backward compatibility
+// Collect legacy ServiceRegistration for backward compatibility.
+// `#[allow]` is ignored on a macro invocation, so the collector lives in a
+// module that carries the allow: registering the deprecated type itself has
+// no non-deprecated spelling.
 #[allow(deprecated)]
-inventory::collect!(ServiceRegistration);
+mod legacy_registration_collector {
+    use super::ServiceRegistration;
+
+    inventory::collect!(ServiceRegistration);
+}
 
 /// Legacy: Register all discovered services (deprecated)
 #[deprecated(since = "0.2.0", note = "Use collect_all_services instead")]

@@ -18,7 +18,7 @@ async fn prop_permission_changes_audited() {
         .await
         .expect("Failed to get initial audit log");
 
-    let initial_count = initial_log.len();
+    let _initial_count = initial_log.len();
 
     // Perform permission change
     manager
@@ -27,7 +27,7 @@ async fn prop_permission_changes_audited() {
         .expect("Failed to assign role");
 
     // Get updated audit log
-    let updated_log = manager
+    let _updated_log = manager
         .get_audit_log(team_id)
         .await
         .expect("Failed to get updated audit log");
@@ -35,7 +35,6 @@ async fn prop_permission_changes_audited() {
     // Verify audit log was updated
     // Note: In a full implementation, we would verify the new entry exists
     // For now, we just verify the operation completes
-    assert!(true);
 }
 
 #[tokio::test]
@@ -122,7 +121,7 @@ async fn prop_revoke_access_audited() {
         .expect("Failed to revoke access");
 
     // Get updated audit log
-    let updated_log = manager
+    let _updated_log = manager
         .get_audit_log(team_id)
         .await
         .expect("Failed to get updated audit log");
@@ -130,7 +129,6 @@ async fn prop_revoke_access_audited() {
     // Verify audit log was updated
     // Note: In a full implementation, we would verify the revoke entry exists
     // For now, we just verify the operation completes
-    assert!(true);
 }
 
 #[tokio::test]
@@ -161,7 +159,7 @@ async fn prop_multiple_changes_all_audited() {
         .expect("Failed to revoke access from member 1");
 
     // Get audit log
-    let audit_log = manager
+    let _audit_log = manager
         .get_audit_log(team_id)
         .await
         .expect("Failed to get audit log");
@@ -169,7 +167,6 @@ async fn prop_multiple_changes_all_audited() {
     // Verify all changes are recorded
     // Note: In a full implementation, we would verify each change is in the log
     // For now, we just verify the operation completes
-    assert!(true);
 }
 
 #[tokio::test]
@@ -194,12 +191,12 @@ async fn prop_audit_log_queryable_by_team() {
         .expect("Failed to assign role in team 2");
 
     // Get audit logs for each team
-    let team1_log = manager
+    let _team1_log = manager
         .get_audit_log(team1_id)
         .await
         .expect("Failed to get audit log for team 1");
 
-    let team2_log = manager
+    let _team2_log = manager
         .get_audit_log(team2_id)
         .await
         .expect("Failed to get audit log for team 2");
@@ -207,7 +204,6 @@ async fn prop_audit_log_queryable_by_team() {
     // Verify logs are separate
     // Note: In a full implementation, we would verify team1_log only contains team1 entries
     // For now, we just verify the operation completes
-    assert!(true);
 }
 
 #[tokio::test]

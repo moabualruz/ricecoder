@@ -2,8 +2,6 @@
 //! **Feature: ricecoder-templates, Property 4: Boilerplate Idempotence**
 //! **Validates: Requirements 3.1, 3.2, 3.3**
 
-use std::collections::HashMap;
-
 use proptest::prelude::*;
 use ricecoder_generation::{
     models::{Boilerplate, BoilerplateFile},
@@ -67,15 +65,6 @@ fn boilerplate_strategy() -> impl Strategy<Value = Boilerplate> {
         })
 }
 
-/// Strategy for generating variable maps
-fn variables_strategy() -> impl Strategy<Value = HashMap<String, String>> {
-    prop::collection::hash_map("[a-z][a-z0-9]{1,5}", "[a-zA-Z0-9_-]{1,10}", 1..3).prop_map(|map| {
-        map.into_iter()
-            .map(|(k, v)| (k.to_string(), v.to_string()))
-            .collect()
-    })
-}
-
 proptest! {
     /// Property: For any boilerplate, validation should be consistent
     /// across multiple calls with the same input
@@ -134,7 +123,7 @@ proptest! {
         );
 
         // All placeholder names should match
-        for (name, _) in &placeholders1 {
+        for name in placeholders1.keys() {
             prop_assert!(
                 placeholders2.contains_key(name),
                 "Placeholder {} should be in second extraction",

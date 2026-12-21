@@ -3,7 +3,6 @@
 //! Implements OpenCode-compatible wildcard permission matching with allow/deny/ask semantics.
 //! Supports per-session approved caching to avoid re-prompting.
 
-use globset::{Glob, GlobSet, GlobSetBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};

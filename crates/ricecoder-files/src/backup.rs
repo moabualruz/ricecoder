@@ -120,7 +120,7 @@ impl BackupManager {
         }
 
         // Sort by modification time (newest first)
-        backups.sort_by(|a, b| b.1.cmp(&a.1));
+        backups.sort_by_key(|a| std::cmp::Reverse(a.1));
 
         // Delete old backups beyond retention count
         for (backup_path, _) in backups.iter().skip(self.retention_count) {

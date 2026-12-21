@@ -190,7 +190,7 @@ where
 
         // Delete
         let repo = Arc::clone(&self.repository);
-        let pid = project_id.clone();
+        let pid = project_id;
         self.uow
             .execute(async move {
                 repo.delete(&pid)

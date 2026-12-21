@@ -6,7 +6,7 @@
 
 use std::{
     collections::HashMap,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, RwLock},
     time::{Duration, SystemTime},
 };
@@ -98,10 +98,6 @@ pub struct SessionManager {
     storage_path: PathBuf,
     /// In-memory session cache
     sessions: Arc<RwLock<HashMap<SessionId, SessionData>>>,
-    /// Auto-save interval
-    auto_save_interval: Duration,
-    /// Maximum number of sessions to keep in memory
-    max_cached_sessions: usize,
 }
 
 impl SessionManager {
@@ -110,8 +106,6 @@ impl SessionManager {
         Self {
             storage_path,
             sessions: Arc::new(RwLock::new(HashMap::new())),
-            auto_save_interval: Duration::from_secs(300), // 5 minutes
-            max_cached_sessions: 100,
         }
     }
 

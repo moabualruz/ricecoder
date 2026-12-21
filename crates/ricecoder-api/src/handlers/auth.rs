@@ -1,9 +1,10 @@
 //! Authentication API handlers
 
 use axum::{extract::State, http::StatusCode, Json};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 
 use crate::{
-    error::{ApiError, ApiResult},
+    error::ApiResult,
     models::{AuthRequest, AuthResponse, UserInfo},
     state::AppState,
 };
@@ -28,13 +29,13 @@ pub async fn login(
 
     if request.username == "demo" && request.password == "demo" {
         // Create JWT token (simplified - in production use proper JWT library)
-        let header = base64::encode(r#"{"alg":"HS256","typ":"JWT"}"#);
-        let payload = base64::encode(format!(
+        let header = STANDARD.encode(r#"{"alg":"HS256","typ":"JWT"}"#);
+        let payload = STANDARD.encode(format!(
             r#"{{"sub":"user-123","username":"{}","role":"user","exp":{}}}"#,
             request.username,
             (chrono::Utc::now() + chrono::Duration::hours(24)).timestamp()
         ));
-        let signature = base64::encode("mock-signature"); // In production, use proper HMAC
+        let signature = STANDARD.encode("mock-signature"); // In production, use proper HMAC
         let token = format!("{}.{}.{}", header, payload, signature);
 
         let user = UserInfo {

@@ -434,38 +434,6 @@ fn html_to_markdown(html: &str) -> String {
     result.trim().to_string()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{html_to_markdown, html_to_text};
-
-    #[test]
-    fn html_to_text_separates_adjacent_blocks() {
-        assert_eq!(
-            html_to_text("<h1>Title</h1><p>Hello</p><div>A</div><div>B<br>C</div>"),
-            "Title Hello A B C"
-        );
-        assert_eq!(html_to_text("<ul><li>one</li><li>two</li></ul>"), "one two");
-    }
-
-    #[test]
-    fn html_to_text_keeps_inline_elements_joined() {
-        assert_eq!(
-            html_to_text("<p>un<b>bold</b>able <a href=\"x\">link</a>.</p>"),
-            "unboldable link."
-        );
-    }
-
-    #[test]
-    fn converts_strong_b_em_and_i_tags() {
-        assert_eq!(
-            html_to_markdown(
-                "<strong>bold</strong> <b>also bold</b> <em>italic</em> <i>also italic</i>"
-            ),
-            "**bold** **also bold** *italic* *also italic*"
-        );
-    }
-}
-
 /// Webfetch tool for fetching web content
 pub struct WebfetchTool {
     client: reqwest::Client,
@@ -770,5 +738,37 @@ impl WebfetchToolWithMcp {
         // Fall back to built-in implementation
         debug!("Using built-in webfetch provider");
         self.builtin.fetch(input).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{html_to_markdown, html_to_text};
+
+    #[test]
+    fn html_to_text_separates_adjacent_blocks() {
+        assert_eq!(
+            html_to_text("<h1>Title</h1><p>Hello</p><div>A</div><div>B<br>C</div>"),
+            "Title Hello A B C"
+        );
+        assert_eq!(html_to_text("<ul><li>one</li><li>two</li></ul>"), "one two");
+    }
+
+    #[test]
+    fn html_to_text_keeps_inline_elements_joined() {
+        assert_eq!(
+            html_to_text("<p>un<b>bold</b>able <a href=\"x\">link</a>.</p>"),
+            "unboldable link."
+        );
+    }
+
+    #[test]
+    fn converts_strong_b_em_and_i_tags() {
+        assert_eq!(
+            html_to_markdown(
+                "<strong>bold</strong> <b>also bold</b> <em>italic</em> <i>also italic</i>"
+            ),
+            "**bold** **also bold** *italic* *also italic*"
+        );
     }
 }

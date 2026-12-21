@@ -8,6 +8,7 @@
 
 use std::io::{self, Write};
 
+use base64::Engine as _;
 use thiserror::Error;
 
 /// Clipboard error types
@@ -88,7 +89,7 @@ impl Osc52Clipboard {
         }
 
         // Encode as base64
-        let encoded = base64::encode(text);
+        let encoded = base64::engine::general_purpose::STANDARD.encode(text);
 
         // Create OSC 52 sequence: \e]52;c;<base64>\e\\
         let sequence = format!("\x1b]52;c;{}\x1b\\", encoded);
@@ -145,7 +146,7 @@ impl TmuxClipboard {
         }
 
         // Wrap OSC 52 sequence for TMUX passthrough
-        let encoded = base64::encode(text);
+        let encoded = base64::engine::general_purpose::STANDARD.encode(text);
         let osc52 = format!("\x1b]52;c;{}\x1b\\", encoded);
 
         // TMUX passthrough sequence: \ePtmux;\e<osc52>\e\\
@@ -218,6 +219,12 @@ pub enum ClipboardBackend {
 /// Clipboard manager for copy operations with multiple backends
 pub struct ClipboardManager {
     backend: ClipboardBackend,
+}
+
+impl Default for ClipboardManager {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ClipboardManager {
@@ -354,7 +361,7 @@ impl ClipboardManager {
         for (role, content) in messages {
             transcript.push_str(&format!("**{}**: {}\n\n", role, content));
         }
-        self.copy_text(&transcript.trim_end())
+        self.copy_text(transcript.trim_end())
     }
 
     /// Copy formatted data with custom formatting

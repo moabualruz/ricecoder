@@ -13,7 +13,7 @@ inventory::submit! {
 fn create_specs_services() -> Vec<ServiceEntry> {
     vec![
         ServiceEntry::new::<SpecManager>(Arc::new(SpecManager::default())),
-        ServiceEntry::new::<ApprovalManager>(Arc::new(ApprovalManager::default())),
+        ServiceEntry::new::<ApprovalManager>(Arc::new(ApprovalManager)),
         ServiceEntry::new::<ChangeTracker>(Arc::new(ChangeTracker::default())),
         ServiceEntry::new::<ConversationManager>(Arc::new(ConversationManager::default())),
         ServiceEntry::new::<WorkflowOrchestrator>(Arc::new(WorkflowOrchestrator::default())),
@@ -22,7 +22,7 @@ fn create_specs_services() -> Vec<ServiceEntry> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+
     use ricecoder_common::di::list_discovered_factories;
 
     #[test]

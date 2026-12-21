@@ -111,7 +111,7 @@ impl ConfigValidator {
 
         // Validate Governance rules
         if let Some(schema) = self.schemas.get("Governance") {
-            let governance_value = serde_json::to_value(&config.Governance).map_err(|e| {
+            let governance_value = serde_json::to_value(&config.governance).map_err(|e| {
                 StorageError::Internal(format!("Failed to serialize Governance: {}", e))
             })?;
             if !schema.is_valid(&governance_value) {
@@ -616,7 +616,7 @@ mod tests {
     fn governance_rules_with_extra_format_field_fail_schema() {
         let v = loaded_validator();
         let mut config = Config::default();
-        config.Governance.push(GovernanceRule {
+        config.governance.push(GovernanceRule {
             name: "r".to_string(),
             content: "c".to_string(),
             format: DocumentFormat::Yaml,

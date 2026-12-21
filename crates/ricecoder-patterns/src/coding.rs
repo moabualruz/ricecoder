@@ -20,6 +20,12 @@ pub struct CodingPatternDetector {
     parser: std::sync::Arc<dyn CodeParser>,
 }
 
+impl Default for CodingPatternDetector {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl CodingPatternDetector {
     /// Create a new coding pattern detector
     #[cfg(feature = "parsing")]
@@ -49,7 +55,7 @@ impl CodingPatternDetector {
         let walker = walkdir::WalkDir::new(root.join("src"))
             .into_iter()
             .filter_map(|e| e.ok())
-            .filter(|e| e.path().extension().map_or(false, |ext| ext == "rs"));
+            .filter(|e| e.path().extension().is_some_and(|ext| ext == "rs"));
 
         for entry in walker {
             let path = entry.path();

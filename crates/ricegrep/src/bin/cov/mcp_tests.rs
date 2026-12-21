@@ -8,18 +8,8 @@ use tempfile::TempDir;
 
 use super::*;
 
-fn runtime() -> RuntimeConfig {
-    RuntimeConfig {
-        endpoint: "http://127.0.0.1:1".into(),
-        server_enabled: false,
-        json: false,
-        quiet: true,
-        config_root: PathBuf::from("/nonexistent-config-root"),
-    }
-}
-
 fn mcp(show_all: bool, endpoint: Option<String>) -> RicegrepMcp {
-    RicegrepMcp::new(runtime(), endpoint, show_all)
+    RicegrepMcp::new(endpoint, show_all)
 }
 
 fn workspace() -> TempDir {

@@ -101,6 +101,12 @@ impl MemoryAuditStorage {
     }
 }
 
+impl Default for MemoryAuditStorage {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait::async_trait]
 impl AuditStorage for MemoryAuditStorage {
     async fn store_record(&self, record: &AuditRecord) -> Result<()> {

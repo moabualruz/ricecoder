@@ -42,5 +42,7 @@ pub use auth::{OAuthClient, OAuthConfig, OAuthFlow, OAuthToken};
 pub use compliance::{AuditLogger, ComplianceManager, SecurityValidator};
 pub use connections::{ConnectionManager, ToolConnection, ToolConnector};
 pub use error::{IndustryError, IndustryResult};
+#[allow(deprecated)]
+// ProviderManager stores a dyn object over every provider role, which needs the combined trait
 pub use providers::{EnterpriseProvider, ProviderManager};
 pub use tools::{IndustryTool, ToolRegistry};

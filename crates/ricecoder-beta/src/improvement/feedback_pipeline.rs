@@ -1,9 +1,12 @@
 //! User feedback collection and analysis pipeline
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
-use crate::{analytics::*, compliance::*, feedback::*};
-use tokio::{sync::mpsc, time};
+use crate::{analytics::*, feedback::*};
+use tokio::{
+    sync::{mpsc, Mutex},
+    time,
+};
 
 use super::types::*;
 
@@ -80,13 +83,14 @@ impl FeedbackPipeline {
     }
 
     /// Collect feedback
+    #[allow(clippy::too_many_arguments)] // public API mirroring FeedbackCollector::collect_feedback
     pub async fn collect_feedback(
         &self,
         feedback_type: FeedbackType,
         severity: FeedbackSeverity,
         title: String,
         description: String,
-        user_id: Option<String>,
+        _user_id: Option<String>,
         enterprise_category: Option<crate::feedback::EnterpriseCategory>,
         tags: Vec<String>,
         metadata: std::collections::HashMap<String, serde_json::Value>,
@@ -95,7 +99,7 @@ impl FeedbackPipeline {
         let feedback = self
             .collector
             .lock()
-            .unwrap()
+            .await
             .collect_feedback(
                 None, // user
                 None, // session
@@ -114,7 +118,7 @@ impl FeedbackPipeline {
         // Record in analytics
         self.analytics
             .lock()
-            .unwrap()
+            .await
             .record_feedback(&feedback)
             .await
             .map_err(|e| ContinuousImprovementError::FeedbackError(e.to_string()))?;
@@ -125,11 +129,7 @@ impl FeedbackPipeline {
 
     /// Get feedback insights
     pub async fn get_insights(&self) -> Result<FeedbackInsights, ContinuousImprovementError> {
-        let satisfaction_score = self
-            .analytics
-            .lock()
-            .unwrap()
-            .calculate_satisfaction_score();
+        let satisfaction_score = self.analytics.lock().await.calculate_satisfaction_score();
 
         // Get top pain points (simplified - would analyze feedback content)
         let top_pain_points = vec![
@@ -172,7 +172,7 @@ impl FeedbackPipeline {
     ) -> Result<(), ContinuousImprovementError> {
         tracing::info!("Performing feedback analysis");
 
-        let analytics = analytics.lock().unwrap();
+        let analytics = analytics.lock().await;
         let satisfaction = analytics.calculate_satisfaction_score();
         let feedback_by_type = analytics.get_feedback_by_type();
         let feedback_by_severity = analytics.get_feedback_by_severity();

@@ -6,12 +6,10 @@ use std::{
     process::Command,
 };
 
-use chrono::{DateTime, Utc};
-use futures::future::join_all;
+use chrono::Utc;
 use reqwest::Client;
 use sha2::{Digest, Sha256};
 use tempfile::NamedTempFile;
-use tokio::sync::RwLock;
 use tracing::{error, info, warn};
 use uuid::Uuid;
 
@@ -297,7 +295,7 @@ impl BinaryUpdater {
         let temp_path = temp_file.path().to_path_buf();
 
         // Keep temp file alive
-        let mut temp_file = temp_file;
+        let _temp_file = temp_file;
 
         // Download to temp file
         let content = response.bytes().await?;
@@ -549,7 +547,6 @@ impl BinaryUpdater {
 
 #[cfg(test)]
 mod tests {
-    use std::str::FromStr;
 
     use tempfile::TempDir;
 

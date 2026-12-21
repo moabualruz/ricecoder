@@ -192,7 +192,7 @@ impl ExtmarkManager {
     /// Get all extmarks sorted by start position (descending)
     pub fn all_sorted_desc(&self) -> Vec<&Extmark> {
         let mut extmarks: Vec<_> = self.extmarks.values().collect();
-        extmarks.sort_by(|a, b| b.start.cmp(&a.start));
+        extmarks.sort_by_key(|extmark| std::cmp::Reverse(extmark.start));
         extmarks
     }
 
@@ -257,7 +257,7 @@ pub fn render_with_extmarks(
 
     // Sort by start position
     let mut sorted: Vec<_> = extmarks.to_vec();
-    sorted.sort_by(|a, b| a.start.cmp(&b.start));
+    sorted.sort_by_key(|a| a.start);
 
     for extmark in sorted {
         // Add text before extmark
@@ -341,7 +341,7 @@ mod tests {
     #[test]
     fn test_render_with_extmarks() {
         let text = "hello world test";
-        let extmarks = vec![
+        let extmarks = [
             Extmark::new(1, 0, 5, "[IMG]", ExtmarkStyle::File),
             Extmark::new(2, 6, 11, "@build", ExtmarkStyle::Agent),
         ];

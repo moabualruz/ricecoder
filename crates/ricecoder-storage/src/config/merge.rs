@@ -169,14 +169,14 @@ impl ConfigMerger {
         }
 
         // Merge Governance
-        for rule in &source.Governance {
-            if !target.Governance.iter().any(|r| r.name == rule.name) {
+        for rule in &source.governance {
+            if !target.governance.iter().any(|r| r.name == rule.name) {
                 decisions.push(MergeDecision {
                     key: format!("Governance.{}", rule.name),
                     source: source_name.to_string(),
                     value: format!("{} bytes", rule.content.len()),
                 });
-                target.Governance.push(rule.clone());
+                target.governance.push(rule.clone());
             }
         }
 

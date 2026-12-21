@@ -434,7 +434,7 @@ mod tests {
             let manager = SharedContextManager::new();
 
             // Update context multiple times
-            for (_idx, value) in values.iter().enumerate() {
+            for value in values.iter() {
                 manager
                     .update_context("key", serde_json::json!(value))
                     .unwrap();

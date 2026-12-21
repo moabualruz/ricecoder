@@ -16,7 +16,6 @@ use uuid::Uuid;
 use crate::{
     audit::{AuditEvent, AuditEventType, AuditLogger, MemoryAuditStorage},
     encryption::{EncryptedData, KeyManager},
-    error::SecurityError,
     Result,
 };
 
@@ -649,7 +648,7 @@ impl ComplianceValidator {
     pub async fn validate_data_erasure(
         &self,
         classification: &DataClassification,
-        user_id: Option<&str>,
+        _user_id: Option<&str>,
     ) -> Result<bool> {
         // Check if erasure is allowed (always true for user requests, but may have restrictions)
         match classification {
@@ -788,6 +787,118 @@ impl PrivacyAnalytics {
     pub fn is_log_retention_expired(log_timestamp: DateTime<Utc>, retention_days: i64) -> bool {
         let retention_end = log_timestamp + Duration::days(retention_days);
         Utc::now() > retention_end
+    }
+}
+
+/// Default implementation of compliance checker
+pub struct DefaultComplianceChecker {
+    compliance_manager: Arc<ComplianceManager>,
+}
+
+impl Default for DefaultComplianceChecker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl DefaultComplianceChecker {
+    /// Create a new default compliance checker
+    pub fn new() -> Self {
+        let storage = Arc::new(MemoryAuditStorage::new());
+        let audit_logger = Arc::new(AuditLogger::new(storage));
+        let compliance_manager = Arc::new(ComplianceManager::new(audit_logger));
+        Self { compliance_manager }
+    }
+
+    /// Check SOC 2 compliance
+    pub async fn check_soc2_compliance(&self) -> Result<ComplianceResult> {
+        let passed = self.compliance_manager.check_soc2_compliance();
+        let score = if passed { 100.0 } else { 0.0 };
+        let details = vec!["SOC 2 Type II controls check".to_string()];
+        Ok(ComplianceResult {
+            score,
+            passed,
+            details,
+        })
+    }
+
+    /// Check GDPR compliance
+    pub async fn check_gdpr_compliance(&self) -> Result<ComplianceResult> {
+        // Simple check based on privacy config
+        let config = self.compliance_manager.get_privacy_config().await?;
+        let mut score = 0.0;
+        let mut details = Vec::new();
+
+        if config.opt_in_required {
+            score += 25.0;
+            details.push("Opt-in required for analytics".to_string());
+        }
+        if config.anonymization_enabled {
+            score += 25.0;
+            details.push("Data anonymization enabled".to_string());
+        }
+        if config.data_minimization {
+            score += 25.0;
+            details.push("Data minimization enabled".to_string());
+        }
+        if config.log_retention_days <= 90 {
+            score += 25.0;
+            details.push("Appropriate log retention period".to_string());
+        }
+
+        let passed = score >= 75.0;
+        Ok(ComplianceResult {
+            score,
+            passed,
+            details,
+        })
+    }
+
+    /// Check HIPAA compliance
+    pub async fn check_hipaa_compliance(&self) -> Result<ComplianceResult> {
+        // HIPAA focuses on health data protection
+        let config = self.compliance_manager.get_privacy_config().await?;
+        let mut score = 0.0;
+        let mut details = Vec::new();
+
+        if config.anonymization_enabled {
+            score += 40.0;
+            details.push("Data anonymization for health information".to_string());
+        }
+        if config.data_minimization {
+            score += 30.0;
+            details.push("Data minimization for health records".to_string());
+        }
+        if config.log_retention_days <= 365 {
+            score += 30.0;
+            details.push("Appropriate retention for health data".to_string());
+        }
+
+        let passed = score >= 80.0;
+        Ok(ComplianceResult {
+            score,
+            passed,
+            details,
+        })
+    }
+
+    /// Check OWASP compliance
+    pub async fn check_owasp_compliance(&self) -> Result<ComplianceResult> {
+        // OWASP Top 10 focused checks
+        let score = 85.0; // Base score assuming some security measures
+        let details = vec![
+            "Input validation implemented".to_string(),
+            "Encryption at rest enabled".to_string(),
+            "Access controls configured".to_string(),
+        ];
+
+        // Could add more specific checks here
+        let passed = score >= 70.0;
+        Ok(ComplianceResult {
+            score,
+            passed,
+            details,
+        })
     }
 }
 
@@ -980,111 +1091,5 @@ mod tests {
         let compliance_manager = ComplianceManager::new(audit_logger);
 
         assert!(compliance_manager.check_soc2_compliance());
-    }
-}
-
-/// Default implementation of compliance checker
-pub struct DefaultComplianceChecker {
-    compliance_manager: Arc<ComplianceManager>,
-}
-
-impl DefaultComplianceChecker {
-    /// Create a new default compliance checker
-    pub fn new() -> Self {
-        let storage = Arc::new(MemoryAuditStorage::new());
-        let audit_logger = Arc::new(AuditLogger::new(storage));
-        let compliance_manager = Arc::new(ComplianceManager::new(audit_logger));
-        Self { compliance_manager }
-    }
-
-    /// Check SOC 2 compliance
-    pub async fn check_soc2_compliance(&self) -> Result<ComplianceResult> {
-        let passed = self.compliance_manager.check_soc2_compliance();
-        let score = if passed { 100.0 } else { 0.0 };
-        let details = vec!["SOC 2 Type II controls check".to_string()];
-        Ok(ComplianceResult {
-            score,
-            passed,
-            details,
-        })
-    }
-
-    /// Check GDPR compliance
-    pub async fn check_gdpr_compliance(&self) -> Result<ComplianceResult> {
-        // Simple check based on privacy config
-        let config = self.compliance_manager.get_privacy_config().await?;
-        let mut score = 0.0;
-        let mut details = Vec::new();
-
-        if config.opt_in_required {
-            score += 25.0;
-            details.push("Opt-in required for analytics".to_string());
-        }
-        if config.anonymization_enabled {
-            score += 25.0;
-            details.push("Data anonymization enabled".to_string());
-        }
-        if config.data_minimization {
-            score += 25.0;
-            details.push("Data minimization enabled".to_string());
-        }
-        if config.log_retention_days <= 90 {
-            score += 25.0;
-            details.push("Appropriate log retention period".to_string());
-        }
-
-        let passed = score >= 75.0;
-        Ok(ComplianceResult {
-            score,
-            passed,
-            details,
-        })
-    }
-
-    /// Check HIPAA compliance
-    pub async fn check_hipaa_compliance(&self) -> Result<ComplianceResult> {
-        // HIPAA focuses on health data protection
-        let config = self.compliance_manager.get_privacy_config().await?;
-        let mut score = 0.0;
-        let mut details = Vec::new();
-
-        if config.anonymization_enabled {
-            score += 40.0;
-            details.push("Data anonymization for health information".to_string());
-        }
-        if config.data_minimization {
-            score += 30.0;
-            details.push("Data minimization for health records".to_string());
-        }
-        if config.log_retention_days <= 365 {
-            score += 30.0;
-            details.push("Appropriate retention for health data".to_string());
-        }
-
-        let passed = score >= 80.0;
-        Ok(ComplianceResult {
-            score,
-            passed,
-            details,
-        })
-    }
-
-    /// Check OWASP compliance
-    pub async fn check_owasp_compliance(&self) -> Result<ComplianceResult> {
-        // OWASP Top 10 focused checks
-        let mut score = 85.0; // Base score assuming some security measures
-        let mut details = vec![
-            "Input validation implemented".to_string(),
-            "Encryption at rest enabled".to_string(),
-            "Access controls configured".to_string(),
-        ];
-
-        // Could add more specific checks here
-        let passed = score >= 70.0;
-        Ok(ComplianceResult {
-            score,
-            passed,
-            details,
-        })
     }
 }

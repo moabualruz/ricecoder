@@ -165,7 +165,7 @@ impl Project {
 
         Self::validate_name(&new_name)?;
 
-        let old_name = self.name.clone();
+        let _old_name = self.name.clone();
         self.name = new_name.clone();
         self.updated_at = Utc::now();
         self.version += 1;

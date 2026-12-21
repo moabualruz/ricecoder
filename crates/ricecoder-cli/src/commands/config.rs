@@ -3,7 +3,6 @@
 
 use std::path::PathBuf;
 
-use async_trait::async_trait;
 use ricecoder_storage::{Config, ConfigLoader, PathResolver};
 
 use super::Command;
@@ -53,7 +52,7 @@ impl ConfigCommand {
         if let Some(provider) = &config.providers.default_provider {
             println!("  {} = {}", style.code("provider.default"), provider);
         } else {
-            println!("  {} = {}", style.code("provider.default"), "(not set)");
+            println!("  {} = (not set)", style.code("provider.default"));
         }
 
         // Display API keys (masked)
@@ -74,7 +73,7 @@ impl ConfigCommand {
         if let Some(model) = &config.defaults.model {
             println!("  {} = {}", style.code("defaults.model"), model);
         } else {
-            println!("  {} = {}", style.code("defaults.model"), "(not set)");
+            println!("  {} = (not set)", style.code("defaults.model"));
         }
 
         // Display temperature if set

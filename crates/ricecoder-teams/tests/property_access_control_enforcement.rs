@@ -100,11 +100,9 @@ async fn prop_unauthorized_actions_denied() {
 
             // Note: In a full implementation, these would be false
             // For now, we just verify the check completes without error
-            assert!(true);
         }
         _ => {
             // Other roles may have more permissions
-            assert!(true);
         }
     }
 }

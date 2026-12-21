@@ -11,7 +11,7 @@ use tracing::{debug, error, warn};
 
 use crate::{
     error::ProviderError,
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
+    models::{ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
     provider::Provider,
     token_counter::TokenCounter,
 };

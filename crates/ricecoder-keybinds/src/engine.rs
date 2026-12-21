@@ -10,7 +10,7 @@ use crate::{
     error::EngineError,
     help::KeybindHelp,
     merge::KeybindMerger,
-    models::{Context, Key, KeyCombo, Keybind, Modifier},
+    models::{Context, Key, KeyCombo, Keybind},
     parser::ParserRegistry,
     persistence::KeybindPersistence,
     profile::ProfileManager,

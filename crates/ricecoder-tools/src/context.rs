@@ -2,7 +2,6 @@
 //!
 //! Provides complete execution context matching OpenCode's Tool.Context interface.
 
-use futures::FutureExt;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;

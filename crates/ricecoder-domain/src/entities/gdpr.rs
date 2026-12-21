@@ -389,23 +389,12 @@ pub struct DataProcessingActivity {
 }
 
 /// Consent compliance summary
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ConsentComplianceSummary {
     pub total_consents: usize,
     pub valid_consents: usize,
     pub withdrawn_consents: usize,
     pub consent_by_purpose: HashMap<String, usize>,
-}
-
-impl Default for ConsentComplianceSummary {
-    fn default() -> Self {
-        Self {
-            total_consents: 0,
-            valid_consents: 0,
-            withdrawn_consents: 0,
-            consent_by_purpose: HashMap::new(),
-        }
-    }
 }
 
 /// Breach incident for GDPR reporting

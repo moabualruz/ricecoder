@@ -1,7 +1,5 @@
 // Display version information
 
-use async_trait::async_trait;
-
 use super::Command;
 use crate::{error::CliResult, output::OutputStyle};
 

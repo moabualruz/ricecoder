@@ -1,5 +1,8 @@
 //! Shared loopback helpers for integration tests.
 
+// Each test binary includes this module and uses only some of the helpers.
+#![allow(dead_code)]
+
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,

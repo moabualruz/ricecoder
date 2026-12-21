@@ -8,8 +8,6 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    error::GenerationError,
-    models::GeneratedFile,
     prompt_builder::{GeneratedPrompt, GovernanceRules, PromptBuilder, PromptContext},
     CodeGenerator,
 };

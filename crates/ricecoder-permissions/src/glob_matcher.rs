@@ -207,7 +207,7 @@ mod tests {
     #[test]
     fn test_glob_matcher_creation() {
         let _matcher = GlobMatcher::new();
-        let _matcher2 = GlobMatcher::default();
+        let _matcher2 = GlobMatcher;
     }
 
     #[test]

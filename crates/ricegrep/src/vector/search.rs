@@ -3,14 +3,13 @@
 use std::sync::Arc;
 
 use anyhow::{anyhow, Result};
-use async_trait::async_trait;
 
 use crate::{
     lexical::LexicalHit,
     vector::{
         embeddings::ModelManager,
         fallback::{FallbackArtifacts, FallbackEngine, FallbackResult},
-        qdrant::{SearchFilters, VectorHit, VectorSearchBackend},
+        qdrant::{SearchFilters, VectorSearchBackend},
     },
 };
 
@@ -39,6 +38,11 @@ impl HybridQueryEngine {
             fallback_engine,
             fallback_artifacts,
         }
+    }
+
+    /// Fallback artifacts this engine was built with
+    pub fn fallback_artifacts(&self) -> &Arc<FallbackArtifacts> {
+        &self.fallback_artifacts
     }
 
     pub async fn search(
@@ -87,8 +91,11 @@ impl EmbeddingProvider for ModelManager {
 mod tests {
     use tokio::test;
 
+    use async_trait::async_trait;
+
     use super::*;
     use crate::vector::fallback::{FallbackArtifacts, FallbackWeights, PmiGraph};
+    use crate::vector::qdrant::VectorHit;
 
     struct DummyEmbedding {
         dimension: usize,

@@ -143,6 +143,12 @@ impl ResearchManagerBuilder {
     }
 }
 
+impl Default for ResearchManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ResearchManager {
     /// Create a new builder for ResearchManager
     pub fn builder() -> ResearchManagerBuilder {
@@ -318,7 +324,7 @@ impl ResearchManager {
     }
 
     /// Get relevance score for search results
-    pub fn score_relevance(&self, results: &mut Vec<crate::models::SearchResult>, query: &str) {
+    pub fn score_relevance(&self, results: &mut [crate::models::SearchResult], query: &str) {
         // Convert SearchResults to symbols for scoring
         let symbols: Vec<_> = results.iter().map(|r| r.symbol.clone()).collect();
         let scores = self.relevance_scorer.score_symbols(&symbols, query);
@@ -335,7 +341,7 @@ impl ResearchManager {
     pub fn track_references(
         &self,
         file_path: &Path,
-        content: &str,
+        _content: &str,
     ) -> Result<crate::reference_tracker::ReferenceTrackingResult, ResearchError> {
         // This would use the semantic index to track references
         // For now, return a basic result

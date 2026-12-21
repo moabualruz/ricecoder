@@ -1,7 +1,5 @@
 //! BM25 lexical index implementation built on Tantivy.
 
-use std::path::Path;
-
 pub use self::{
     errors::{LexicalError, LexicalResult},
     indexer::{Bm25IndexBuilder, Bm25IndexHandle, Bm25IndexWriter},

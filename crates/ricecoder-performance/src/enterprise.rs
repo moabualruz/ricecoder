@@ -5,9 +5,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    monitor::PerformanceMetrics, regression::RegressionAlert, validation::ValidationResult,
-};
+use crate::{monitor::PerformanceMetrics, validation::ValidationResult};
 
 /// Enterprise performance monitor with alerting capabilities
 pub struct EnterpriseMonitor {
@@ -79,7 +77,6 @@ impl EnterpriseMonitor {
         results: &[ValidationResult],
     ) -> Vec<EnterpriseAlert> {
         let mut alerts = Vec::new();
-        let now = Utc::now();
 
         for result in results {
             if !result.passed {
@@ -125,7 +122,7 @@ impl EnterpriseMonitor {
     async fn check_performance_alerts(
         &self,
         metrics: &[PerformanceMetrics],
-        now: DateTime<Utc>,
+        _now: DateTime<Utc>,
     ) -> Vec<EnterpriseAlert> {
         let mut alerts = Vec::new();
 
@@ -227,7 +224,7 @@ impl EnterpriseMonitor {
         for record in &recent_metrics {
             trends
                 .entry(record.metric.test_name.clone())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(record);
         }
 
@@ -288,7 +285,7 @@ impl EnterpriseMonitor {
         for record in &recent_metrics {
             groups
                 .entry(record.metric.test_name.clone())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(record);
         }
 
@@ -323,8 +320,7 @@ impl EnterpriseMonitor {
             sum_x2 += x * x;
         }
 
-        let slope = (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x * sum_x);
-        slope
+        (n * sum_xy - sum_x * sum_y) / (n * sum_x2 - sum_x * sum_x)
     }
 
     /// Detect performance anomalies using statistical methods
@@ -427,7 +423,7 @@ impl EnterpriseMonitor {
     async fn send_to_email(
         &self,
         alert: &EnterpriseAlert,
-        smtp_config: &SmtpConfig,
+        _smtp_config: &SmtpConfig,
         recipients: &[String],
     ) {
         // In a real implementation, this would send email via SMTP
@@ -441,7 +437,7 @@ impl EnterpriseMonitor {
         &self,
         alert: &EnterpriseAlert,
         url: &str,
-        headers: &HashMap<String, String>,
+        _headers: &HashMap<String, String>,
     ) {
         // In a real implementation, this would send HTTP request to webhook
         println!("Would send webhook alert to {}: {}", url, alert.title);
@@ -459,7 +455,7 @@ impl EnterpriseMonitor {
 
     /// Generate enterprise monitoring report
     pub fn generate_report(&self) -> String {
-        let mut report = format!("=== Enterprise Performance Report ===\n");
+        let mut report = "=== Enterprise Performance Report ===\n".to_string();
         report.push_str(&format!("Generated: {}\n\n", Utc::now().to_rfc3339()));
 
         // Alert summary
@@ -492,7 +488,7 @@ impl EnterpriseMonitor {
 
         // Performance summary
         if let Some(latest) = self.performance_history.last() {
-            report.push_str(&format!("\n=== Latest Performance Metrics ===\n"));
+            report.push_str("\n=== Latest Performance Metrics ===\n");
             report.push_str(&format!("Test: {}\n", latest.metric.test_name));
             report.push_str(&format!(
                 "P95 Time: {:.2}ms\n",

@@ -4,8 +4,6 @@ use std::{
 };
 
 use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
-use tempfile;
-use walkdir;
 
 // ============================================================================
 // Benchmark 1: CLI Startup Time
@@ -20,7 +18,7 @@ fn benchmark_cli_startup(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -177,7 +175,7 @@ fn merge_yaml_configs(global: serde_yaml::Value, project: serde_yaml::Value) -> 
             }
             serde_yaml::Value::Mapping(g)
         }
-        _ => global,
+        (global, _) => global,
     }
 }
 
@@ -449,7 +447,7 @@ fn benchmark_code_generation(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -486,8 +484,8 @@ fn benchmark_code_generation(c: &mut Criterion) {
             |b, spec_path| {
                 b.iter(|| {
                     let start = Instant::now();
-                    let result = Command::new(&binary_path)
-                        .args(&["gen", spec_path.to_str().unwrap()])
+                    let _result = Command::new(&binary_path)
+                        .args(["gen", spec_path.to_str().unwrap()])
                         .stdout(Stdio::null())
                         .stderr(Stdio::null())
                         .status()
@@ -521,7 +519,7 @@ fn benchmark_refactoring(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -560,8 +558,8 @@ fn old_function(x: i32) -> i32 {
     group.bench_function("refactor_simple", |b| {
         b.iter(|| {
             let start = Instant::now();
-            let result = Command::new(&binary_path)
-                .args(&["refactor", test_file.to_str().unwrap()])
+            let _result = Command::new(&binary_path)
+                .args(["refactor", test_file.to_str().unwrap()])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status()
@@ -591,7 +589,7 @@ fn benchmark_code_review(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -639,8 +637,8 @@ fn main() {
     group.bench_function("review_simple", |b| {
         b.iter(|| {
             let start = Instant::now();
-            let result = Command::new(&binary_path)
-                .args(&["review", test_file.to_str().unwrap()])
+            let _result = Command::new(&binary_path)
+                .args(["review", test_file.to_str().unwrap()])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status()
@@ -671,7 +669,7 @@ fn benchmark_mcp_tool_execution(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -684,7 +682,7 @@ fn benchmark_mcp_tool_execution(c: &mut Criterion) {
         panic!("Failed to build ricecoder binary for benchmarking");
     }
 
-    let binary_path = format!(
+    let _binary_path = format!(
         "{}/target/release/ricecoder",
         env!("CARGO_MANIFEST_DIR")
             .rsplitn(2, "/crates/")
@@ -915,8 +913,8 @@ fn create_test_project(base_dir: &tempfile::TempDir, num_files: usize, lines_per
                 "pub fn test_function_{}_{}() {{\n",
                 file_num, line_num
             ));
-            content.push_str(&format!("    // Test implementation\n"));
-            content.push_str(&format!("}}\n\n"));
+            content.push_str("    // Test implementation\n");
+            content.push_str("}\n\n");
         }
 
         std::fs::write(&file_path, content).expect("Failed to write test file");
@@ -930,8 +928,7 @@ fn analyze_test_project(project_path: &std::path::Path) -> TestProjectAnalysis {
 
     for entry in walkdir::WalkDir::new(project_path) {
         let entry = entry.expect("Failed to read test directory entry");
-        if entry.file_type().is_file() && entry.path().extension().map_or(false, |ext| ext == "rs")
-        {
+        if entry.file_type().is_file() && entry.path().extension().is_some_and(|ext| ext == "rs") {
             total_files += 1;
             if let Ok(content) = std::fs::read_to_string(entry.path()) {
                 total_lines += content.lines().count();
@@ -951,6 +948,7 @@ fn analyze_test_project(project_path: &std::path::Path) -> TestProjectAnalysis {
 }
 
 #[derive(Debug)]
+#[allow(dead_code)] // consumed through black_box so the analysis work is not optimized away
 struct TestProjectAnalysis {
     total_files: usize,
     total_lines: usize,

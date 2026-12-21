@@ -3,8 +3,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use ricecoder_domain::session::{MessageRole, Session, SessionState};
-use ricecoder_domain::value_objects::ProjectId;
+use ricecoder_domain::session::Session;
 
 /// Command to create a new session
 #[derive(Debug, Clone, Serialize, Deserialize)]

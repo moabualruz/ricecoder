@@ -7,13 +7,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use tracing::{debug, error, warn};
+use tracing::{debug, error};
 
 use crate::{
     error::ProviderError,
     models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, Pricing, TokenUsage},
     provider::Provider,
-    token_counter::{TokenCounter, TokenCounterTrait},
+    token_counter::TokenCounter,
 };
 
 /// Azure OpenAI provider implementation
@@ -77,11 +77,6 @@ impl AzureOpenAiProvider {
             deployment_name,
             token_counter: Arc::new(TokenCounter::new()),
         })
-    }
-
-    /// Get the authorization header value (redacted for logging)
-    fn get_auth_header(&self) -> String {
-        format!("Bearer {}", self.api_key)
     }
 
     /// Build the chat completions URL
@@ -210,7 +205,7 @@ impl Provider for AzureOpenAiProvider {
 
         let response = self
             .client
-            .post(&self.chat_url())
+            .post(self.chat_url())
             .header("api-key", &self.api_key)
             .header("Content-Type", "application/json")
             .json(&openai_request)

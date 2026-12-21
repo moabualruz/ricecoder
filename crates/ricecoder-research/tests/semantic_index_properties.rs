@@ -107,10 +107,10 @@ proptest! {
         prop_assert_eq!(index.symbol_count(), num_symbols);
 
         // Verify each symbol can be retrieved by ID
-        for i in 0..num_symbols {
-            let retrieved = index.get_symbol(&unique_ids[i]);
+        for id in unique_ids.iter().take(num_symbols) {
+            let retrieved = index.get_symbol(id);
             prop_assert!(retrieved.is_some());
-            prop_assert_eq!(&retrieved.unwrap().id, &unique_ids[i]);
+            prop_assert_eq!(&retrieved.unwrap().id, id);
         }
     }
 
@@ -265,7 +265,7 @@ proptest! {
         let results = index.search_by_name(&query);
 
         // Verify results are ordered by relevance
-        prop_assert!(results.len() >= 1);
+        prop_assert!(!results.is_empty());
         for i in 0..results.len() - 1 {
             prop_assert!(results[i].relevance >= results[i + 1].relevance);
         }

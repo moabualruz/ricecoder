@@ -73,11 +73,9 @@ impl EncryptionService {
     /// Encrypt data using the service's key manager
     pub fn encrypt(&self, data: &str) -> crate::Result<String> {
         let encrypted = self.key_manager.encrypt_api_key(data)?;
-        Ok(
-            serde_json::to_string(&encrypted).map_err(|e| crate::SecurityError::Serialization {
-                message: e.to_string(),
-            })?,
-        )
+        serde_json::to_string(&encrypted).map_err(|e| crate::SecurityError::Serialization {
+            message: e.to_string(),
+        })
     }
 
     /// Decrypt data using the service's key manager
@@ -87,6 +85,12 @@ impl EncryptionService {
                 message: e.to_string(),
             })?;
         self.key_manager.decrypt_api_key(&encrypted)
+    }
+}
+
+impl Default for EncryptionService {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -127,6 +131,12 @@ impl ValidationService {
             .map_err(|e| crate::SecurityError::Validation {
                 message: e.to_string(),
             })
+    }
+}
+
+impl Default for ValidationService {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

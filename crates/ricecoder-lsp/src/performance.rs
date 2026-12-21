@@ -120,7 +120,7 @@ impl PerformanceTracker {
         }
 
         info!("=== Performance Report ===");
-        for (_, metric) in metrics.iter() {
+        for metric in metrics.values() {
             info!(
                 "{}: count={}, avg={:.2}ms, min={:.2}ms, max={:.2}ms",
                 metric.name,

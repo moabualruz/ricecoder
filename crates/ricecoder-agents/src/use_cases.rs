@@ -18,9 +18,8 @@ use ricecoder_security::{
     compliance::{ComplianceValidator, DataClassification as SecurityDataClassification},
 };
 use ricecoder_sessions::{
-    BackgroundAgentManager, DataClassification, EnterpriseSharingPolicy, Message, MessageRole,
-    Session, SessionContext, SessionError, SessionManager, SessionMode, SessionPerformanceMonitor,
-    SessionRouter, SessionStore, SharePermissions, ShareService, TokenUsageTracker,
+    DataClassification, EnterpriseSharingPolicy, Session, SessionContext, SessionManager,
+    SessionStore, SharePermissions, ShareService,
 };
 use serde_json::json;
 use tracing::{debug, error, info, warn};
@@ -347,6 +346,11 @@ impl SessionLifecycleUseCase {
         }
     }
 
+    /// Session manager backing this use case
+    pub fn session_manager(&self) -> &Arc<SessionManager> {
+        &self.session_manager
+    }
+
     /// Create a new session with enterprise features
     pub async fn create_session(
         &self,
@@ -410,7 +414,7 @@ impl SessionLifecycleUseCase {
             };
             // Note: In production, this should be async
             let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
+            tokio::spawn(async move {
                 let _ = audit_logger.log_event(event).await;
             });
         }
@@ -481,7 +485,7 @@ impl SessionLifecycleUseCase {
                 }),
             };
             let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
+            tokio::spawn(async move {
                 let _ = audit_logger.log_event(event).await;
             });
         }
@@ -550,7 +554,7 @@ impl SessionLifecycleUseCase {
                 }),
             };
             let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
+            tokio::spawn(async move {
                 let _ = audit_logger.log_event(event).await;
             });
         }
@@ -619,7 +623,7 @@ impl SessionLifecycleUseCase {
                 }),
             };
             let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
+            tokio::spawn(async move {
                 let _ = audit_logger.log_event(event).await;
             });
         }
@@ -674,7 +678,7 @@ impl SessionLifecycleUseCase {
                 }),
             };
             let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
+            tokio::spawn(async move {
                 let _ = audit_logger.log_event(event).await;
             });
         }
@@ -1056,7 +1060,7 @@ impl SessionStateManagementUseCase {
                 }),
             };
             let audit_logger = audit_logger.clone();
-            let _ = tokio::spawn(async move {
+            tokio::spawn(async move {
                 let _ = audit_logger.log_event(event).await;
             });
         }
@@ -1129,7 +1133,7 @@ impl ProviderSwitchingUseCase {
         debug!(provider_id = %provider_id, "Switching to provider");
 
         // Check if provider exists and is available
-        let provider = Arc::as_ref(&self.provider_manager)
+        let _provider = Arc::as_ref(&self.provider_manager)
             .get_provider(provider_id)
             .map_err(|e| AgentError::Internal(format!("Provider not found: {}", e)))?;
 
@@ -1405,7 +1409,7 @@ impl ProviderCommunityUseCase {
     /// Submit a provider configuration to the community
     pub fn submit_community_config(
         &self,
-        config: ricecoder_providers::community::CommunityProviderConfig,
+        _config: ricecoder_providers::community::CommunityProviderConfig,
     ) -> Result<String, AgentError> {
         // Note: This requires mutable access, so we'd need to modify the architecture
         Err(AgentError::Internal(

@@ -8,7 +8,7 @@ use std::time::Instant;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use tokio::time::timeout;
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 use crate::{error::ToolError, result::ToolResult};
 
@@ -57,22 +57,17 @@ pub enum LiveCrawlMode {
 }
 
 /// Search provider configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum SearchProvider {
     /// Exa AI search (requires API key)
     ExaAI { api_key: String },
     /// DuckDuckGo (free, no API key)
+    #[default]
     DuckDuckGo,
     /// SearXNG self-hosted instance
     SearXNG { base_url: String },
     /// MCP server (delegates to configured MCP search server)
     MCP,
-}
-
-impl Default for SearchProvider {
-    fn default() -> Self {
-        SearchProvider::DuckDuckGo
-    }
 }
 
 /// Input for web search operations
@@ -472,8 +467,8 @@ impl SearchTool {
         // Parse SSE-formatted response (lines starting with "data: ")
         let mut exa_response: Option<ExaSearchResponse> = None;
         for line in response_text.lines() {
-            if line.starts_with("data: ") {
-                let json_str = &line[6..]; // Skip "data: " prefix
+            if let Some(json_str) = line.strip_prefix("data: ") {
+                // Skip "data: " prefix
                 if let Ok(parsed) = serde_json::from_str::<ExaSearchResponse>(json_str) {
                     exa_response = Some(parsed);
                     break;

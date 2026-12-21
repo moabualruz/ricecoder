@@ -19,6 +19,9 @@ pub mod feedback;
 pub mod improvement;
 pub mod validation;
 
+// ComplianceCheck, ComplianceType and DeploymentScenarioType exist in several modules;
+// colliding names stay reachable only through their module paths.
+#[allow(ambiguous_glob_reexports)]
 pub use analytics::*;
 pub use compliance::*;
 pub use feedback::*;

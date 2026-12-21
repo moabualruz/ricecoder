@@ -94,8 +94,7 @@ impl BenchmarkStorage {
     {
         let file = File::create(path)?;
         let writer = BufWriter::new(file);
-        serde_json::to_writer_pretty(writer, records)
-            .map_err(|err| io::Error::new(io::ErrorKind::Other, err))
+        serde_json::to_writer_pretty(writer, records).map_err(io::Error::other)
     }
 
     pub fn persist(&self, record: &BenchmarkRecord) -> io::Result<()> {
@@ -145,6 +144,12 @@ pub struct RegressionAlert {
     pub message: String,
 }
 
+impl Default for RegressionDetector {
+    fn default() -> Self {
+        Self::new(0.15, 0.05, 0.02)
+    }
+}
+
 #[derive(Debug)]
 pub struct RegressionDetector {
     hybrid_delta: f64,
@@ -159,10 +164,6 @@ impl RegressionDetector {
             fallback_delta,
             degrade_tolerance,
         }
-    }
-
-    pub fn default() -> Self {
-        Self::new(0.15, 0.05, 0.02)
     }
 
     pub fn detect(
@@ -381,7 +382,7 @@ fn median_duration_ms(samples: &[Duration]) -> f64 {
         .collect();
     ms.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let mid = ms.len() / 2;
-    if ms.len() % 2 == 0 {
+    if ms.len().is_multiple_of(2) {
         (ms[mid - 1] + ms[mid]) / 2.0
     } else {
         ms[mid]

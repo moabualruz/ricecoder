@@ -2,8 +2,6 @@
 
 use std::collections::HashMap;
 
-use chrono::Utc;
-
 use crate::types::*;
 
 /// Dashboard manager
@@ -96,6 +94,12 @@ impl DashboardManager {
     }
 }
 
+impl Default for DashboardManager {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Dashboard renderer (placeholder for visualization)
 pub struct DashboardRenderer;
 
@@ -136,5 +140,11 @@ impl DashboardRenderer {
         "<html><body><h1>Dashboard</h1><p>Dashboard visualization would go here</p></body></html>"
             .to_string()
             .to_string()
+    }
+}
+
+impl Default for DashboardRenderer {
+    fn default() -> Self {
+        Self::new()
     }
 }

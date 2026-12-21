@@ -7,6 +7,7 @@ use rmcp::model::{CallToolResult, ContentBlock};
 use std::collections::HashMap;
 
 /// Get human-readable title for a tool
+#[cfg(test)] // mirrors protocol.rs metadata; exercised by coverage tests only
 pub fn tool_title(name: &str) -> &'static str {
     match name {
         "grep" => "File Content Search",
@@ -22,6 +23,7 @@ pub fn tool_title(name: &str) -> &'static str {
 }
 
 /// Get tool metadata annotations (safety, idempotency, destructiveness)
+#[cfg(test)] // mirrors protocol.rs metadata; exercised by coverage tests only
 pub fn tool_annotations(name: &str) -> serde_json::Value {
     let (safe, idempotent, destructive) = match name {
         "rice_edit" | "rice_write" => (false, false, true),
@@ -37,6 +39,7 @@ pub fn tool_annotations(name: &str) -> serde_json::Value {
 }
 
 /// Get tool output schema (varies by tool type)
+#[cfg(test)] // mirrors protocol.rs metadata; exercised by coverage tests only
 pub fn tool_output_schema(name: &str) -> serde_json::Value {
     match name {
         "grep" | "rice_grep" | "rice_nl_search" => search_output_schema(),
@@ -45,6 +48,7 @@ pub fn tool_output_schema(name: &str) -> serde_json::Value {
 }
 
 /// Schema for text-only tool responses
+#[cfg(test)] // mirrors protocol.rs metadata; exercised by coverage tests only
 fn text_only_output_schema() -> serde_json::Value {
     serde_json::json!({
         "type": "object",
@@ -69,6 +73,7 @@ fn text_only_output_schema() -> serde_json::Value {
 }
 
 /// Schema for search tool responses with structured results
+#[cfg(test)] // mirrors protocol.rs metadata; exercised by coverage tests only
 fn search_output_schema() -> serde_json::Value {
     serde_json::json!({
         "type": "object",

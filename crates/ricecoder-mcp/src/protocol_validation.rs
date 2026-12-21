@@ -6,7 +6,6 @@
 use std::{collections::HashMap, sync::Arc};
 
 use regex::Regex;
-use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 
 use crate::{
@@ -414,7 +413,7 @@ impl MCPErrorHandler {
 
     /// Check if an error code represents a client error (4xx)
     pub fn is_client_error(&self, code: i32) -> bool {
-        code >= -32600 && code <= -32000
+        (-32600..=-32000).contains(&code)
     }
 
     /// Check if an error code represents a server error (5xx)
@@ -437,6 +436,16 @@ pub struct MCPComplianceChecker {
 }
 
 impl MCPComplianceChecker {
+    /// Error handler used for protocol errors
+    pub fn error_handler(&self) -> &MCPErrorHandler {
+        &self.error_handler
+    }
+
+    /// Audit logger, when the checker was built with one
+    pub fn audit_logger(&self) -> Option<&Arc<crate::audit::MCPAuditLogger>> {
+        self.audit_logger.as_ref()
+    }
+
     /// Create a new compliance checker
     pub fn new() -> Self {
         Self {

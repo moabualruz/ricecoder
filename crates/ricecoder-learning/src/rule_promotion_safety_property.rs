@@ -1,6 +1,6 @@
-/// Property-based tests for rule promotion safety
-/// **Feature: ricecoder-learning, Property 6: Rule Promotion Safety**
-/// **Validates: Requirements 4.1**
+//! Property-based tests for rule promotion safety
+//! **Feature: ricecoder-learning, Property 6: Rule Promotion Safety**
+//! **Validates: Requirements 4.1**
 
 #[cfg(test)]
 mod tests {
@@ -25,16 +25,16 @@ mod tests {
         })
     }
 
-    /// Property 6: Rule Promotion Safety
-    /// For any rule promotion from project to global scope, the Learning System
-    /// SHALL verify the promoted rule does not conflict with existing global rules.
-    ///
-    /// This property tests that:
-    /// 1. A rule can be promoted from project to global scope
-    /// 2. The promoted rule is validated against existing global rules
-    /// 3. Conflicts are detected before promotion
-    /// 4. The promoted rule has the correct scope and source after promotion
-    #[allow(unused_doc_comments)]
+    // Property 6: Rule Promotion Safety
+    // For any rule promotion from project to global scope, the Learning System
+    // SHALL verify the promoted rule does not conflict with existing global rules.
+    //
+    // This property tests that:
+    // 1. A rule can be promoted from project to global scope
+    // 2. The promoted rule is validated against existing global rules
+    // 3. Conflicts are detected before promotion
+    // 4. The promoted rule has the correct scope and source after promotion
+
     proptest! {
         #[test]
         fn prop_rule_promotion_does_not_create_conflicts(
@@ -81,10 +81,10 @@ mod tests {
         }
     }
 
-    /// Property: Promoted rules maintain data integrity
-    /// For any promoted rule, all original data should be preserved except for
-    /// scope, source, and version which should be updated appropriately.
-    #[allow(unused_doc_comments)]
+    // Property: Promoted rules maintain data integrity
+    // For any promoted rule, all original data should be preserved except for
+    // scope, source, and version which should be updated appropriately.
+
     proptest! {
         #[test]
         fn prop_promoted_rule_maintains_data_integrity(
@@ -115,10 +115,10 @@ mod tests {
         }
     }
 
-    /// Property: Promotion history is accurate
-    /// For any promotion, the promotion history should accurately record
-    /// the promotion event with correct metadata.
-    #[allow(unused_doc_comments)]
+    // Property: Promotion history is accurate
+    // For any promotion, the promotion history should accurately record
+    // the promotion event with correct metadata.
+
     proptest! {
         #[test]
         fn prop_promotion_history_is_accurate(
@@ -142,10 +142,10 @@ mod tests {
         }
     }
 
-    /// Property: Multiple promotions can be tracked independently
-    /// For any set of promotions, each should be tracked independently
-    /// in the promotion history.
-    #[allow(unused_doc_comments)]
+    // Property: Multiple promotions can be tracked independently
+    // For any set of promotions, each should be tracked independently
+    // in the promotion history.
+
     proptest! {
         #[test]
         fn prop_multiple_promotions_tracked_independently(
@@ -180,10 +180,10 @@ mod tests {
         }
     }
 
-    /// Property: Pending promotions are isolated from history
-    /// For any pending promotion, it should not appear in the promotion history
-    /// until it is approved or rejected.
-    #[allow(unused_doc_comments)]
+    // Property: Pending promotions are isolated from history
+    // For any pending promotion, it should not appear in the promotion history
+    // until it is approved or rejected.
+
     proptest! {
         #[test]
         fn prop_pending_promotions_isolated_from_history(
@@ -216,10 +216,10 @@ mod tests {
         }
     }
 
-    /// Property: Conflict detection is consistent
-    /// For any set of rules, conflict detection should be consistent
-    /// regardless of the order in which rules are checked.
-    #[allow(unused_doc_comments)]
+    // Property: Conflict detection is consistent
+    // For any set of rules, conflict detection should be consistent
+    // regardless of the order in which rules are checked.
+
     proptest! {
         #[test]
         fn prop_conflict_detection_is_consistent(
@@ -243,10 +243,10 @@ mod tests {
         }
     }
 
-    /// Property: Validation prevents invalid promotions
-    /// For any promoted rule, validation should ensure it doesn't conflict
-    /// with existing global rules.
-    #[allow(unused_doc_comments)]
+    // Property: Validation prevents invalid promotions
+    // For any promoted rule, validation should ensure it doesn't conflict
+    // with existing global rules.
+
     proptest! {
         #[test]
         fn prop_validation_prevents_invalid_promotions(

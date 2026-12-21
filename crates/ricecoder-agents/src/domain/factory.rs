@@ -509,7 +509,7 @@ mod tests {
 
     #[test]
     fn test_default_factory() {
-        let factory = AgentFactory::default();
+        let factory = AgentFactory;
         let config = create_test_config("web");
 
         assert!(factory.create_agent("web", &config).is_ok());

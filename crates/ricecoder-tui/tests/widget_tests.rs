@@ -93,10 +93,10 @@ fn test_block_with_all_borders() {
     block.render(area, &mut buffer);
 
     // Check corners are rendered (they use special characters)
-    assert_ne!(buffer.get(0, 0).symbol(), " ");
-    assert_ne!(buffer.get(9, 0).symbol(), " ");
-    assert_ne!(buffer.get(0, 4).symbol(), " ");
-    assert_ne!(buffer.get(9, 4).symbol(), " ");
+    assert_ne!(buffer[(0, 0)].symbol(), " ");
+    assert_ne!(buffer[(9, 0)].symbol(), " ");
+    assert_ne!(buffer[(0, 4)].symbol(), " ");
+    assert_ne!(buffer[(9, 4)].symbol(), " ");
 }
 
 #[test]
@@ -137,10 +137,10 @@ fn test_buffer_set_string() {
 
     buffer.set_string(0, 0, "Test", Style::default());
 
-    assert_eq!(buffer.get(0, 0).symbol(), "T");
-    assert_eq!(buffer.get(1, 0).symbol(), "e");
-    assert_eq!(buffer.get(2, 0).symbol(), "s");
-    assert_eq!(buffer.get(3, 0).symbol(), "t");
+    assert_eq!(buffer[(0, 0)].symbol(), "T");
+    assert_eq!(buffer[(1, 0)].symbol(), "e");
+    assert_eq!(buffer[(2, 0)].symbol(), "s");
+    assert_eq!(buffer[(3, 0)].symbol(), "t");
 }
 
 #[test]

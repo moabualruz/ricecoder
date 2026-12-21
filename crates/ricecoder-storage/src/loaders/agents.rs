@@ -145,7 +145,7 @@ impl AgentLoader {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "md") {
+            if path.extension().is_some_and(|ext| ext == "md") {
                 if let Ok(agent) = self.load_from_file(&path) {
                     agents.insert(agent.name.clone(), agent);
                 }

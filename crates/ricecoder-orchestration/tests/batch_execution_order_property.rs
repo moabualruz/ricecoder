@@ -2,18 +2,13 @@
 //! **Feature: ricecoder-orchestration, Property 3: Batch Execution Order**
 //! **Validates: Requirements 2.1**
 
-use std::{collections::HashSet, path::PathBuf, sync::Arc};
+use std::{collections::HashSet, path::PathBuf};
 
 use proptest::prelude::*;
 use ricecoder_orchestration::{
-    BatchExecutor, DependencyGraph, DependencyType, ExecutionOrderer, ParallelizationStrategy,
-    Project, ProjectDependency, ProjectStatus,
+    DependencyGraph, DependencyType, ExecutionOrderer, ParallelizationStrategy, Project,
+    ProjectDependency, ProjectStatus,
 };
-
-/// Strategy for generating random projects
-fn project_name_strategy() -> impl Strategy<Value = String> {
-    "project-[a-z]{1,10}"
-}
 
 /// Strategy for generating random project counts
 fn project_count_strategy() -> impl Strategy<Value = usize> {

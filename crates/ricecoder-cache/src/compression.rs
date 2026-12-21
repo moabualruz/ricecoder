@@ -10,13 +10,14 @@ use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use crate::error::{CacheError, Result};
 
 /// Compression level for cache entries
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CompressionLevel {
     /// No compression (passthrough)
     None,
     /// Fast compression with lower ratio
     Fast,
     /// Balanced compression (default)
+    #[default]
     Default,
     /// Best compression ratio (slower)
     Best,
@@ -24,19 +25,13 @@ pub enum CompressionLevel {
 
 impl CompressionLevel {
     /// Convert to flate2 Compression level
-    fn to_flate2(&self) -> Option<Compression> {
+    fn to_flate2(self) -> Option<Compression> {
         match self {
             CompressionLevel::None => None,
             CompressionLevel::Fast => Some(Compression::fast()),
             CompressionLevel::Default => Some(Compression::default()),
             CompressionLevel::Best => Some(Compression::best()),
         }
-    }
-}
-
-impl Default for CompressionLevel {
-    fn default() -> Self {
-        CompressionLevel::Default
     }
 }
 

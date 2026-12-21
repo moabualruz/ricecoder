@@ -7,9 +7,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    errors::*, project::Project, session::Session, specification::Specification, value_objects::*,
-};
+use crate::{errors::*, project::Project, session::Session, specification::Specification};
 
 /// Validation result for domain operations
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -172,8 +170,8 @@ impl AnalysisService {
     pub fn analyze_specification_progress(
         specification: &Specification,
     ) -> DomainResult<SpecificationProgress> {
-        let has_requirements = specification.requirements().len() > 0;
-        let has_tasks = specification.tasks().len() > 0;
+        let has_requirements = !specification.requirements().is_empty();
+        let has_tasks = !specification.tasks().is_empty();
         let completion_percentage = specification.completion_percentage();
 
         let status = match (has_requirements, has_tasks, completion_percentage) {

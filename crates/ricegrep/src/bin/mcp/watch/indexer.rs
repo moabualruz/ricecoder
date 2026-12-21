@@ -2,7 +2,7 @@
 //!
 //! Handles incremental index updates when files change during watch mode.
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use ricegrep::admin::AdminToolset;
 use std::path::{Path, PathBuf};
 

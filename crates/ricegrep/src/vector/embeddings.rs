@@ -8,16 +8,16 @@ use std::{collections::HashMap, num::NonZeroUsize, sync::Arc};
 use anyhow::{anyhow, Context, Result};
 use fastembed::{EmbeddingModel, InitOptions, TextEmbedding};
 use lru::LruCache;
-use once_cell::sync::Lazy;
 use parking_lot::{Mutex, RwLock};
 use serde::Deserialize;
 
 use crate::{chunking::Chunk, vector::observability::VectorTelemetry};
 
 /// Supported embedding model types.
-#[derive(Debug, Clone, Deserialize, Eq, PartialEq, Hash)]
+#[derive(Debug, Clone, Deserialize, Eq, PartialEq, Hash, Default)]
 pub enum EmbeddingModelKind {
     /// all-MiniLM-L6-v2: Fast, general-purpose (384 dimensions)
+    #[default]
     AllMiniLML6V2,
     /// BGE-small-en-v1.5: Good quality/speed balance (384 dimensions)
     BgeSmallEnV15,
@@ -46,12 +46,6 @@ impl EmbeddingModelKind {
             EmbeddingModelKind::BgeBaseEnV15 => 768,
             EmbeddingModelKind::MultilingualE5Small => 384,
         }
-    }
-}
-
-impl Default for EmbeddingModelKind {
-    fn default() -> Self {
-        EmbeddingModelKind::AllMiniLML6V2
     }
 }
 
@@ -184,7 +178,7 @@ impl EmbeddingGenerator {
             let embeddings = self.embed_texts(&texts)?;
 
             let mut cache = self.cache.lock();
-            for (slot_idx, embedding) in pending_indices.into_iter().zip(embeddings.into_iter()) {
+            for (slot_idx, embedding) in pending_indices.into_iter().zip(embeddings) {
                 let chunk = &chunks[slot_idx];
                 cache.put(chunk.id, embedding.clone());
                 results[slot_idx] = (chunk.id, embedding);

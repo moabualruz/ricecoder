@@ -5,7 +5,7 @@
 
 use std::env;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Child;
 use std::time::Duration;
 
@@ -34,7 +34,7 @@ impl ShellDetector {
     /// println!("Preferred shell: {}", shell);
     /// ```
     pub fn preferred() -> String {
-        if let Some(shell) = env::var("SHELL").ok() {
+        if let Ok(shell) = env::var("SHELL") {
             debug!(shell = %shell, "Using SHELL environment variable");
             return shell;
         }
@@ -57,7 +57,7 @@ impl ShellDetector {
     /// assert!(!shell.contains("fish") && !shell.contains("nu"));
     /// ```
     pub fn acceptable() -> String {
-        if let Some(shell) = env::var("SHELL").ok() {
+        if let Ok(shell) = env::var("SHELL") {
             let basename = Path::new(&shell)
                 .file_name()
                 .and_then(|n| n.to_str())
@@ -120,7 +120,7 @@ impl ShellDetector {
         #[cfg(all(unix, not(target_os = "macos")))]
         {
             // Try to find bash
-            if let Some(bash) = which::which("bash").ok() {
+            if let Ok(bash) = which::which("bash") {
                 debug!(bash = %bash.display(), "Found bash via PATH");
                 return bash.to_string_lossy().to_string();
             }

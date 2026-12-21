@@ -14,18 +14,6 @@ fn arb_spec_id() -> impl Strategy<Value = String> {
     "[a-z0-9_-]{1,20}".prop_map(|s| s)
 }
 
-fn arb_spec_name() -> impl Strategy<Value = String> {
-    "[A-Za-z0-9 ]{1,50}".prop_map(|s| s)
-}
-
-fn arb_spec_version() -> impl Strategy<Value = String> {
-    r"[0-9]\.[0-9]\.[0-9]".prop_map(|s| s)
-}
-
-fn arb_precedence_level() -> impl Strategy<Value = u32> {
-    0u32..=2u32
-}
-
 fn arb_spec_with_inheritance(id: String, precedence_level: u32, parent_id: Option<String>) -> Spec {
     Spec {
         id,

@@ -1,10 +1,10 @@
-/// Property-based tests for rule validation accuracy
-///
-/// **Feature: ricecoder-learning, Property 4: Rule Validation Accuracy**
-/// **Validates: Requirements 2.3**
-///
-/// Tests that the rule validator correctly accepts valid rules and rejects invalid rules
-/// across a wide range of randomly generated scenarios.
+//! Property-based tests for rule validation accuracy
+//!
+//! **Feature: ricecoder-learning, Property 4: Rule Validation Accuracy**
+//! **Validates: Requirements 2.3**
+//!
+//! Tests that the rule validator correctly accepts valid rules and rejects invalid rules
+//! across a wide range of randomly generated scenarios.
 
 #[cfg(test)]
 mod tests {
@@ -78,10 +78,10 @@ mod tests {
         ]
     }
 
-    /// Property 4: Valid rules are accepted
-    ///
-    /// For any valid rule, the validator SHALL accept it without errors.
-    #[allow(unused_doc_comments)]
+    // Property 4: Valid rules are accepted
+    //
+    // For any valid rule, the validator SHALL accept it without errors.
+
     proptest! {
         #[test]
         fn prop_valid_rules_accepted(rule in valid_rule_strategy()) {

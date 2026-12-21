@@ -10,11 +10,6 @@ use ricecoder_orchestration::{
     DependencyGraph, DependencyType, Project, ProjectDependency, ProjectStatus,
 };
 
-/// Strategy for generating project names
-fn project_name_strategy() -> impl Strategy<Value = String> {
-    "[a-z][a-z0-9-]{0,10}".prop_map(|s| s.to_string())
-}
-
 /// Strategy for generating unique project names
 fn unique_project_names_strategy() -> impl Strategy<Value = Vec<String>> {
     prop::collection::vec("[a-z][a-z0-9-]{0,10}".prop_map(|s| s.to_string()), 1..10).prop_map(

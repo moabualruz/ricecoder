@@ -76,12 +76,9 @@ pub trait ErrorContext<T, E> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
     #[derive(Debug)]
     enum TestError {
         Io(std::io::Error),
-        Custom(String),
     }
 
     impl_error_from!(std::io::Error => TestError::Io);
@@ -90,6 +87,7 @@ mod tests {
     fn test_error_conversion() {
         let io_err = std::io::Error::new(std::io::ErrorKind::NotFound, "file not found");
         let test_err: TestError = io_err.into();
-        assert!(matches!(test_err, TestError::Io(_)));
+        let TestError::Io(inner) = test_err;
+        assert_eq!(inner.kind(), std::io::ErrorKind::NotFound);
     }
 }

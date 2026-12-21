@@ -25,5 +25,6 @@ pub use collection::CollectionAccess;
 // impl_error_from! is exported at crate root via #[macro_export]
 pub use logging::{
     create as create_logger, format_error, init as init_logging, LogLevel, LogOptions, Logger,
+    ParseLogLevelError,
 };
 pub use validation::{Validatable, ValidationError, Validator};

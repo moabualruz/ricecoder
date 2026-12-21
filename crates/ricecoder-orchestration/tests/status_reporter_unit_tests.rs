@@ -12,118 +12,114 @@ use ricecoder_orchestration::{
 
 /// Helper function to create a test workspace with multiple projects
 fn create_complex_workspace() -> Workspace {
-    let mut workspace = Workspace::default();
-
-    // Create 5 projects with different statuses
-    workspace.projects = vec![
-        Project {
-            path: PathBuf::from("/workspace/project-core"),
-            name: "project-core".to_string(),
-            project_type: "rust".to_string(),
-            version: "1.0.0".to_string(),
-            status: ProjectStatus::Healthy,
-        },
-        Project {
-            path: PathBuf::from("/workspace/project-api"),
-            name: "project-api".to_string(),
-            project_type: "rust".to_string(),
-            version: "0.5.0".to_string(),
-            status: ProjectStatus::Healthy,
-        },
-        Project {
-            path: PathBuf::from("/workspace/project-cli"),
-            name: "project-cli".to_string(),
-            project_type: "rust".to_string(),
-            version: "0.3.0".to_string(),
-            status: ProjectStatus::Warning,
-        },
-        Project {
-            path: PathBuf::from("/workspace/project-web"),
-            name: "project-web".to_string(),
-            project_type: "typescript".to_string(),
-            version: "2.0.0".to_string(),
-            status: ProjectStatus::Healthy,
-        },
-        Project {
-            path: PathBuf::from("/workspace/project-mobile"),
-            name: "project-mobile".to_string(),
-            project_type: "typescript".to_string(),
-            version: "1.5.0".to_string(),
-            status: ProjectStatus::Critical,
-        },
-    ];
-
-    // Create dependencies
-    workspace.dependencies = vec![
-        ProjectDependency {
-            from: "project-api".to_string(),
-            to: "project-core".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^1.0.0".to_string(),
-        },
-        ProjectDependency {
-            from: "project-cli".to_string(),
-            to: "project-core".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^1.0.0".to_string(),
-        },
-        ProjectDependency {
-            from: "project-cli".to_string(),
-            to: "project-api".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.5.0".to_string(),
-        },
-        ProjectDependency {
-            from: "project-web".to_string(),
-            to: "project-api".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.5.0".to_string(),
-        },
-        ProjectDependency {
-            from: "project-mobile".to_string(),
-            to: "project-api".to_string(),
-            dependency_type: DependencyType::Direct,
-            version_constraint: "^0.5.0".to_string(),
-        },
-        ProjectDependency {
-            from: "project-mobile".to_string(),
-            to: "project-core".to_string(),
-            dependency_type: DependencyType::Transitive,
-            version_constraint: "^1.0.0".to_string(),
-        },
-    ];
-
-    // Configure workspace rules
-    workspace.config = WorkspaceConfig {
-        rules: vec![
-            WorkspaceRule {
-                name: "no-circular-dependencies".to_string(),
-                rule_type: RuleType::DependencyConstraint,
-                enabled: true,
+    Workspace {
+        // Create 5 projects with different statuses
+        projects: vec![
+            Project {
+                path: PathBuf::from("/workspace/project-core"),
+                name: "project-core".to_string(),
+                project_type: "rust".to_string(),
+                version: "1.0.0".to_string(),
+                status: ProjectStatus::Healthy,
             },
-            WorkspaceRule {
-                name: "naming-convention".to_string(),
-                rule_type: RuleType::NamingConvention,
-                enabled: true,
+            Project {
+                path: PathBuf::from("/workspace/project-api"),
+                name: "project-api".to_string(),
+                project_type: "rust".to_string(),
+                version: "0.5.0".to_string(),
+                status: ProjectStatus::Healthy,
             },
-            WorkspaceRule {
-                name: "architectural-boundary".to_string(),
-                rule_type: RuleType::ArchitecturalBoundary,
-                enabled: false,
+            Project {
+                path: PathBuf::from("/workspace/project-cli"),
+                name: "project-cli".to_string(),
+                project_type: "rust".to_string(),
+                version: "0.3.0".to_string(),
+                status: ProjectStatus::Warning,
+            },
+            Project {
+                path: PathBuf::from("/workspace/project-web"),
+                name: "project-web".to_string(),
+                project_type: "typescript".to_string(),
+                version: "2.0.0".to_string(),
+                status: ProjectStatus::Healthy,
+            },
+            Project {
+                path: PathBuf::from("/workspace/project-mobile"),
+                name: "project-mobile".to_string(),
+                project_type: "typescript".to_string(),
+                version: "1.5.0".to_string(),
+                status: ProjectStatus::Critical,
             },
         ],
-        settings: serde_json::json!({}),
-    };
-
-    // Set workspace metrics
-    workspace.metrics = WorkspaceMetrics {
-        total_projects: 5,
-        total_dependencies: 6,
-        compliance_score: 0.85,
-        health_status: HealthStatus::Warning,
-    };
-
-    workspace
+        // Create dependencies
+        dependencies: vec![
+            ProjectDependency {
+                from: "project-api".to_string(),
+                to: "project-core".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^1.0.0".to_string(),
+            },
+            ProjectDependency {
+                from: "project-cli".to_string(),
+                to: "project-core".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^1.0.0".to_string(),
+            },
+            ProjectDependency {
+                from: "project-cli".to_string(),
+                to: "project-api".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.5.0".to_string(),
+            },
+            ProjectDependency {
+                from: "project-web".to_string(),
+                to: "project-api".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.5.0".to_string(),
+            },
+            ProjectDependency {
+                from: "project-mobile".to_string(),
+                to: "project-api".to_string(),
+                dependency_type: DependencyType::Direct,
+                version_constraint: "^0.5.0".to_string(),
+            },
+            ProjectDependency {
+                from: "project-mobile".to_string(),
+                to: "project-core".to_string(),
+                dependency_type: DependencyType::Transitive,
+                version_constraint: "^1.0.0".to_string(),
+            },
+        ],
+        // Configure workspace rules
+        config: WorkspaceConfig {
+            rules: vec![
+                WorkspaceRule {
+                    name: "no-circular-dependencies".to_string(),
+                    rule_type: RuleType::DependencyConstraint,
+                    enabled: true,
+                },
+                WorkspaceRule {
+                    name: "naming-convention".to_string(),
+                    rule_type: RuleType::NamingConvention,
+                    enabled: true,
+                },
+                WorkspaceRule {
+                    name: "architectural-boundary".to_string(),
+                    rule_type: RuleType::ArchitecturalBoundary,
+                    enabled: false,
+                },
+            ],
+            settings: serde_json::json!({}),
+        },
+        // Set workspace metrics
+        metrics: WorkspaceMetrics {
+            total_projects: 5,
+            total_dependencies: 6,
+            compliance_score: 0.85,
+            health_status: HealthStatus::Warning,
+        },
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -292,14 +288,16 @@ fn test_compliance_summary_with_all_healthy() {
 
 #[test]
 fn test_aggregated_metrics_with_single_project() {
-    let mut workspace = Workspace::default();
-    workspace.projects = vec![Project {
-        path: PathBuf::from("/workspace/single"),
-        name: "single".to_string(),
-        project_type: "rust".to_string(),
-        version: "0.1.0".to_string(),
-        status: ProjectStatus::Healthy,
-    }];
+    let workspace = Workspace {
+        projects: vec![Project {
+            path: PathBuf::from("/workspace/single"),
+            name: "single".to_string(),
+            project_type: "rust".to_string(),
+            version: "0.1.0".to_string(),
+            status: ProjectStatus::Healthy,
+        }],
+        ..Default::default()
+    };
 
     let reporter = StatusReporter::new(workspace);
     let metrics = reporter

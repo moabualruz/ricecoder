@@ -9,17 +9,13 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use async_trait::async_trait;
-use ricecoder_cache::{
-    storage::CacheEntry, Cache as ExternalCache, CacheConfig as ExternalCacheConfig,
-};
+use ricecoder_cache::{Cache as ExternalCache, CacheConfig as ExternalCacheConfig};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, info, warn};
 
 use crate::{
     error::{Error, Result, ToolError},
-    metadata::ToolMetadata,
     tool_execution::{ToolExecutionContext, ToolExecutionResult, ToolExecutor},
 };
 
@@ -137,7 +133,7 @@ impl ToolOrchestrator {
         info!("Executing pipeline: {} ({})", pipeline.name, pipeline.id);
 
         // Check cache first
-        if let Some(cached_result) = self.check_pipeline_cache(&context).await? {
+        if let Some(cached_result) = self.check_pipeline_cache(context).await? {
             info!("Pipeline result served from cache: {}", context.pipeline_id);
             return Ok(cached_result);
         }
@@ -168,7 +164,7 @@ impl ToolOrchestrator {
 
         // Cache successful results
         if success {
-            self.cache_pipeline_result(&context, &result).await?;
+            self.cache_pipeline_result(context, &result).await?;
         }
 
         // Update statistics
@@ -444,7 +440,7 @@ impl ToolOrchestrator {
     fn resolve_parameter_references(
         &self,
         parameters: &mut HashMap<String, serde_json::Value>,
-        context: &PipelineExecutionContext,
+        _context: &PipelineExecutionContext,
     ) -> Result<()> {
         // Simple parameter reference resolution
         // Format: ${step_id.output_field} or ${step_id}
@@ -562,9 +558,10 @@ impl PipelineStats {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
+    use async_trait::async_trait;
 
     use super::*;
+    use crate::metadata::ToolMetadata;
 
     // Mock tool executor for testing
     struct MockToolExecutor;

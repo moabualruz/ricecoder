@@ -7,12 +7,12 @@
 //! - Immutable identity
 //! - Completion percentage calculation
 
+mod aggregate;
 mod requirement;
-mod specification;
 mod task;
 #[cfg(test)]
 mod tests;
 
+pub use aggregate::{SpecStatus, Specification};
 pub use requirement::Requirement;
-pub use specification::{SpecStatus, Specification};
 pub use task::{Task, TaskStatus};

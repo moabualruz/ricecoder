@@ -299,7 +299,7 @@ mod tests {
         assert_eq!(report.change_id, "change-1");
         assert_eq!(report.affected_projects.len(), 1);
         assert_eq!(report.impact_level, ImpactLevel::Critical);
-        assert!(report.details[0].required_actions.len() > 0);
+        assert!(!report.details[0].required_actions.is_empty());
     }
 
     #[test]
@@ -483,7 +483,7 @@ mod tests {
         assert_eq!(report.details.len(), 1);
         assert_eq!(report.details[0].project, "project-a");
         assert!(report.details[0].reason.contains("Breaking"));
-        assert!(report.details[0].required_actions.len() > 0);
+        assert!(!report.details[0].required_actions.is_empty());
     }
 
     #[test]

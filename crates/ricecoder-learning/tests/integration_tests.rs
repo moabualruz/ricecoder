@@ -82,7 +82,7 @@ async fn test_workflow_decision_capture_to_pattern_extraction_to_rule_creation()
     assert_eq!(stored_patterns.len(), pattern_ids.len());
 
     // Step 4: Create rules from patterns
-    for (idx, pattern) in stored_patterns.iter().enumerate() {
+    for (idx, _pattern) in stored_patterns.iter().enumerate() {
         let rule = Rule::new(
             RuleScope::Session,
             format!("pattern_{}", idx), // Use unique pattern to avoid conflicts
@@ -180,7 +180,7 @@ async fn test_workflow_pattern_validation_and_confidence_update() {
     for pattern_id in pattern_ids {
         let pattern = manager.get_pattern(&pattern_id).await.unwrap();
         let validation_score = manager.validate_pattern(&pattern).await.unwrap();
-        assert!(validation_score >= 0.0 && validation_score <= 1.0);
+        assert!((0.0..=1.0).contains(&validation_score));
 
         // Update confidence based on validation
         manager

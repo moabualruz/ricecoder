@@ -8,7 +8,6 @@
 //! - Memory pressure testing
 
 use std::{
-    collections::HashMap,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -17,12 +16,9 @@ use tokio::{
     sync::{RwLock, Semaphore},
     task,
 };
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
-use crate::{
-    monitor::{PerformanceMetrics, PerformanceMonitor},
-    profiler::PerformanceProfiler,
-};
+use crate::profiler::PerformanceProfiler;
 
 /// Enterprise workload simulator
 pub struct EnterpriseSimulator {
@@ -38,6 +34,12 @@ pub struct EnterpriseSimulator {
     memory_pressure_multiplier: f64,
     /// MCP tool call frequency
     mcp_tool_frequency: f64,
+}
+
+impl Default for EnterpriseSimulator {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl EnterpriseSimulator {
@@ -90,7 +92,8 @@ impl EnterpriseSimulator {
         }));
 
         // Start background tasks
-        let (shutdown_tx, mut shutdown_rx) = tokio::sync::mpsc::channel(1);
+        // Keep the receiver alive so the spawned tasks do not see a closed channel.
+        let (shutdown_tx, _shutdown_rx) = tokio::sync::mpsc::channel::<()>(1);
 
         // User session simulator
         let session_simulator =
@@ -107,18 +110,6 @@ impl EnterpriseSimulator {
         // Large codebase analysis simulator
         let codebase_analyzer =
             self.spawn_codebase_analyzer(simulation_state.clone(), shutdown_tx.clone());
-
-        // Wait for duration or shutdown signal
-        let simulation_task = async {
-            tokio::select! {
-                _ = tokio::time::sleep(duration) => {
-                    info!("Simulation duration completed");
-                }
-                _ = shutdown_rx.recv() => {
-                    warn!("Simulation received shutdown signal");
-                }
-            }
-        };
 
         // Wait for all tasks
         let (session_result, mcp_result, memory_result, codebase_result) = tokio::join!(
@@ -300,7 +291,7 @@ impl EnterpriseSimulator {
 
                 // Simulate analyzing files (100 files per "batch")
                 let batches = file_count / 100;
-                for batch in 0..batches {
+                for _ in 0..batches {
                     // Simulate file processing time
                     let processing_time = Duration::from_millis(10 + (rand::random::<u64>() % 20));
                     tokio::time::sleep(processing_time).await;
@@ -397,7 +388,7 @@ pub struct TaskResults {
 impl SimulationResult {
     /// Generate a comprehensive simulation report
     pub fn generate_report(&self) -> String {
-        let mut report = format!("=== Enterprise Workload Simulation Report ===\n");
+        let mut report = "=== Enterprise Workload Simulation Report ===\n".to_string();
         report.push_str(&format!("Duration: {:.2}s\n", self.duration.as_secs_f64()));
         report.push_str(&format!(
             "Active Sessions: {}\n",

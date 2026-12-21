@@ -109,12 +109,12 @@ impl Evaluator {
     fn enable_java_tests(test_dir: &Path) -> Result<(), BenchmarkError> {
         use walkdir::WalkDir;
 
+        let disabled = regex::Regex::new(r"@Disabled\([^)]*\)\s*\n")?;
         for entry in WalkDir::new(test_dir) {
             let entry = entry?;
             if entry.path().extension().and_then(|s| s.to_str()) == Some("java") {
                 let content = std::fs::read_to_string(entry.path())?;
-                let new_content =
-                    regex::Regex::new(r"@Disabled\([^)]*\)\s*\n")?.replace_all(&content, "");
+                let new_content = disabled.replace_all(&content, "");
                 std::fs::write(entry.path(), new_content.as_ref())?;
             }
         }
@@ -131,11 +131,11 @@ impl Evaluator {
         // Replace test directory path with just the name
         output.replace(
             &test_dir.to_string_lossy().to_string(),
-            &test_dir
+            test_dir
                 .file_name()
                 .unwrap_or_default()
                 .to_string_lossy()
-                .to_string(),
+                .as_ref(),
         )
     }
 }

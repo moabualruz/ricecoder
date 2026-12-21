@@ -11,7 +11,7 @@ use memmap2::{Mmap, MmapOptions};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
-use crate::chunking::{Chunk, ChunkMetadata, LanguageKind};
+use crate::chunking::Chunk;
 
 const VERSION: u32 = 1;
 const HEADER_SIZE: usize = std::mem::size_of::<MetadataHeader>();
@@ -253,6 +253,7 @@ impl MetadataAppender {
             .read(true)
             .write(true)
             .create(true)
+            .truncate(false)
             .open(&delta_path)?;
         let metadata = file.metadata()?;
         let header = if metadata.len() >= DELTA_HEADER_SIZE as u64 {
@@ -272,6 +273,11 @@ impl MetadataAppender {
             path: delta_path,
             header,
         })
+    }
+
+    /// Path of the delta file this appender writes to
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     pub fn append_chunk(&mut self, chunk: &Chunk) -> Result<(), MetadataError> {
@@ -382,7 +388,7 @@ impl MetadataWriter {
         let mut hasher = Sha256::new();
         hasher.update(&self.string_table);
         for record in &self.records {
-            hasher.update(&record.to_bytes());
+            hasher.update(record.to_bytes());
         }
         let digest = hasher.finalize();
         let mut bytes = [0u8; 8];
@@ -391,17 +397,27 @@ impl MetadataWriter {
     }
 }
 
+impl Default for MetadataWriter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub struct MetadataStore {
     mmap: Arc<Mmap>,
     header: MetadataHeader,
     string_table_offset: usize,
-    string_table_size: usize,
     records_offset: usize,
     chunk_index: HashMap<u64, RecordPointer>,
     delta: Option<DeltaStore>,
 }
 
 impl MetadataStore {
+    /// Header read from the metadata file
+    pub fn header(&self) -> &MetadataHeader {
+        &self.header
+    }
+
     pub fn load(path: &Path) -> Result<Self, MetadataError> {
         let file = File::open(path)?;
         let mmap = unsafe { MmapOptions::new().map(&file)? };
@@ -442,7 +458,6 @@ impl MetadataStore {
             mmap: Arc::new(mmap),
             header,
             string_table_offset,
-            string_table_size,
             records_offset,
             chunk_index,
             delta,
@@ -463,7 +478,7 @@ impl MetadataStore {
                 ));
             }
             let mut index = HashMap::with_capacity(entry_count);
-            for chunk_bytes in contents.chunks_exact(CHUNK_MAP_ENTRY_SIZE) {
+            for chunk_bytes in contents.as_chunks::<CHUNK_MAP_ENTRY_SIZE>().0 {
                 let chunk_id = u64::from_le_bytes(chunk_bytes[0..8].try_into().unwrap());
                 let offset = u64::from_le_bytes(chunk_bytes[8..16].try_into().unwrap());
                 if offset < records_offset as u64 {
@@ -472,7 +487,7 @@ impl MetadataStore {
                     ));
                 }
                 let relative = offset - records_offset as u64;
-                if relative % RECORD_SIZE as u64 != 0 {
+                if !relative.is_multiple_of(RECORD_SIZE as u64) {
                     return Err(MetadataError::Integrity(
                         "chunk map offset misaligned".into(),
                     ));

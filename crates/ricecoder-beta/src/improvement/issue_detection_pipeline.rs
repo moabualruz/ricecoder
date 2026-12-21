@@ -1,12 +1,15 @@
 //! Automated issue detection and escalation pipeline
 
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use ricecoder_monitoring::{
     error_tracking::{AlertManager, ErrorTracker, IncidentManager},
     types::{Alert, AlertStatus, ErrorEvent, EventId, Severity as MonitoringSeverity},
 };
-use tokio::{sync::mpsc, time};
+use tokio::{
+    sync::{mpsc, Mutex},
+    time,
+};
 
 use super::types::*;
 
@@ -57,14 +60,14 @@ impl IssueDetectionPipeline {
 
         self.error_tracker
             .lock()
-            .unwrap()
+            .await
             .start()
             .await
             .map_err(|e| ContinuousImprovementError::IssueDetectionError(e.to_string()))?;
 
         self.alert_manager
             .lock()
-            .unwrap()
+            .await
             .start()
             .await
             .map_err(|e| ContinuousImprovementError::IssueDetectionError(e.to_string()))?;
@@ -120,14 +123,14 @@ impl IssueDetectionPipeline {
 
         self.alert_manager
             .lock()
-            .unwrap()
+            .await
             .stop()
             .await
             .map_err(|e| ContinuousImprovementError::IssueDetectionError(e.to_string()))?;
 
         self.error_tracker
             .lock()
-            .unwrap()
+            .await
             .stop()
             .await
             .map_err(|e| ContinuousImprovementError::IssueDetectionError(e.to_string()))?;
@@ -137,7 +140,7 @@ impl IssueDetectionPipeline {
     }
 
     /// Report an error
-    pub fn report_error(
+    pub async fn report_error(
         &self,
         message: String,
         error_type: String,
@@ -158,12 +161,12 @@ impl IssueDetectionPipeline {
             severity,
         };
 
-        self.error_tracker.lock().unwrap().track_error(event);
+        self.error_tracker.lock().await.track_error(event);
     }
 
     /// Get issue insights
     pub async fn get_insights(&self) -> Result<IssueInsights, ContinuousImprovementError> {
-        let error_stats = self.error_tracker.lock().unwrap().get_error_stats(None);
+        let error_stats = self.error_tracker.lock().await.get_error_stats(None);
 
         // Get critical issues (simplified - would analyze recent errors)
         let critical_issues = vec![
@@ -216,7 +219,7 @@ impl IssueDetectionPipeline {
     ) -> Result<(), ContinuousImprovementError> {
         tracing::info!("Performing issue detection");
 
-        let error_stats = error_tracker.lock().unwrap().get_error_stats(None);
+        let error_stats = error_tracker.lock().await.get_error_stats(None);
 
         // Check error rate threshold
         let total_errors = error_stats.total_errors as f64;
@@ -238,7 +241,7 @@ impl IssueDetectionPipeline {
                 // Create incident for enterprise escalation
                 let alert = alert_manager
                     .lock()
-                    .unwrap()
+                    .await
                     .get_active_alerts()
                     .first()
                     .cloned()
@@ -256,7 +259,7 @@ impl IssueDetectionPipeline {
                         }
                     });
 
-                let incident = incident_manager.lock().unwrap().create_incident(&alert);
+                let incident = incident_manager.lock().await.create_incident(&alert);
                 tracing::info!("Enterprise incident created: {}", incident.title);
             }
         }
@@ -265,7 +268,7 @@ impl IssueDetectionPipeline {
         if Self::detect_performance_degradation() {
             tracing::warn!("Performance degradation detected");
 
-            alert_manager.lock().unwrap().create_alert(
+            alert_manager.lock().await.create_alert(
                 "performance_degradation".to_string(),
                 "Performance degradation detected".to_string(),
                 MonitoringSeverity::Medium,
@@ -282,7 +285,7 @@ impl IssueDetectionPipeline {
                 thresholds.security_incident_threshold
             );
 
-            alert_manager.lock().unwrap().create_alert(
+            alert_manager.lock().await.create_alert(
                 "security_incident_threshold".to_string(),
                 format!(
                     "Security incident threshold exceeded: {}",
@@ -296,7 +299,7 @@ impl IssueDetectionPipeline {
         tracing::info!(
             "Issue detection complete - Errors: {}, Alerts: {}",
             error_stats.total_errors,
-            alert_manager.lock().unwrap().get_active_alerts().len()
+            alert_manager.lock().await.get_active_alerts().len()
         );
 
         Ok(())

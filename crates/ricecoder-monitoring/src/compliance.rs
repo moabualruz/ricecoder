@@ -1,11 +1,10 @@
 //! Compliance reporting and enterprise monitoring
 
-use std::{collections::HashMap, sync::Arc, time::Duration as StdDuration};
+use std::collections::HashMap;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use dashmap::DashMap;
 use once_cell::sync::Lazy;
-use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use tokio::{sync::mpsc, time};
 
@@ -495,7 +494,7 @@ impl ComplianceEngine {
             })
             .collect();
 
-        reports.sort_by(|a, b| b.generated_at.cmp(&a.generated_at));
+        reports.sort_by_key(|a| std::cmp::Reverse(a.generated_at));
 
         if let Some(limit) = limit {
             reports.truncate(limit);
@@ -774,5 +773,11 @@ impl DataRetentionManager {
         } else {
             true // Retain by default if no policy
         }
+    }
+}
+
+impl Default for DataRetentionManager {
+    fn default() -> Self {
+        Self::new()
     }
 }

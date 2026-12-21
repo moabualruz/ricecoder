@@ -8,7 +8,6 @@ use crate::models::SkillInfo;
 use crate::permissions::{SkillPermission, SkillPermissionAction, SkillPermissionChecker};
 use crate::registry::SkillRegistry;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::path::Path;
 
 /// Skill tool input parameters (OpenCode parameters schema)
@@ -87,13 +86,13 @@ impl SkillToolProvider {
         ];
 
         for skill in accessible_skills {
-            desc.push(format!("  <skill>"));
+            desc.push("  <skill>".to_string());
             desc.push(format!("    <name>{}</name>", skill.name));
             desc.push(format!(
                 "    <description>{}</description>",
                 skill.description
             ));
-            desc.push(format!("  </skill>"));
+            desc.push("  </skill>".to_string());
         }
 
         desc.push("</available_skills>".to_string());
@@ -194,6 +193,7 @@ impl SkillToolProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     #[tokio::test]
     async fn test_skill_tool_description() {

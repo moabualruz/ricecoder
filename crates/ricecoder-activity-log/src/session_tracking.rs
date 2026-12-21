@@ -5,10 +5,9 @@ use std::collections::HashMap;
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
-use uuid::Uuid;
 
 use crate::{
-    error::{ActivityLogError, ActivityLogResult},
+    error::ActivityLogResult,
     events::{ActivityEvent, EventCategory, LogLevel},
 };
 

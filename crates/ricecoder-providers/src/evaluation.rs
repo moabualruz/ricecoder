@@ -14,7 +14,7 @@ use tokio::sync::RwLock;
 
 use crate::{
     error::ProviderError,
-    models::{ChatRequest, Message, ModelInfo},
+    models::{ChatRequest, Message},
     performance_monitor::ProviderPerformanceMonitor,
     provider::Provider,
 };
@@ -90,6 +90,11 @@ impl ProviderEvaluator {
             benchmarks: Self::default_benchmarks(),
             performance_monitor,
         }
+    }
+
+    /// Performance monitor this evaluator was created with
+    pub fn performance_monitor(&self) -> &Arc<ProviderPerformanceMonitor> {
+        &self.performance_monitor
     }
 
     /// Evaluate a provider with all benchmarks
@@ -325,7 +330,6 @@ impl ProviderEvaluator {
         vec![
             Benchmark {
                 name: "basic_chat".to_string(),
-                description: "Basic conversational capabilities".to_string(),
                 weight: 1.0,
                 test_cases: vec![
                     TestCase {
@@ -340,7 +344,6 @@ impl ProviderEvaluator {
             },
             Benchmark {
                 name: "code_generation".to_string(),
-                description: "Code generation capabilities".to_string(),
                 weight: 1.5,
                 test_cases: vec![TestCase {
                     prompt: "Write a Python function to calculate fibonacci numbers".to_string(),
@@ -349,7 +352,6 @@ impl ProviderEvaluator {
             },
             Benchmark {
                 name: "reasoning".to_string(),
-                description: "Logical reasoning capabilities".to_string(),
                 weight: 1.2,
                 test_cases: vec![TestCase {
                     prompt: "If all cats are mammals and some mammals are pets, are all cats pets?"
@@ -365,7 +367,6 @@ impl ProviderEvaluator {
 #[derive(Debug, Clone)]
 struct Benchmark {
     name: String,
-    description: String,
     weight: f64,
     test_cases: Vec<TestCase>,
 }

@@ -18,9 +18,11 @@ use crate::error::{SessionError, SessionResult};
 /// Runtime session status (ephemeral, in-memory only)
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type")]
+#[derive(Default)]
 pub enum RuntimeStatus {
     /// Session is idle (ready for new prompts)
     #[serde(rename = "idle")]
+    #[default]
     Idle,
 
     /// Session is busy processing
@@ -37,12 +39,6 @@ pub enum RuntimeStatus {
         /// Next retry time (milliseconds since epoch)
         next: i64,
     },
-}
-
-impl Default for RuntimeStatus {
-    fn default() -> Self {
-        RuntimeStatus::Idle
-    }
 }
 
 /// Runtime state manager for session coordination

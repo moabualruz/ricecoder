@@ -5,7 +5,6 @@
 
 use std::path::PathBuf;
 
-use chrono::Utc;
 use proptest::prelude::*;
 use ricecoder_refactoring::{
     Refactoring, RefactoringOptions, RefactoringTarget, RefactoringType, RollbackHandler,

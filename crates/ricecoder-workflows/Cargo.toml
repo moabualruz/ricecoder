@@ -23,9 +23,16 @@ uuid = { workspace = true }
 # RiceCoder internal dependencies
 ricecoder-sessions = { workspace = true }
 
+# Optional MCP tool integration (see the `mcp` feature)
+ricecoder-mcp = { workspace = true, optional = true }
+
 # DI registration (via ricecoder-common to avoid circular deps)
 ricecoder-common = { workspace = true }
 inventory = { workspace = true }
+
+[features]
+# Lets workflow steps invoke MCP tools via WorkflowEngineMcpExt
+mcp = ["dep:ricecoder-mcp"]
 
 [dev-dependencies]
 proptest = { workspace = true }

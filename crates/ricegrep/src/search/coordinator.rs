@@ -7,11 +7,9 @@ use crate::{
     api::models::{SearchFilters as ApiFilters, SearchRequest, SearchResponse, SearchResult},
     chunking::{ChunkMetadata, LanguageKind},
     metadata::{ChunkMetadataView, MetadataStore},
-    nlq::{IntentClassifier, QueryEnricher, QueryFilter, QueryIntent, QueryParser},
+    nlq::{IntentClassifier, QueryEnricher, QueryFilter, QueryParser},
     vector::{
-        fallback::{FallbackHit, FallbackResult},
-        qdrant::SearchFilters as VectorFilters,
-        search::HybridQueryEngine,
+        fallback::FallbackHit, qdrant::SearchFilters as VectorFilters, search::HybridQueryEngine,
     },
 };
 
@@ -225,7 +223,6 @@ mod tests {
     use async_trait::async_trait;
     use tempfile::NamedTempFile;
 
-    use super::*;
     use crate::{
         chunking::{Chunk, ChunkMetadata, LanguageKind},
         metadata::{MetadataStore, MetadataWriter},

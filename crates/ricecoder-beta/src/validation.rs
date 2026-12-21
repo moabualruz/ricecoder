@@ -316,6 +316,12 @@ impl EnterpriseValidator {
     }
 }
 
+impl Default for EnterpriseValidator {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Deployment scenario types
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum DeploymentScenarioType {

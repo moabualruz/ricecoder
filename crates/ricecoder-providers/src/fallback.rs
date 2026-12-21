@@ -6,7 +6,7 @@
 //! - Priority-based model sorting
 
 use crate::{
-    fuzzy_search::{fuzzy_search_models, MatchScore},
+    fuzzy_search::fuzzy_search_models,
     models::{Capability, ModelInfo},
 };
 
@@ -48,7 +48,7 @@ pub fn get_small_model(models: &[ModelInfo]) -> Option<ModelInfo> {
 }
 
 /// Sort models by priority and capability
-pub fn sort_by_priority(models: &mut Vec<ModelInfo>) {
+pub fn sort_by_priority(models: &mut [ModelInfo]) {
     models.sort_by_key(|m| {
         let priority_idx = PRIORITY_MODELS
             .iter()

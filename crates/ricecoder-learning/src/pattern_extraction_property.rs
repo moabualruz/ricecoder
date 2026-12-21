@@ -1,6 +1,6 @@
-/// Property-based tests for pattern extraction consistency
-/// **Feature: ricecoder-learning, Property 5: Pattern Extraction Consistency**
-/// **Validates: Requirements 3.1, 3.2**
+//! Property-based tests for pattern extraction consistency
+//! **Feature: ricecoder-learning, Property 5: Pattern Extraction Consistency**
+//! **Validates: Requirements 3.1, 3.2**
 
 #[cfg(test)]
 mod tests {

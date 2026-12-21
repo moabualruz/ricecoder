@@ -1,13 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tantivy::{
-    directory::Directory,
-    doc,
-    indexer::IndexWriter,
-    schema::{Document, TantivyDocument},
-    Index,
-};
+use tantivy::{directory::Directory, doc, indexer::IndexWriter, schema::TantivyDocument, Index};
 
 use crate::{
     chunking::Chunk,
@@ -89,7 +83,7 @@ impl Bm25IndexWriter {
             self.schema.repository_field => chunk.metadata.repository_id.map(|id| id as i64).unwrap_or(-1),
             self.schema.token_count_field => chunk.metadata.token_count as i64,
         );
-        self.writer.add_document(doc);
+        self.writer.add_document(doc)?;
         self.total_token_count += chunk.metadata.token_count as u64;
         self.document_count += 1;
         Ok(())
@@ -213,7 +207,7 @@ impl LexicalIndexMetadata {
         }
         Ok(Self {
             total_tokens,
-            doc_count: searcher.num_docs().max(1) as u64,
+            doc_count: searcher.num_docs().max(1),
         })
     }
 }

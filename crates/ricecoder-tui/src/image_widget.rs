@@ -89,6 +89,11 @@ pub struct ImageWidget {
 }
 
 impl ImageWidget {
+    /// Terminal capabilities this widget was created with
+    pub fn capabilities(&self) -> &TerminalCapabilities {
+        &self.capabilities
+    }
+
     /// Create a new image widget with terminal capabilities
     pub fn new(capabilities: &TerminalCapabilities) -> Self {
         Self {
@@ -142,7 +147,7 @@ impl ImageWidget {
         }
 
         // Load image using ratatui-image (image 0.25+ API)
-        let dyn_img = image::io::Reader::open(&path)
+        let dyn_img = image::ImageReader::open(&path)
             .map_err(|e| format!("Failed to open image: {}", e))?
             .with_guessed_format()
             .map_err(|e| format!("Failed to guess format: {}", e))?

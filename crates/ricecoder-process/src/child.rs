@@ -179,7 +179,7 @@ mod tests {
     #[tokio::test]
     async fn test_is_running() {
         let manager = ProcessManager::new();
-        let config = ProcessConfig::new("sleep").args(&["1"]);
+        let config = ProcessConfig::new("sleep").args(["1"]);
 
         let mut child = manager.spawn(config).await.unwrap();
         assert!(child.is_running());
@@ -191,7 +191,7 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown() {
         let manager = ProcessManager::new();
-        let config = ProcessConfig::new("sleep").args(&["10"]);
+        let config = ProcessConfig::new("sleep").args(["10"]);
 
         let mut child = manager.spawn(config).await.unwrap();
         assert!(child.is_running());

@@ -169,10 +169,10 @@ impl TerminalCapabilities {
         let terminal_type = Self::detect_terminal_type();
         let color_support = overrides
             .color_support
-            .unwrap_or_else(|| Self::detect_color_support());
+            .unwrap_or_else(Self::detect_color_support);
         let mouse_support = overrides
             .mouse_support
-            .unwrap_or_else(|| Self::detect_mouse_support());
+            .unwrap_or_else(Self::detect_mouse_support);
         let sixel_support = overrides
             .sixel_support
             .unwrap_or_else(|| Self::detect_sixel_support(&terminal_type));
@@ -190,13 +190,13 @@ impl TerminalCapabilities {
             .unwrap_or_else(|| Self::detect_unicode_placeholder_support(&terminal_type));
         let block_graphics_support = overrides
             .block_graphics_support
-            .unwrap_or_else(|| Self::detect_block_graphics_support());
+            .unwrap_or_else(Self::detect_block_graphics_support);
         let ansi_art_support = overrides
             .ansi_art_support
-            .unwrap_or_else(|| Self::detect_ansi_art_support());
+            .unwrap_or_else(Self::detect_ansi_art_support);
         let unicode_support = overrides
             .unicode_support
-            .unwrap_or_else(|| Self::detect_unicode_support());
+            .unwrap_or_else(Self::detect_unicode_support);
         let is_ssh = Self::detect_ssh_session();
         let (is_tmux, tmux_version) = Self::detect_tmux_session_with_version();
         let size = crossterm::terminal::size().unwrap_or((80, 24));
@@ -393,7 +393,7 @@ impl TerminalCapabilities {
             TerminalType::Foot => true,
             TerminalType::Xterm => {
                 // Some xterm builds support sixel
-                env::var("TERM").map_or(false, |term| term.contains("sixel"))
+                env::var("TERM").is_ok_and(|term| term.contains("sixel"))
             }
             TerminalType::ITerm2 => {
                 // iTerm2 supports sixel in newer versions
@@ -403,7 +403,7 @@ impl TerminalCapabilities {
                         .split('.')
                         .next()
                         .and_then(|major| major.parse::<u32>().ok())
-                        .map_or(false, |major| major >= 3)
+                        .is_some_and(|major| major >= 3)
                 } else {
                     false
                 }
@@ -887,25 +887,25 @@ mod tests {
     fn optimizations_reflect_capabilities() {
         let mut c = caps();
         let o = c.get_optimizations();
-        assert_eq!(o["mouse_support"], false);
-        assert_eq!(o["block_graphics"], true);
-        assert_eq!(o["reduced_graphics"], false);
-        assert_eq!(o["tmux_mode"], false);
+        assert!(!o["mouse_support"]);
+        assert!(o["block_graphics"]);
+        assert!(!o["reduced_graphics"]);
+        assert!(!o["tmux_mode"]);
         assert!(!o.contains_key("kitty_keyboard_protocol"));
 
         c.terminal_type = TerminalType::Kitty;
         c.is_tmux = true;
         c.is_ssh = true;
         let o = c.get_optimizations();
-        assert_eq!(o["kitty_keyboard_protocol"], true);
-        assert_eq!(o["kitty_graphics_protocol"], true);
-        assert_eq!(o["tmux_mode"], true);
-        assert_eq!(o["reduced_graphics"], true);
+        assert!(o["kitty_keyboard_protocol"]);
+        assert!(o["kitty_graphics_protocol"]);
+        assert!(o["tmux_mode"]);
+        assert!(o["reduced_graphics"]);
 
         c.terminal_type = TerminalType::WezTerm;
-        assert_eq!(c.get_optimizations()["wezterm_multiplexer"], true);
+        assert!(c.get_optimizations()["wezterm_multiplexer"]);
         c.terminal_type = TerminalType::ITerm2;
-        assert_eq!(c.get_optimizations()["iterm2_inline_images"], true);
+        assert!(c.get_optimizations()["iterm2_inline_images"]);
     }
 
     #[test]

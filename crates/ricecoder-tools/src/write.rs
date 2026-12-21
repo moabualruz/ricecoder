@@ -31,9 +31,6 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use thiserror::Error;
 
-const MAX_DIAGNOSTICS_PER_FILE: usize = 20;
-const MAX_PROJECT_DIAGNOSTICS_FILES: usize = 5;
-
 /// Write tool errors
 #[derive(Debug, Error)]
 pub enum WriteError {
@@ -317,13 +314,13 @@ impl WriteTool {
     /// Collect LSP diagnostics with OpenCode-compatible format
     async fn collect_diagnostics(
         &self,
-        filepath: &Path,
+        _filepath: &Path,
     ) -> Result<(HashMap<String, Vec<LspDiagnostic>>, String), WriteError> {
         // NOTE: In real implementation, this would call LSP.diagnostics()
         // For now, we return empty diagnostics with proper structure
 
-        let mut diagnostics = HashMap::new();
-        let mut output = String::new();
+        let diagnostics = HashMap::new();
+        let output = String::new();
 
         // Placeholder: Would call actual LSP here
         // let lsp_diagnostics = LSP.diagnostics().await?;
@@ -366,7 +363,7 @@ mod tests {
         assert!(result.is_ok());
 
         let output = result.unwrap();
-        assert_eq!(output.metadata.exists, false);
+        assert!(!output.metadata.exists);
         assert!(output.title.contains("test.txt"));
 
         // Verify file was written
@@ -433,7 +430,7 @@ mod tests {
         assert!(result.is_ok());
 
         let output = result.unwrap();
-        assert_eq!(output.metadata.exists, true);
+        assert!(output.metadata.exists);
 
         // Verify content was overwritten
         let content = fs::read_to_string(&existing_path).unwrap();
@@ -495,7 +492,7 @@ mod tests {
         // Verify metadata structure
         assert!(output.title.contains("metadata_test.txt"));
         assert!(output.metadata.filepath.contains("metadata_test.txt"));
-        assert_eq!(output.metadata.exists, false); // New file
+        assert!(!output.metadata.exists); // New file
         assert!(output.metadata.diagnostics.is_empty()); // No LSP in test
     }
 }

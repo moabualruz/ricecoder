@@ -11,9 +11,9 @@ use tracing::{debug, error};
 
 use crate::{
     error::ProviderError,
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, Pricing, TokenUsage},
+    models::{ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
     provider::Provider,
-    token_counter::{TokenCounter, TokenCounterTrait},
+    token_counter::TokenCounter,
 };
 
 /// Together AI provider implementation

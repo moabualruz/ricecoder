@@ -222,7 +222,7 @@ impl GrepTool {
         }
 
         // Sort by mtime descending (newest first)
-        matches.sort_by(|a, b| b.mtime.cmp(&a.mtime));
+        matches.sort_by_key(|a| std::cmp::Reverse(a.mtime));
 
         let count = matches.len();
 

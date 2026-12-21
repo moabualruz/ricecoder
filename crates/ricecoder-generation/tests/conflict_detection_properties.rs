@@ -42,7 +42,7 @@ proptest! {
         let temp_dir = TempDir::new().expect("Failed to create temp dir");
         let detector = ConflictDetector::new();
 
-        let conflicts = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
 
         prop_assert!(
@@ -71,7 +71,7 @@ proptest! {
         fs::write(&file_path, existing_content).expect("Failed to write existing file");
 
         let detector = ConflictDetector::new();
-        let conflicts = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
 
         prop_assert!(
@@ -105,7 +105,7 @@ proptest! {
         fs::write(&file_path, existing_content).expect("Failed to write existing file");
 
         let detector = ConflictDetector::new();
-        let conflicts = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
 
         if !conflicts.is_empty() {
@@ -140,7 +140,7 @@ proptest! {
         fs::write(&file_path, "existing").expect("Failed to write existing file");
 
         let detector = ConflictDetector::new();
-        let conflicts = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
 
         if !conflicts.is_empty() {
@@ -171,7 +171,7 @@ proptest! {
         fs::write(&file_path, existing_content).expect("Failed to write existing file");
 
         let detector = ConflictDetector::new();
-        let conflicts = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
 
         if !conflicts.is_empty() {
@@ -265,9 +265,9 @@ proptest! {
         fs::write(&file_path, "existing").expect("Failed to write existing file");
 
         let detector = ConflictDetector::new();
-        let conflicts1 = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts1 = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
-        let conflicts2 = detector.detect(&[file.clone()], temp_dir.path())
+        let conflicts2 = detector.detect(std::slice::from_ref(&file), temp_dir.path())
             .expect("Conflict detection failed");
 
         prop_assert_eq!(

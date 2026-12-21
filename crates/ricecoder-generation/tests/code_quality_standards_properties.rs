@@ -98,15 +98,14 @@ proptest! {
                     );
                 }
             }
-            "python" => {
-                if file.content.contains("def ") || file.content.contains("class ") {
+            "python"
+                if (file.content.contains("def ") || file.content.contains("class ")) => {
                     prop_assert!(
                         enhanced.content.contains("\"\"\""),
                         "Python docstrings not added to: {}",
                         file.content
                     );
                 }
-            }
             _ => {}
         }
     }

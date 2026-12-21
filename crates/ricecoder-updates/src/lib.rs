@@ -16,12 +16,3 @@ pub use models::*;
 pub use policy::UpdatePolicy;
 pub use rollback::RollbackManager;
 pub use updater::BinaryUpdater;
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn placeholder() {
-        // Placeholder test - integration tests are in tests/ directory
-        assert!(true);
-    }
-}

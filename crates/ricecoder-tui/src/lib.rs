@@ -98,10 +98,12 @@ pub use image_integration::ImageIntegration;
 pub use image_widget::{ImageFormat, ImageWidget, RenderMode};
 pub use input::{ChatInputWidget, InputAnalyzer, Intent};
 pub use layout::{Constraint, Layout, Rect};
+// Deprecated global-manager helpers stay re-exported for existing callers.
+#[allow(deprecated)]
 pub use lifecycle::{
     get_tui_lifecycle_manager, initialize_tui_lifecycle_manager, register_tui_component,
-    TuiLifecycleComponent, TuiLifecycleManager, TuiLifecycleState,
 };
+pub use lifecycle::{TuiLifecycleComponent, TuiLifecycleManager, TuiLifecycleState};
 pub use logger_widget::{LogEntry, LogLevel, LoggerWidget};
 pub use markdown::{MarkdownElement, MarkdownParser};
 pub use monitoring::{

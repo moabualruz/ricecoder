@@ -139,7 +139,7 @@ impl VectorPipeline {
             }
             let payload: Payload = payload_map.into();
             points.push(qdrant::PointStruct::new(
-                qdrant::PointId::from(chunk.id as u64),
+                qdrant::PointId::from(chunk.id),
                 embedding,
                 payload,
             ));

@@ -278,7 +278,7 @@ fn test_image_data_large_payload() {
 
     let image_data = ImageData::from_bytes("png", &large_data, 800, 600);
 
-    assert_eq!(image_data.size_bytes, 10 * 1024 * 1024 as u64);
+    assert_eq!(image_data.size_bytes, 10 * 1024 * 1024_u64);
 }
 
 /// Test chat request message content
@@ -352,7 +352,7 @@ fn test_image_metadata_size_mb() {
 /// Test provider image format enum
 #[test]
 fn test_provider_image_format_enum() {
-    let formats = vec![
+    let formats = [
         ProviderImageFormat::OpenAi,
         ProviderImageFormat::Anthropic,
         ProviderImageFormat::Google,

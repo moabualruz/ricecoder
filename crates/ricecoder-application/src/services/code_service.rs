@@ -112,6 +112,9 @@ where
     U: UnitOfWork + Send + Sync,
 {
     project_repository: Arc<PR>,
+    // Held so code use cases can join transactions like the other services; none
+    // does yet, and dropping it would change the public generic signature.
+    #[allow(dead_code)]
     uow: Arc<U>,
 }
 

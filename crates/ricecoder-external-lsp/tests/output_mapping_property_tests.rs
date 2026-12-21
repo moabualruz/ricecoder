@@ -28,8 +28,8 @@ fn arb_json_path() -> impl Strategy<Value = String> {
 fn arb_field_mappings() -> impl Strategy<Value = HashMap<String, String>> {
     prop::collection::hash_map("label|detail|kind|message|severity", "\\$\\.\\w+", 1..5).prop_map(
         |map| {
-            map.into_iter()
-                .map(|(k, _)| {
+            map.into_keys()
+                .map(|k| {
                     let v = match k.as_str() {
                         "label" => "$.label",
                         "detail" => "$.detail",

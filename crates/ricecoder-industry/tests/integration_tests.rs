@@ -260,10 +260,8 @@ async fn test_provider_manager() {
     };
 
     let provider = providers::GenericEnterpriseProvider::new(config);
-    let provider: Box<dyn providers::EnterpriseProvider> = Box::new(provider);
-
     // Test adding provider
-    assert!(manager.add_provider(provider).await.is_ok());
+    assert!(manager.add_provider(Box::new(provider)).await.is_ok());
 
     // Test listing providers
     let providers = manager.list_providers().await;

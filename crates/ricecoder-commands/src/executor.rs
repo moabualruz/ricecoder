@@ -10,7 +10,6 @@ use std::{collections::HashMap, sync::Arc};
 
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use tokio::sync::RwLock;
 
 /// Result type for command execution
 pub type CommandResult<T> = Result<T, CommandError>;
@@ -194,6 +193,12 @@ pub struct CommandRegistry {
     executors: HashMap<String, Arc<dyn CommandExecutor>>,
     /// Parameter prompt handler
     prompt_handler: Option<Arc<dyn ParameterPromptHandler>>,
+}
+
+impl Default for CommandRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CommandRegistry {
@@ -409,13 +414,11 @@ pub fn validate_parameter(param: &CommandParameter, value: &str) -> CommandResul
                 )));
             }
         }
-        ParameterType::Url => {
-            if !value.starts_with("http://") && !value.starts_with("https://") {
-                return Err(CommandError::InvalidParameters(format!(
-                    "Parameter '{}' must be a valid URL",
-                    param.name
-                )));
-            }
+        ParameterType::Url if !value.starts_with("http://") && !value.starts_with("https://") => {
+            return Err(CommandError::InvalidParameters(format!(
+                "Parameter '{}' must be a valid URL",
+                param.name
+            )));
         }
         _ => {} // Other types are validated as strings
     }

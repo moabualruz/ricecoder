@@ -350,11 +350,3 @@ impl DIContainerBuilderExt for crate::DIContainerBuilder {
         Ok(self)
     }
 }
-
-// Private field access for DIContainerBuilder
-impl crate::DIContainerBuilder {
-    /// Get a reference to the inner container
-    pub(crate) fn container(&self) -> &DIContainer {
-        &self.container
-    }
-}

@@ -72,8 +72,8 @@ pub use autocomplete_widget::{
 };
 pub use clipboard::{Clipboard, ClipboardContent, Osc52Clipboard, PasteConfig, PastedContent};
 pub use commands::{
-    get_commands, CommandContext, CommandResult, PromptCommand, PromptCommandId, CATEGORY_PROMPT,
-    CATEGORY_SESSION,
+    get_commands, CommandContext, CommandResult, PromptCommand, PromptCommandId,
+    UnknownPromptCommand, CATEGORY_PROMPT, CATEGORY_SESSION,
 };
 pub use cycling::{
     default_agents, parse_color, Agent, AgentManager, CycleDirection, CyclingEvent, CyclingMode,

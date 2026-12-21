@@ -70,7 +70,8 @@ pub fn position_to_byte_offset(code: &str, position: Position) -> usize {
     byte_offset
 }
 
-/// Convert a byte offset to a Position in the code
+/// Convert a byte offset to a Position in the code (only exercised by tests today)
+#[cfg(test)]
 pub fn byte_offset_to_position(code: &str, byte_offset: usize) -> Position {
     let mut current_line = 0;
     let mut current_char = 0;

@@ -32,7 +32,7 @@
 //! This is a **documentation-only** guideline, not enforced by the execution layer.
 //! AI agents should be trained to prefer specialized tools over these commands.
 
-use std::{process::Command, time::Duration};
+use std::time::Duration;
 
 use tokio::time::timeout;
 use tracing::{debug, error, info, warn};
@@ -41,7 +41,7 @@ use crate::{
     error::{ExecutionError, ExecutionResult},
     file_operations::FileOperations,
     models::CommandOutput,
-    shell::{ProcessTree, ShellDetector},
+    shell::ShellDetector,
 };
 
 /// Handles file creation actions
@@ -208,14 +208,6 @@ impl CommandHandler {
         })
     }
 
-    /// Execute command asynchronously with streaming output
-    async fn execute_command_async(
-        command: &str,
-        args: &[String],
-    ) -> ExecutionResult<CommandOutput> {
-        Self::execute_command_async_with_options(command, args, None, None).await
-    }
-
     /// Execute command asynchronously with full options (workdir, env)
     ///
     /// **GAP-10 IMPLEMENTATION**: Combined output truncation (single 30000 char buffer)
@@ -264,7 +256,7 @@ impl CommandHandler {
 
         let start_time = std::time::Instant::now();
 
-        let mut child = cmd.spawn().map_err(|e| {
+        let child = cmd.spawn().map_err(|e| {
             ExecutionError::StepFailed(format!("Failed to spawn command '{}': {}", command, e))
         })?;
 
@@ -467,10 +459,7 @@ impl ShellCommandHandler {
         .await;
 
         match result {
-            Ok(output_result) => output_result.map(|mut output| {
-                // GAP-10, GAP-11: Metadata already added in execute_shell_command
-                output
-            }),
+            Ok(output_result) => output_result,
             Err(_) => {
                 warn!(command = %command, timeout_ms = timeout_duration.as_millis(), "Shell command timed out");
 
@@ -544,10 +533,7 @@ impl ShellCommandHandler {
 
         // Spawn with process group (enables tree kill on Unix)
         #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            cmd.process_group(0);
-        }
+        cmd.process_group(0);
 
         let start_time = std::time::Instant::now();
 
@@ -558,7 +544,7 @@ impl ShellCommandHandler {
             ))
         })?;
 
-        let child_id = child.id();
+        let _child_id = child.id();
 
         // GAP-10: Read stdout and stderr concurrently into SINGLE combined output buffer
         let mut combined_output = String::new();

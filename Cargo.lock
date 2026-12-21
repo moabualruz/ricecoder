@@ -7200,6 +7200,8 @@ dependencies = [
 name = "ricecoder-integration-tests"
 version = "0.1.72"
 dependencies = [
+ "chrono",
+ "criterion",
  "proptest",
  "ricecoder",
  "ricecoder-agents",
@@ -7241,6 +7243,8 @@ dependencies = [
  "serde_yaml",
  "tempfile",
  "tokio",
+ "uuid",
+ "walkdir",
 ]
 
 [[package]]
@@ -8023,6 +8027,7 @@ dependencies = [
  "inventory",
  "proptest",
  "ricecoder-common",
+ "ricecoder-mcp",
  "ricecoder-sessions",
  "serde",
  "serde_json",

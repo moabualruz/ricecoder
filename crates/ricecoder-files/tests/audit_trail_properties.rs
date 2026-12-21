@@ -70,7 +70,7 @@ fn prop_audit_entries_ordered_by_timestamp() {
             };
 
             logger.log_operation(entry).unwrap();
-            base_time = base_time + chrono::Duration::milliseconds(1);
+            base_time += chrono::Duration::milliseconds(1);
         }
 
         // Retrieve the history

@@ -128,7 +128,7 @@ impl CommandLoader {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "md") {
+            if path.extension().is_some_and(|ext| ext == "md") {
                 if let Ok(command) = self.load_from_file(&path) {
                     commands.insert(command.name.clone(), command);
                 }

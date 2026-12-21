@@ -136,12 +136,12 @@ fn test_cache_different_analysis_results() {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    let hashes = vec![
+    let hashes = [
         format!("hash_diff_1_{}", test_id),
         format!("hash_diff_2_{}", test_id),
         format!("hash_diff_3_{}", test_id),
     ];
-    let analyses = vec![
+    let analyses = [
         "Analysis of image 1",
         "Analysis of image 2",
         "Analysis of image 3",
@@ -200,7 +200,7 @@ fn test_cache_provider_information() {
 fn test_cache_token_usage_tracking() {
     let cache = ImageCache::new().unwrap();
 
-    let token_counts = vec![50, 100, 200, 500];
+    let token_counts = [50, 100, 200, 500];
     let test_id = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

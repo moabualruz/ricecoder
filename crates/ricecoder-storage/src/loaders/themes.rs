@@ -46,7 +46,7 @@ pub struct Theme {
 
 impl Theme {
     /// Resolve a color reference to its hex value
-    pub fn resolve_color(&self, reference: &str, is_dark: bool) -> Option<String> {
+    pub fn resolve_color(&self, reference: &str, _is_dark: bool) -> Option<String> {
         // Check if it's a direct hex color
         if reference.starts_with('#') {
             return Some(reference.to_string());
@@ -96,7 +96,7 @@ impl ThemeLoader {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "json") {
+            if path.extension().is_some_and(|ext| ext == "json") {
                 if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
                     themes.push(name.to_string());
                 }
@@ -121,7 +121,7 @@ impl ThemeLoader {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "json") {
+            if path.extension().is_some_and(|ext| ext == "json") {
                 if let Ok(theme) = self.load_from_file(&path) {
                     themes.insert(theme.name.clone(), theme);
                 }

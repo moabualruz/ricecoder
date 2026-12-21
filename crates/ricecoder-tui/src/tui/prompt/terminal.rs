@@ -9,8 +9,6 @@
 //! Terminal capability detection.
 
 use ratatui::style::Color;
-use std::io::{self, Read, Write};
-use std::time::Duration;
 
 /// Terminal color scheme
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -109,13 +107,11 @@ impl TerminalCapabilities {
     /// Note: This is blocking and may not work in all terminals
     #[cfg(not(windows))]
     pub fn query_background(&mut self) -> Option<Color> {
-        use std::os::unix::io::AsRawFd;
-
         // This is a simplified version - real implementation would need
         // to handle terminal modes and timeouts properly
 
         // Send OSC 11 query: ESC ] 11 ; ? BEL
-        let query = "\x1b]11;?\x07";
+        let _query = "\x1b]11;?\x07";
 
         // Try to read response
         // Response format: ESC ] 11 ; rgb:RRRR/GGGG/BBBB BEL
@@ -312,10 +308,12 @@ mod tests {
 
     #[test]
     fn test_terminal_info_from_caps() {
-        let mut caps = TerminalCapabilities::default();
-        caps.term = "xterm-256color".to_string();
-        caps.true_color = true;
-        caps.kitty_keyboard = true;
+        let caps = TerminalCapabilities {
+            term: "xterm-256color".to_string(),
+            true_color: true,
+            kitty_keyboard: true,
+            ..Default::default()
+        };
 
         let info = TerminalInfo::from(&caps);
         assert!(info.capabilities.contains(&"24-bit color".to_string()));

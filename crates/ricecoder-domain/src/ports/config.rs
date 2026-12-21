@@ -129,6 +129,9 @@ pub trait ConfigWriter: Send + Sync {
     async fn save(&self) -> DomainResult<()>;
 }
 
+/// Callback invoked with the changed key and its new value
+pub type ConfigChangeCallback = Box<dyn Fn(&str, &ConfigValue) + Send + Sync>;
+
 /// Configuration source with reload capability
 #[async_trait]
 pub trait ConfigReloader: Send + Sync {
@@ -138,7 +141,7 @@ pub trait ConfigReloader: Send + Sync {
     /// Register a callback for configuration changes
     ///
     /// Returns a handle that can be used to unregister
-    fn on_change(&self, callback: Box<dyn Fn(&str, &ConfigValue) + Send + Sync>) -> u64;
+    fn on_change(&self, callback: ConfigChangeCallback) -> u64;
 
     /// Unregister a change callback
     fn off_change(&self, handle: u64);

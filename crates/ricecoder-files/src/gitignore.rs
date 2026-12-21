@@ -4,7 +4,7 @@
 //! matching OpenCode's ignore.ts functionality.
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use tracing::{debug, warn};
 
 use crate::error::FileError;

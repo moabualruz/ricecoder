@@ -1,12 +1,9 @@
 //! Performance optimization pipeline
 
-use std::collections::HashMap;
-
 use serde::{Deserialize, Serialize};
 
 use crate::{
     baseline::PerformanceBaseline,
-    monitor::PerformanceMetrics,
     profiler::{PerformanceProfiler, ProfileResult},
 };
 
@@ -15,6 +12,12 @@ pub struct OptimizationPipeline {
     profiler: PerformanceProfiler,
     baseline: Option<PerformanceBaseline>,
     optimizations: Vec<Box<dyn OptimizationRule>>,
+}
+
+impl Default for OptimizationPipeline {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl OptimizationPipeline {

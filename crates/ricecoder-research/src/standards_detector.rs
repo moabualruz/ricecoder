@@ -730,7 +730,7 @@ mod tests {
     #[test]
     fn test_standards_detector_default_instance() {
         let detector1 = StandardsDetector::new();
-        let detector2 = StandardsDetector::default();
+        let detector2 = StandardsDetector;
 
         // Both should work identically
         let result1 = detector1.detect(&[]);

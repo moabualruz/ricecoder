@@ -15,10 +15,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
-use tracing::{debug, warn};
+use tracing::debug;
 
 use crate::error::ToolError;
-use crate::provider::{Provider, ProviderRegistry};
+use crate::provider::ProviderRegistry;
 use crate::tool::{Tool, ToolDefinition, ToolWrapper};
 
 /// Tool metadata for registry operations
@@ -77,6 +77,11 @@ impl ToolRegistry {
             provider_filter: Arc::new(RwLock::new(None)),
             tools: Arc::new(RwLock::new(HashMap::new())),
         }
+    }
+
+    /// Underlying provider registry
+    pub fn provider_registry(&self) -> &Arc<ProviderRegistry> {
+        &self.provider_registry
     }
 
     /// **GAP-5**: Replace a tool at runtime
@@ -211,7 +216,6 @@ impl ToolRegistry {
             id: plugin_tool.name.clone(),
             description: plugin_tool.description,
             input_schema: plugin_tool.input_schema,
-            provider_id: plugin_tool.provider.unwrap_or_else(|| "plugin".to_string()),
         };
 
         let tool: Arc<dyn Tool> = Arc::new(adapter);
@@ -292,7 +296,6 @@ struct PluginToolAdapter {
     id: String,
     description: String,
     input_schema: serde_json::Value,
-    provider_id: String,
 }
 
 #[async_trait]

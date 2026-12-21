@@ -46,13 +46,11 @@ pub fn transform_for_mistral(messages: Vec<Message>) -> Vec<Message> {
 
     for mut msg in messages {
         // Insert assistant message between tool → user transitions
-        if last_role.as_deref() == Some("tool") {
-            if msg.role == "user" {
-                result.push(Message {
-                    role: "assistant".to_string(),
-                    content: "Done.".to_string(),
-                });
-            }
+        if last_role.as_deref() == Some("tool") && msg.role == "user" {
+            result.push(Message {
+                role: "assistant".to_string(),
+                content: "Done.".to_string(),
+            });
         }
 
         // Normalize toolCallId if present
@@ -128,10 +126,10 @@ fn transform_schema_recursive(mut value: Value) -> Value {
             }
 
             // Ensure arrays have items
-            if map.get("type") == Some(&Value::String("array".to_string())) {
-                if !map.contains_key("items") {
-                    map.insert("items".to_string(), Value::Object(Default::default()));
-                }
+            if map.get("type") == Some(&Value::String("array".to_string()))
+                && !map.contains_key("items")
+            {
+                map.insert("items".to_string(), Value::Object(Default::default()));
             }
 
             // Recursively transform nested objects

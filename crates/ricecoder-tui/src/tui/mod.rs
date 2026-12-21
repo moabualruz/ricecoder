@@ -66,7 +66,7 @@ use crossterm::{
 use ratatui::{
     backend::CrosstermBackend,
     layout::{Alignment, Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Block, Borders, Clear, Paragraph, Wrap},
     Frame, Terminal,
@@ -74,22 +74,16 @@ use ratatui::{
 use std::io::{self, Stdout};
 use std::time::Duration;
 
-use ricecoder_storage::TuiConfig;
 use ricecoder_themes::Theme;
 
 /// Current route in the TUI
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum Route {
     /// Home screen - shows logo and prompt
+    #[default]
     Home,
     /// Active session with chat
     Session { session_id: String },
-}
-
-impl Default for Route {
-    fn default() -> Self {
-        Route::Home
-    }
 }
 
 /// Application state for TUI (local UI state)
@@ -122,17 +116,15 @@ pub struct TuiState {
 }
 
 /// Session status
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub enum SessionStatus {
+    #[default]
     Idle,
     Running,
-    Retry { attempt: u8, message: String },
-}
-
-impl Default for SessionStatus {
-    fn default() -> Self {
-        SessionStatus::Idle
-    }
+    Retry {
+        attempt: u8,
+        message: String,
+    },
 }
 
 /// Chat message
@@ -705,7 +697,7 @@ fn render_command_palette(frame: &mut Frame, area: Rect, state: &TuiState) {
     frame.render_widget(Clear, overlay_area);
 
     // Command palette
-    let commands = vec![
+    let commands = [
         "/new - Create new session",
         "/sessions - List sessions",
         "/model - Switch model",
@@ -774,9 +766,8 @@ impl TuiApp {
 
         // Command palette handling
         if self.state.command_palette_visible {
-            match code {
-                KeyCode::Char('q') => self.state.command_palette_visible = false,
-                _ => {}
+            if let KeyCode::Char('q') = code {
+                self.state.command_palette_visible = false
             }
             return;
         }
@@ -939,6 +930,7 @@ impl TuiApp {
     }
 
     /// Sync messages from AppContext to local TuiState
+    #[cfg(test)] // only the tests replay backend messages into TuiState
     async fn sync_messages_from_context(&mut self) {
         let backend_state = self.app_context.state.read().await;
 

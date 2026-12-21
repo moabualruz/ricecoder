@@ -11,9 +11,8 @@ use tracing::{debug, error};
 
 use crate::{
     error::ProviderError,
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, Pricing, TokenUsage},
+    models::{ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
     provider::Provider,
-    token_counter::TokenCounter,
 };
 
 /// Cohere provider implementation
@@ -21,7 +20,6 @@ pub struct CohereProvider {
     api_key: String,
     client: Arc<Client>,
     base_url: String,
-    token_counter: Arc<TokenCounter>,
     models: Vec<ModelInfo>,
 }
 
@@ -55,7 +53,6 @@ impl CohereProvider {
             api_key,
             client,
             base_url: "https://api.cohere.ai/v1".to_string(),
-            token_counter: Arc::new(TokenCounter::new()),
             models,
         })
     }
@@ -95,7 +92,7 @@ impl CohereProvider {
         };
 
         // Estimate token usage
-        let estimated_tokens = content.len() / 4;
+        let _estimated_tokens = content.len() / 4;
 
         Ok(ChatResponse {
             content,

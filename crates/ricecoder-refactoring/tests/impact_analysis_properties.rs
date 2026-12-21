@@ -29,14 +29,9 @@ fn symbol_strategy() -> impl Strategy<Value = Symbol> {
     })
 }
 
-/// Strategy for generating dependencies
-fn dependency_strategy() -> impl Strategy<Value = (Symbol, Symbol)> {
-    (symbol_strategy(), symbol_strategy()).prop_map(|(from, to)| (from, to))
-}
-
-/// Property: For any code change, impact analysis correctly identifies all affected symbols
-/// This property tests that when we change a symbol, all symbols that transitively depend on it
-/// are correctly identified as affected.
+// Property: For any code change, impact analysis correctly identifies all affected symbols
+// This property tests that when we change a symbol, all symbols that transitively depend on it
+// are correctly identified as affected.
 proptest! {
     #[test]
     fn prop_impact_analysis_identifies_all_affected_symbols(
@@ -94,7 +89,7 @@ proptest! {
 
         // Property: Number of affected symbols should be at least 1 (the target)
         prop_assert!(
-            impact.affected_symbols.len() >= 1,
+            !impact.affected_symbols.is_empty(),
             "At least the target symbol should be affected"
         );
 
@@ -107,8 +102,8 @@ proptest! {
     }
 }
 
-/// Property: Transitive dependencies are correctly identified
-/// When symbol A depends on B, and B depends on C, changing C should affect both B and A
+// Property: Transitive dependencies are correctly identified
+// When symbol A depends on B, and B depends on C, changing C should affect both B and A
 proptest! {
     #[test]
     fn prop_transitive_dependencies_are_complete(
@@ -177,8 +172,8 @@ proptest! {
     }
 }
 
-/// Property: Impact analysis is deterministic
-/// Running the same analysis twice should produce the same result
+// Property: Impact analysis is deterministic
+// Running the same analysis twice should produce the same result
 proptest! {
     #[test]
     fn prop_impact_analysis_is_deterministic(
@@ -241,8 +236,8 @@ proptest! {
     }
 }
 
-/// Property: Risk level increases with impact scope
-/// Higher number of affected symbols should result in higher or equal risk level
+// Property: Risk level increases with impact scope
+// Higher number of affected symbols should result in higher or equal risk level
 proptest! {
     #[test]
     fn prop_risk_level_correlates_with_impact(
@@ -316,8 +311,8 @@ proptest! {
     }
 }
 
-/// Property: Affected files correspond to affected symbols
-/// Every affected symbol should have a corresponding file in affected_files
+// Property: Affected files correspond to affected symbols
+// Every affected symbol should have a corresponding file in affected_files
 proptest! {
     #[test]
     fn prop_affected_files_match_affected_symbols(

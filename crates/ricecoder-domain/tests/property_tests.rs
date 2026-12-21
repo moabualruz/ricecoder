@@ -440,8 +440,8 @@ proptest! {
 // LSP Property Tests - Substitutability Verification
 // ============================================================================
 
-/// LSP Property: Token usage invariants
-/// For any AiChatResponse, total_tokens >= prompt_tokens
+// LSP Property: Token usage invariants
+// For any AiChatResponse, total_tokens >= prompt_tokens
 proptest! {
     #[test]
     fn test_lsp_token_usage_invariant(
@@ -461,7 +461,7 @@ proptest! {
     }
 }
 
-/// LSP Property: HealthCheckResult status-field consistency
+// LSP Property: HealthCheckResult status-field consistency
 proptest! {
     #[test]
     fn test_lsp_health_check_status_consistency(
@@ -484,7 +484,7 @@ proptest! {
     }
 }
 
-/// LSP Property: ChatMessage factory methods produce correct roles
+// LSP Property: ChatMessage factory methods produce correct roles
 proptest! {
     #[test]
     fn test_lsp_chat_message_role_consistency(
@@ -506,7 +506,7 @@ proptest! {
     }
 }
 
-/// LSP Property: AiChatRequest builder preserves invariants
+// LSP Property: AiChatRequest builder preserves invariants
 proptest! {
     #[test]
     fn test_lsp_chat_request_builder_invariants(
@@ -527,7 +527,7 @@ proptest! {
     }
 }
 
-/// LSP Property: ModelInfo fields are valid
+// LSP Property: ModelInfo fields are valid
 proptest! {
     #[test]
     fn test_lsp_model_info_invariants(

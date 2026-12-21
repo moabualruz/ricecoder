@@ -7,7 +7,7 @@ use crate::sync_utils::SafeLockable;
 /// - Streaming utilities for large data
 /// - Memory pooling
 use std::sync::Arc;
-use tracing::{debug, info};
+use tracing::info;
 
 /// Memory usage statistics
 #[derive(Debug, Clone, Copy)]
@@ -169,6 +169,20 @@ pub struct StreamingBuffer {
     capacity: usize,
 }
 
+impl AsMut<Vec<u8>> for StreamingBuffer {
+    /// Get mutable reference to buffer
+    fn as_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.buffer
+    }
+}
+
+impl AsRef<[u8]> for StreamingBuffer {
+    /// Get reference to buffer
+    fn as_ref(&self) -> &[u8] {
+        &self.buffer
+    }
+}
+
 impl StreamingBuffer {
     /// Create new streaming buffer with given capacity
     pub fn new(capacity: usize) -> Self {
@@ -176,16 +190,6 @@ impl StreamingBuffer {
             buffer: Vec::with_capacity(capacity),
             capacity,
         }
-    }
-
-    /// Get mutable reference to buffer
-    pub fn as_mut(&mut self) -> &mut Vec<u8> {
-        &mut self.buffer
-    }
-
-    /// Get reference to buffer
-    pub fn as_ref(&self) -> &[u8] {
-        &self.buffer
     }
 
     /// Clear buffer for reuse
@@ -273,8 +277,8 @@ impl Default for MemoryOptimizationReport {
 
 /// Advanced memory optimization techniques
 pub mod advanced {
-    use super::*;
-    use std::alloc::{GlobalAlloc, Layout, System};
+
+    use std::alloc::{GlobalAlloc, Layout};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     /// Custom allocator that tracks allocations
@@ -418,7 +422,6 @@ pub mod advanced {
 
     /// Memory-efficient data structures
     pub mod data_structures {
-        use super::*;
 
         /// Compact vector that reuses allocations
         pub struct CompactVec<T> {
@@ -453,7 +456,7 @@ pub mod advanced {
                 self.data.is_empty()
             }
 
-            pub fn iter(&self) -> std::slice::Iter<T> {
+            pub fn iter(&self) -> std::slice::Iter<'_, T> {
                 self.data.iter()
             }
         }
@@ -489,7 +492,7 @@ pub mod advanced {
                 }
             }
 
-            pub fn iter(&self) -> RingBufferIter<T> {
+            pub fn iter(&self) -> RingBufferIter<'_, T> {
                 RingBufferIter {
                     buffer: self,
                     index: self.tail,
@@ -499,6 +502,10 @@ pub mod advanced {
 
             pub fn len(&self) -> usize {
                 self.size
+            }
+
+            pub fn is_empty(&self) -> bool {
+                self.size == 0
             }
 
             pub fn capacity(&self) -> usize {
@@ -531,7 +538,6 @@ pub mod advanced {
 
 /// Memory optimization patterns
 pub mod patterns {
-    use super::*;
 
     /// Pattern 1: Use references instead of clones
     ///

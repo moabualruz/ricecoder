@@ -7,11 +7,6 @@ use proptest::prelude::*;
 use ricecoder_external_lsp::client::JsonRpcHandler;
 use serde_json::json;
 
-/// Strategy for generating valid request IDs
-fn request_id_strategy() -> impl Strategy<Value = u64> {
-    1u64..1000u64
-}
-
 /// Strategy for generating valid method names
 fn method_name_strategy() -> impl Strategy<Value = String> {
     r"[a-zA-Z][a-zA-Z0-9_/]*"

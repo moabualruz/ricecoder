@@ -3,7 +3,6 @@
 use axum::{
     extract::State,
     http::{Request, StatusCode},
-    middleware::Next,
     response::Response,
 };
 
@@ -11,7 +10,7 @@ use crate::state::AppState;
 
 /// Request logging middleware
 pub async fn logging_middleware(
-    State(state): State<AppState>,
+    State(_state): State<AppState>,
     request: Request<axum::body::Body>,
     next: axum::middleware::Next,
 ) -> Result<Response, StatusCode> {

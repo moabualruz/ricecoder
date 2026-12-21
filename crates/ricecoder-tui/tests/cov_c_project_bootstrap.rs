@@ -166,7 +166,7 @@ async fn bootstrap_sets_state_and_rejects_second_run() {
     let result = b.bootstrap().await.unwrap();
     assert!(b.bootstrapped);
     assert_eq!(b.primary_language, Some(Language::Rust));
-    assert_eq!(b.project_type, Some(result.project_type.clone()));
+    assert_eq!(b.project_type, Some(result.project_type));
     let err = b.bootstrap().await.unwrap_err().to_string();
     assert!(err.contains("already bootstrapped"), "{err}");
 }

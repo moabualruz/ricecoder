@@ -230,7 +230,7 @@ mod tests {
 
         // For agent1, should use agent-specific permission
         let decision = PermissionChecker::check_permission(
-            &[agent_perm.clone()],
+            std::slice::from_ref(&agent_perm),
             Some("agent1"),
             PermissionLevel::Allow,
         )

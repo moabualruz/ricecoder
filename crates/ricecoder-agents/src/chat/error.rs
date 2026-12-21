@@ -37,7 +37,12 @@ pub enum ChatError {
 
     /// Context window exceeded
     #[error("Context window exceeded: {current} tokens (max: {max})")]
-    ContextExceeded { current: usize, max: usize },
+    ContextExceeded {
+        /// Tokens currently in the context
+        current: usize,
+        /// Maximum tokens allowed
+        max: usize,
+    },
 
     /// Database/persistence error
     #[error("Database error: {0}")]

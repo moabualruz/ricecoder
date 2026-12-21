@@ -43,14 +43,16 @@ impl SecurityContext {
 
     /// Check if can access data of given confidentiality level
     pub fn can_access_confidentiality(&self, level: &ConfidentialityLevel) -> bool {
-        match (self.role, level) {
-            (Some(UserRole::Admin), _) => true,
-            (_, ConfidentialityLevel::Public) => true,
-            (Some(UserRole::Developer), ConfidentialityLevel::Internal) => true,
-            (Some(UserRole::Developer), ConfidentialityLevel::Confidential) => true,
-            (Some(UserRole::Analyst), ConfidentialityLevel::Internal) => true,
-            _ => false,
-        }
+        matches!(
+            (self.role, level),
+            (Some(UserRole::Admin), _)
+                | (_, ConfidentialityLevel::Public)
+                | (
+                    Some(UserRole::Developer),
+                    ConfidentialityLevel::Internal | ConfidentialityLevel::Confidential
+                )
+                | (Some(UserRole::Analyst), ConfidentialityLevel::Internal)
+        )
     }
 }
 

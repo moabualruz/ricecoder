@@ -113,6 +113,12 @@ pub struct AccessControl {
     custom_roles: HashMap<String, Vec<Permission>>,
 }
 
+impl Default for AccessControl {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AccessControl {
     /// Create a new access control system
     pub fn new() -> Self {
@@ -361,6 +367,12 @@ pub struct AttributeBasedAccessControl {
     policies: Vec<AbacPolicy>,
 }
 
+impl Default for AttributeBasedAccessControl {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AttributeBasedAccessControl {
     /// Create a new ABAC system
     pub fn new() -> Self {
@@ -430,7 +442,7 @@ impl AttributeBasedAccessControl {
             AttributeCondition::Contains(substring) => value.contains(substring),
             AttributeCondition::NotContains(substring) => !value.contains(substring),
             AttributeCondition::Regex(pattern) => {
-                regex::Regex::new(pattern).map_or(false, |re| re.is_match(value))
+                regex::Regex::new(pattern).is_ok_and(|re| re.is_match(value))
             }
             AttributeCondition::In(values) => values.contains(&value.to_string()),
             AttributeCondition::NotIn(values) => !values.contains(&value.to_string()),

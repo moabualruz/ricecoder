@@ -92,6 +92,9 @@ pub trait Tool: Send + Sync {
     ) -> Result<ToolExecutionResult, ToolError>;
 }
 
+/// Formats a validation error message for display
+pub type ValidationErrorFormatter = Arc<dyn Fn(&str) -> String + Send + Sync>;
+
 /// Tool definition returned from init()
 #[derive(Clone)]
 pub struct ToolDefinition {
@@ -102,7 +105,7 @@ pub struct ToolDefinition {
     pub parameters: ToolParameters,
 
     /// Optional custom validation error formatter
-    pub format_validation_error: Option<Arc<dyn Fn(&str) -> String + Send + Sync>>,
+    pub format_validation_error: Option<ValidationErrorFormatter>,
 }
 
 impl fmt::Debug for ToolDefinition {

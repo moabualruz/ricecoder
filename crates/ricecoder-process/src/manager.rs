@@ -76,10 +76,7 @@ impl ProcessManager {
         // Spawn process
         let child = cmd.spawn()?;
         let pid = child.id().ok_or_else(|| {
-            ProcessError::SpawnFailed(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to get process ID",
-            ))
+            ProcessError::SpawnFailed(std::io::Error::other("Failed to get process ID"))
         })?;
 
         info!(pid = %pid, command = %config.command, "Process spawned");
@@ -147,7 +144,7 @@ mod tests {
     #[tokio::test]
     async fn test_spawn_echo() {
         let manager = ProcessManager::new();
-        let config = ProcessConfig::new("echo").args(&["hello"]);
+        let config = ProcessConfig::new("echo").args(["hello"]);
 
         let child = manager.spawn(config).await.unwrap();
         assert!(child.pid() > 0);
@@ -156,7 +153,7 @@ mod tests {
     #[tokio::test]
     async fn test_shutdown() {
         let manager = ProcessManager::new();
-        let config = ProcessConfig::new("sleep").args(&["10"]);
+        let config = ProcessConfig::new("sleep").args(["10"]);
 
         let child = manager.spawn(config).await.unwrap();
         manager.shutdown(child).await.unwrap();

@@ -40,10 +40,7 @@ impl SkillRegistry {
         Self::ensure_initialized().await?;
 
         let registry = SKILL_REGISTRY.read().map_err(|_| {
-            SkillError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to acquire registry lock",
-            ))
+            SkillError::Io(std::io::Error::other("Failed to acquire registry lock"))
         })?;
 
         Ok(registry.skills.values().cloned().collect())
@@ -54,10 +51,7 @@ impl SkillRegistry {
         Self::ensure_initialized().await?;
 
         let registry = SKILL_REGISTRY.read().map_err(|_| {
-            SkillError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to acquire registry lock",
-            ))
+            SkillError::Io(std::io::Error::other("Failed to acquire registry lock"))
         })?;
 
         Ok(registry.skills.get(name).cloned())
@@ -65,16 +59,15 @@ impl SkillRegistry {
 
     /// Clear and reinitialize the registry
     pub async fn reload() -> Result<(), SkillError> {
-        let mut registry = SKILL_REGISTRY.write().map_err(|_| {
-            SkillError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to acquire registry lock",
-            ))
-        })?;
+        // Scope the guard so it is released before the await point
+        {
+            let mut registry = SKILL_REGISTRY.write().map_err(|_| {
+                SkillError::Io(std::io::Error::other("Failed to acquire registry lock"))
+            })?;
 
-        registry.skills.clear();
-        registry.initialized = false;
-        drop(registry);
+            registry.skills.clear();
+            registry.initialized = false;
+        }
 
         Self::ensure_initialized().await
     }
@@ -83,10 +76,7 @@ impl SkillRegistry {
     async fn ensure_initialized() -> Result<(), SkillError> {
         {
             let registry = SKILL_REGISTRY.read().map_err(|_| {
-                SkillError::Io(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    "Failed to acquire registry lock",
-                ))
+                SkillError::Io(std::io::Error::other("Failed to acquire registry lock"))
             })?;
 
             if registry.initialized {
@@ -96,10 +86,7 @@ impl SkillRegistry {
 
         // Acquire write lock to initialize
         let mut registry = SKILL_REGISTRY.write().map_err(|_| {
-            SkillError::Io(std::io::Error::new(
-                std::io::ErrorKind::Other,
-                "Failed to acquire registry lock",
-            ))
+            SkillError::Io(std::io::Error::other("Failed to acquire registry lock"))
         })?;
 
         if registry.initialized {

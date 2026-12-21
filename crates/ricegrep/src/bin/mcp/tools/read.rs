@@ -80,7 +80,7 @@ mod tests {
     #[test]
     fn test_format_file_content_truncates_long_lines() {
         let long_line = "x".repeat(2500);
-        let content = format!("{}", long_line);
+        let content = long_line.to_string();
         let output = format_file_content_for_mcp("test.txt", &content, 0, 10);
 
         assert!(output.contains("...(line truncated)"));

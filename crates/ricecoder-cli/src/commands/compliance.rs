@@ -3,14 +3,10 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
-use chrono::{DateTime, Duration, Utc};
+use chrono::{Duration, Utc};
 use ricecoder_mcp::{
     audit::MCPAuditLogger,
-    compliance::{
-        ComplianceReportType, MCPComplianceMonitor, MCPEnterpriseMonitor, MCPMonitoringMetrics,
-        ViolationSeverity,
-    },
+    compliance::{ComplianceReportType, MCPComplianceMonitor, MCPEnterpriseMonitor},
 };
 use ricecoder_security::audit::{AuditLogger, MemoryAuditStorage};
 

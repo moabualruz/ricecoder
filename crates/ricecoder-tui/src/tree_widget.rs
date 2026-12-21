@@ -4,7 +4,7 @@
 //! API compatibility while leveraging the external library's implementation.
 
 use std::collections::HashMap;
-use tui_tree_widget::{Tree, TreeItem as TuiTreeItem, TreeState as TuiTreeState};
+use tui_tree_widget::{TreeItem as TuiTreeItem, TreeState as TuiTreeState};
 
 /// Tree node representing a file or directory
 #[derive(Debug, Clone)]
@@ -242,7 +242,7 @@ impl TreeWidget {
         let flattened = self.state.flatten(&tree_items);
         flattened
             .into_iter()
-            .filter_map(|f| f.identifier.first().map(|s| s.clone()))
+            .filter_map(|f| f.identifier.first().cloned())
             .collect()
     }
 

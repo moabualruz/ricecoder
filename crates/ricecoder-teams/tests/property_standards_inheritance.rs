@@ -125,7 +125,7 @@ proptest! {
         let now = Utc::now();
         let time_diff = (now - merged.updated_at).num_seconds();
         prop_assert!(
-            time_diff >= 0 && time_diff <= 5,
+            (0..=5).contains(&time_diff),
             "Updated timestamp should be recent"
         );
     }

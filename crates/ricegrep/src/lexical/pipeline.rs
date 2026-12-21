@@ -110,7 +110,6 @@ impl LexicalIngestPipeline {
 
         let mut batch = Vec::with_capacity(self.batch_size);
         let mut files_seen = HashSet::new();
-        let mut last_file = None::<String>;
 
         while let Some(chunk_result) = stream.next().await {
             match chunk_result {
@@ -128,12 +127,11 @@ impl LexicalIngestPipeline {
                         batch.clear();
                     }
                     stats.chunks_indexed += 1;
-                    last_file = Some(current_path);
-                    if stats.chunks_indexed % self.progress_interval == 0 {
+                    if stats.chunks_indexed.is_multiple_of(self.progress_interval) {
                         info!(
                             chunks = stats.chunks_indexed,
                             files = stats.files_indexed,
-                            path = last_file.as_deref().unwrap_or("unknown"),
+                            path = current_path.as_str(),
                             "Indexed lexical chunks"
                         );
                     }

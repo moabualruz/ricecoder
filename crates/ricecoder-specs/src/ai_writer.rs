@@ -429,7 +429,7 @@ impl AISpecWriter {
     /// # Arguments
     ///
     /// * `spec` - The generated spec to validate
-    /// * `Governance` - The Governance document with rules and standards
+    /// * `governance` - The Governance document with rules and standards
     ///
     /// # Returns
     ///
@@ -437,7 +437,7 @@ impl AISpecWriter {
     /// or Err if validation fails
     pub fn validate_spec_against_governance(
         spec: &Spec,
-        Governance: &Governance,
+        governance: &Governance,
     ) -> Result<Vec<String>, SpecError> {
         let mut violations = Vec::new();
 
@@ -473,7 +473,7 @@ impl AISpecWriter {
         }
 
         // Validate against Governance standards
-        for standard in &Governance.standards {
+        for standard in &governance.standards {
             // Check that all requirements have acceptance criteria (common standard)
             if standard.id == "require-acceptance-criteria" {
                 for req in &spec.requirements {
@@ -508,17 +508,17 @@ impl AISpecWriter {
     ///
     /// # Arguments
     ///
-    /// * `Governance` - The Governance document
+    /// * `governance` - The Governance document
     ///
     /// # Returns
     ///
     /// Formatted string representation of Governance context
-    pub fn format_governance_context(Governance: &Governance) -> String {
+    pub fn format_governance_context(governance: &Governance) -> String {
         let mut output = String::new();
 
-        if !Governance.rules.is_empty() {
+        if !governance.rules.is_empty() {
             output.push_str("### Governance Rules\n");
-            for rule in &Governance.rules {
+            for rule in &governance.rules {
                 output.push_str(&format!(
                     "- `{}`: {} ({})\n",
                     rule.id, rule.description, rule.action
@@ -527,17 +527,17 @@ impl AISpecWriter {
             output.push('\n');
         }
 
-        if !Governance.standards.is_empty() {
+        if !governance.standards.is_empty() {
             output.push_str("### Standards\n");
-            for standard in &Governance.standards {
+            for standard in &governance.standards {
                 output.push_str(&format!("- `{}`: {}\n", standard.id, standard.description));
             }
             output.push('\n');
         }
 
-        if !Governance.templates.is_empty() {
+        if !governance.templates.is_empty() {
             output.push_str("### Templates\n");
-            for template in &Governance.templates {
+            for template in &governance.templates {
                 output.push_str(&format!("- `{}`: {}\n", template.id, template.path));
             }
         }
@@ -1115,13 +1115,13 @@ mod tests {
             inheritance: None,
         };
 
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![],
             standards: vec![],
             templates: vec![],
         };
 
-        let result = AISpecWriter::validate_spec_against_governance(&spec, &Governance);
+        let result = AISpecWriter::validate_spec_against_governance(&spec, &governance);
         assert!(result.is_ok());
         let violations = result.unwrap();
         assert!(violations.is_empty());
@@ -1146,13 +1146,13 @@ mod tests {
             inheritance: None,
         };
 
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![],
             standards: vec![],
             templates: vec![],
         };
 
-        let result = AISpecWriter::validate_spec_against_governance(&spec, &Governance);
+        let result = AISpecWriter::validate_spec_against_governance(&spec, &governance);
         assert!(result.is_ok());
         let violations = result.unwrap();
         assert!(!violations.is_empty());
@@ -1178,13 +1178,13 @@ mod tests {
             inheritance: None,
         };
 
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![],
             standards: vec![],
             templates: vec![],
         };
 
-        let result = AISpecWriter::validate_spec_against_governance(&spec, &Governance);
+        let result = AISpecWriter::validate_spec_against_governance(&spec, &governance);
         assert!(result.is_ok());
         let violations = result.unwrap();
         assert!(!violations.is_empty());
@@ -1195,7 +1195,7 @@ mod tests {
     fn test_format_governance_context() {
         use crate::models::{GovernanceRule, Standard, TemplateRef};
 
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![GovernanceRule {
                 id: "rule-1".to_string(),
                 description: "Use snake_case".to_string(),
@@ -1212,7 +1212,7 @@ mod tests {
             }],
         };
 
-        let output = AISpecWriter::format_governance_context(&Governance);
+        let output = AISpecWriter::format_governance_context(&governance);
 
         assert!(output.contains("Governance Rules"));
         assert!(output.contains("rule-1"));
@@ -1224,13 +1224,13 @@ mod tests {
 
     #[test]
     fn test_format_governance_context_empty() {
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![],
             standards: vec![],
             templates: vec![],
         };
 
-        let output = AISpecWriter::format_governance_context(&Governance);
+        let output = AISpecWriter::format_governance_context(&governance);
 
         // Should be empty or minimal
         assert!(output.is_empty() || output.trim().is_empty());

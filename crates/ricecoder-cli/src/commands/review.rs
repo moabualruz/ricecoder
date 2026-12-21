@@ -1,7 +1,5 @@
 // Review code
 
-use async_trait::async_trait;
-
 use super::Command;
 use crate::error::CliResult;
 

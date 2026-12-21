@@ -340,14 +340,14 @@ proptest! {
     /// produces the same result.
     #[test]
     fn prop_merge_idempotent_for_identical_governance(
-        Governance in arb_governance(),
+        governance in arb_governance(),
     ) {
-        let result1 = GovernanceLoader::merge(&Governance, &Governance);
+        let result1 = GovernanceLoader::merge(&governance, &governance);
         prop_assert!(result1.is_ok(), "First merge should succeed");
 
         let merged1 = result1.unwrap();
 
-        let result2 = GovernanceLoader::merge(&merged1, &Governance);
+        let result2 = GovernanceLoader::merge(&merged1, &governance);
         prop_assert!(result2.is_ok(), "Second merge should succeed");
 
         let merged2 = result2.unwrap();

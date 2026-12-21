@@ -7,7 +7,7 @@ use std::time::Duration;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
-use crate::{error::SessionResult, models::MessagePart, runtime_state::RuntimeStatus};
+use crate::{error::SessionResult, runtime_state::RuntimeStatus};
 
 /// Retry policy configuration (OpenCode-compatible)
 #[derive(Debug, Clone)]

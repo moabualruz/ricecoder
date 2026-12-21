@@ -10,6 +10,8 @@ use std::{
 use ricecoder_mcp::agent_integration::ToolInvoker;
 use ricecoder_sessions::SessionManager;
 use tokio::sync::RwLock;
+#[cfg(feature = "mcp")]
+use tracing::{error, info};
 use uuid::Uuid;
 
 use crate::{
@@ -21,31 +23,31 @@ use crate::{
 #[cfg(feature = "mcp")]
 pub trait WorkflowEngineMcpExt {
     /// Execute an MCP tool as part of a workflow step
-    fn execute_mcp_tool_async(
-        &self,
-        tool_id: &str,
+    fn execute_mcp_tool_async<'a>(
+        &'a self,
+        tool_id: &'a str,
         parameters: HashMap<String, serde_json::Value>,
-        server_id: Option<&str>,
+        server_id: Option<&'a str>,
         timeout_seconds: Option<u64>,
-        user_id: Option<&str>,
-        session_id: Option<&str>,
+        user_id: Option<&'a str>,
+        session_id: Option<&'a str>,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = WorkflowResult<serde_json::Value>> + Send + '_>,
+        Box<dyn std::future::Future<Output = WorkflowResult<serde_json::Value>> + Send + 'a>,
     >;
 }
 
 #[cfg(feature = "mcp")]
 impl WorkflowEngineMcpExt for WorkflowEngine {
-    fn execute_mcp_tool_async(
-        &self,
-        tool_id: &str,
+    fn execute_mcp_tool_async<'a>(
+        &'a self,
+        tool_id: &'a str,
         parameters: HashMap<String, serde_json::Value>,
-        server_id: Option<&str>,
+        server_id: Option<&'a str>,
         timeout_seconds: Option<u64>,
-        user_id: Option<&str>,
-        session_id: Option<&str>,
+        user_id: Option<&'a str>,
+        session_id: Option<&'a str>,
     ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = WorkflowResult<serde_json::Value>> + Send + '_>,
+        Box<dyn std::future::Future<Output = WorkflowResult<serde_json::Value>> + Send + 'a>,
     > {
         Box::pin(self.execute_mcp_tool(
             tool_id,
@@ -120,8 +122,8 @@ impl WorkflowEngine {
         &self,
         tool_id: &str,
         parameters: HashMap<String, serde_json::Value>,
-        server_id: Option<&str>,
-        timeout_seconds: Option<u64>,
+        _server_id: Option<&str>,
+        _timeout_seconds: Option<u64>,
         user_id: Option<&str>,
         session_id: Option<&str>,
     ) -> WorkflowResult<serde_json::Value> {
@@ -149,7 +151,7 @@ impl WorkflowEngine {
                     "Failed to execute MCP tool '{}' in workflow context: {} (user: {:?}, session: {:?})",
                     tool_id, e, user_id, session_id
                 );
-                Err(WorkflowError::Execution(format!(
+                Err(WorkflowError::StepFailed(format!(
                     "MCP tool execution failed: {}",
                     e
                 )))
@@ -213,25 +215,6 @@ impl WorkflowEngine {
         let _ = session_manager.get_session(&session_name);
 
         Ok(())
-    }
-
-    /// Load workflow state from session
-    async fn load_workflow_state(
-        &self,
-        execution_id: &str,
-    ) -> WorkflowResult<Option<WorkflowState>> {
-        let session_name = format!("workflow-{}", execution_id);
-        let session_manager = self.session_manager.read().await;
-
-        // Try to get session and load state (simplified)
-        match session_manager.get_session(&session_name) {
-            Ok(_) => {
-                // In a real implementation, you'd deserialize the state from session storage
-                // For now, return None to indicate no persisted state
-                Ok(None)
-            }
-            Err(_) => Ok(None),
-        }
     }
 
     /// Pause workflow execution

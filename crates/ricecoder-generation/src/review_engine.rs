@@ -680,8 +680,8 @@ mod tests {
     #[test]
     fn test_review_engine_creation() {
         let engine = ReviewEngine::new();
-        assert_eq!(engine.config.check_quality, true);
-        assert_eq!(engine.config.check_compliance, true);
+        assert!(engine.config.check_quality);
+        assert!(engine.config.check_compliance);
     }
 
     #[test]

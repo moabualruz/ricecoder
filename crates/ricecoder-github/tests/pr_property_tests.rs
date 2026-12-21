@@ -122,7 +122,7 @@ proptest! {
         prop_assert!(!pr.body.is_empty());
 
         // Property: Title should contain meaningful content from context
-        prop_assert!(pr.title.contains(&context.title) || pr.title.len() > 0);
+        prop_assert!(pr.title.contains(&context.title) || !pr.title.is_empty());
 
         // Property: Body should contain meaningful content
         prop_assert!(pr.body.contains(&context.description) || pr.body.contains("Description"));

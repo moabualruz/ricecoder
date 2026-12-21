@@ -10,9 +10,7 @@
 use std::path::PathBuf;
 
 use proptest::prelude::*;
-use ricecoder_orchestration::{
-    Project, ProjectStatus, RuleType, RulesValidator, Workspace, WorkspaceConfig, WorkspaceRule,
-};
+use ricecoder_orchestration::{Project, ProjectStatus, RulesValidator, Workspace};
 
 /// Strategy for generating valid project names
 fn project_name_strategy() -> impl Strategy<Value = String> {
@@ -38,10 +36,9 @@ fn project_strategy() -> impl Strategy<Value = Project> {
 
 /// Strategy for generating workspaces with projects
 fn workspace_strategy() -> impl Strategy<Value = Workspace> {
-    prop::collection::vec(project_strategy(), 1..5).prop_map(|projects| {
-        let mut workspace = Workspace::default();
-        workspace.projects = projects;
-        workspace
+    prop::collection::vec(project_strategy(), 1..5).prop_map(|projects| Workspace {
+        projects,
+        ..Default::default()
     })
 }
 

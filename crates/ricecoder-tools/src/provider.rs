@@ -41,6 +41,9 @@ pub struct ProviderSelection {
     pub is_fallback: bool,
 }
 
+/// Callback invoked when a provider is selected
+type ProviderSelectedCallback = Arc<dyn Fn(ProviderSelection) + Send + Sync>;
+
 /// Registry for managing tool providers with fallback chain
 pub struct ProviderRegistry {
     mcp_providers: Arc<RwLock<HashMap<String, Arc<dyn Provider>>>>,
@@ -48,7 +51,7 @@ pub struct ProviderRegistry {
     availability_cache: Arc<RwLock<HashMap<String, AvailabilityEntry>>>,
     cache_ttl: Duration,
     /// Callback for provider selection events
-    on_provider_selected: Arc<RwLock<Option<Arc<dyn Fn(ProviderSelection) + Send + Sync>>>>,
+    on_provider_selected: Arc<RwLock<Option<ProviderSelectedCallback>>>,
 }
 
 impl ProviderRegistry {

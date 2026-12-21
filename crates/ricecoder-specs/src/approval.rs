@@ -342,7 +342,7 @@ mod tests {
     fn test_sequential_phase_progression() {
         let mut session = create_test_session();
 
-        let phases = vec![
+        let phases = [
             SpecPhase::Discovery,
             SpecPhase::Requirements,
             SpecPhase::Design,

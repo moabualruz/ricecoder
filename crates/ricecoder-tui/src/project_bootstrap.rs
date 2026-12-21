@@ -3,10 +3,7 @@
 //! This module provides automatic project type detection, configuration loading,
 //! and integration initialization when RiceCoder starts in a project directory.
 
-use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashMap, path::PathBuf};
 
 // Project analysis moved to ricecoder-research crate
 // use ricecoder_research::{ProjectAnalyzer, ProjectType, Language};
@@ -16,7 +13,6 @@ pub use ricecoder_research::{
     models::{Language, ProjectType},
     ProjectAnalyzer,
 };
-use ricecoder_storage::ConfigLoader;
 
 use crate::error::TuiResult;
 
@@ -70,7 +66,7 @@ impl ProjectBootstrap {
 
         // 1. Detect project type
         let project_type = self.detect_project_type()?;
-        self.project_type = Some(project_type.clone());
+        self.project_type = Some(project_type);
 
         // 2. Detect primary language
         let primary_language = self.detect_primary_language()?;
@@ -113,13 +109,15 @@ impl ProjectBootstrap {
         // Check for common project files
         if self.working_directory.join("Cargo.toml").exists() {
             Ok(ProjectType::Library) // Could be Application, but Library is safer default
-        } else if self.working_directory.join("package.json").exists() {
-            Ok(ProjectType::Application)
-        } else if self.working_directory.join("requirements.txt").exists()
-            || self.working_directory.join("pyproject.toml").exists()
+        } else if [
+            "package.json",
+            "requirements.txt",
+            "pyproject.toml",
+            "go.mod",
+        ]
+        .iter()
+        .any(|marker| self.working_directory.join(marker).exists())
         {
-            Ok(ProjectType::Application)
-        } else if self.working_directory.join("go.mod").exists() {
             Ok(ProjectType::Application)
         } else {
             Ok(ProjectType::Unknown)
@@ -405,7 +403,7 @@ impl ProjectBootstrap {
         }
 
         Some(ProjectInfo {
-            project_type: self.project_type.clone()?,
+            project_type: self.project_type?,
             primary_language: self.primary_language.clone()?,
             working_directory: self.working_directory.clone(),
             config_keys: self.project_config.keys().cloned().collect(),

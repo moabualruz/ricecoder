@@ -510,7 +510,7 @@ mod tests {
         let factory = AgentFactory::new();
 
         // Create test configurations
-        let domains = vec!["web", "backend", "devops"];
+        let domains = ["web", "backend", "devops"];
 
         // Register agents one by one and verify count
         for (idx, domain) in domains.iter().enumerate() {

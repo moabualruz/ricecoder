@@ -351,8 +351,7 @@ pub struct ThemeYaml {
 impl ThemeYaml {
     /// Parse hex color string to ratatui Color
     fn parse_color(hex: &str) -> Result<Color> {
-        if hex.starts_with('#') {
-            let hex = &hex[1..];
+        if let Some(hex) = hex.strip_prefix('#') {
             if hex.len() == 6 {
                 if let Ok(rgb) = u32::from_str_radix(hex, 16) {
                     let r = ((rgb >> 16) & 0xff) as u8;

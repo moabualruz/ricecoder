@@ -5,8 +5,7 @@
 //!
 //! File System Repository
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use ricecoder_domain::{
@@ -15,7 +14,6 @@ use ricecoder_domain::{
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use crate::backup::BackupManager;
-use crate::error::FileError;
 
 /// Filesystem-based implementation of `FileRepository`
 ///
@@ -49,14 +47,6 @@ impl FileSystemRepository {
         }
     }
 
-    /// Convert FileError to DomainError
-    fn to_domain_error(err: FileError) -> DomainError {
-        DomainError::FileOperationError {
-            operation: "file".to_string(),
-            reason: err.to_string(),
-        }
-    }
-
     /// Convert std::io::Error to DomainError
     fn io_to_domain_error(err: std::io::Error, context: &str) -> DomainError {
         DomainError::IoError {
@@ -65,7 +55,7 @@ impl FileSystemRepository {
     }
 
     /// Create a backup of a file if backup_dir is set
-    async fn create_backup(&self, path: &PathBuf) -> Option<PathBuf> {
+    async fn create_backup(&self, path: &Path) -> Option<PathBuf> {
         if let Some(ref backup_dir) = self.backup_dir {
             if path.exists() {
                 let backup_manager = BackupManager::new(backup_dir.clone(), 10);
@@ -91,7 +81,7 @@ impl Default for FileSystemRepository {
 /// ISP-compliant: FileReader implementation (read-only operations)
 #[async_trait]
 impl FileReader for FileSystemRepository {
-    async fn read(&self, path: &PathBuf) -> DomainResult<Vec<u8>> {
+    async fn read(&self, path: &Path) -> DomainResult<Vec<u8>> {
         let mut file = tokio::fs::File::open(path)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to open file"))?;
@@ -104,7 +94,7 @@ impl FileReader for FileSystemRepository {
         Ok(buffer)
     }
 
-    async fn read_string(&self, path: &PathBuf) -> DomainResult<String> {
+    async fn read_string(&self, path: &Path) -> DomainResult<String> {
         let bytes = self.read(path).await?;
         String::from_utf8(bytes).map_err(|e| DomainError::ValidationError {
             field: "file_content".to_string(),
@@ -112,13 +102,13 @@ impl FileReader for FileSystemRepository {
         })
     }
 
-    async fn exists(&self, path: &PathBuf) -> DomainResult<bool> {
+    async fn exists(&self, path: &Path) -> DomainResult<bool> {
         Ok(tokio::fs::try_exists(path)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to check file existence"))?)
     }
 
-    async fn metadata(&self, path: &PathBuf) -> DomainResult<FileMetadata> {
+    async fn metadata(&self, path: &Path) -> DomainResult<FileMetadata> {
         let meta = tokio::fs::metadata(path)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to get metadata"))?;
@@ -126,15 +116,15 @@ impl FileReader for FileSystemRepository {
         let modified = meta
             .modified()
             .ok()
-            .map(|t| chrono::DateTime::<chrono::Utc>::from(t));
+            .map(chrono::DateTime::<chrono::Utc>::from);
 
         let created = meta
             .created()
             .ok()
-            .map(|t| chrono::DateTime::<chrono::Utc>::from(t));
+            .map(chrono::DateTime::<chrono::Utc>::from);
 
         Ok(FileMetadata {
-            path: path.clone(),
+            path: path.to_path_buf(),
             size: meta.len(),
             is_directory: meta.is_dir(),
             modified,
@@ -143,7 +133,7 @@ impl FileReader for FileSystemRepository {
         })
     }
 
-    async fn list_directory(&self, path: &PathBuf) -> DomainResult<Vec<FileMetadata>> {
+    async fn list_directory(&self, path: &Path) -> DomainResult<Vec<FileMetadata>> {
         self.list_directory_with_ignore(path, &[]).await
     }
 }
@@ -159,7 +149,7 @@ impl FileSystemRepository {
     /// Vector of FileMetadata for non-ignored entries
     pub async fn list_directory_with_ignore(
         &self,
-        path: &PathBuf,
+        path: &Path,
         ignore_patterns: &[&str],
     ) -> DomainResult<Vec<FileMetadata>> {
         let mut entries = Vec::new();
@@ -218,7 +208,7 @@ impl FileSystemRepository {
     /// `ListResult` with tree output, count, truncated flag, and title
     pub async fn list_directory_tree(
         &self,
-        path: &PathBuf,
+        path: &Path,
         ignore: &[String],
         worktree: Option<&PathBuf>,
     ) -> DomainResult<ListResult> {
@@ -253,7 +243,7 @@ impl FileSystemRepository {
 
         // Resolve search path (make absolute)
         let search_path = if path.is_absolute() {
-            path.clone()
+            path.to_path_buf()
         } else {
             std::env::current_dir()
                 .map_err(|e| Self::io_to_domain_error(e, "Failed to get current directory"))?
@@ -298,7 +288,7 @@ impl FileSystemRepository {
     /// Recursively walk directory and collect files (respecting ignore patterns and limit)
     async fn walk_directory_recursive(
         &self,
-        root: &PathBuf,
+        root: &Path,
         ignore_globs: &[String],
         limit: usize,
     ) -> DomainResult<Vec<PathBuf>> {
@@ -334,7 +324,7 @@ impl FileSystemRepository {
                     glob.trim_start_matches('!')
                         .split('*')
                         .next()
-                        .map_or(false, |prefix| path_str.starts_with(prefix))
+                        .is_some_and(|prefix| path_str.starts_with(prefix))
                 });
 
                 if !should_ignore {
@@ -347,7 +337,7 @@ impl FileSystemRepository {
     }
 
     /// Build tree structure from file list (OpenCode ls.ts L72-L97)
-    fn build_tree_structure(&self, files: &[PathBuf], root: &PathBuf) -> DomainResult<String> {
+    fn build_tree_structure(&self, files: &[PathBuf], root: &Path) -> DomainResult<String> {
         use std::collections::BTreeMap;
         use std::collections::BTreeSet;
 
@@ -369,7 +359,7 @@ impl FileSystemRepository {
             // Add file to its directory
             files_by_dir
                 .entry(parent.to_path_buf())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(file.file_name().unwrap().to_string_lossy().to_string());
         }
 
@@ -384,7 +374,7 @@ impl FileSystemRepository {
     /// Recursively render directory tree (OpenCode ls.ts L72-L97)
     fn render_dir(
         &self,
-        dir_path: &PathBuf,
+        dir_path: &Path,
         depth: usize,
         dirs: &std::collections::BTreeSet<PathBuf>,
         files_by_dir: &std::collections::BTreeMap<PathBuf, Vec<String>>,
@@ -405,7 +395,7 @@ impl FileSystemRepository {
         // Render subdirectories first (sorted)
         let children: Vec<_> = dirs
             .iter()
-            .filter(|d| d.parent().map_or(false, |p| p == dir_path) && *d != dir_path)
+            .filter(|d| d.parent().is_some_and(|p| p == dir_path) && *d != dir_path)
             .collect();
 
         for child in children {
@@ -443,7 +433,7 @@ pub struct ListResult {
 impl FileWriter for FileSystemRepository {
     async fn write(
         &self,
-        path: &PathBuf,
+        path: &Path,
         content: &[u8],
         create_backup: bool,
     ) -> DomainResult<WriteResult> {
@@ -482,7 +472,7 @@ impl FileWriter for FileSystemRepository {
             .map_err(|e| Self::io_to_domain_error(e, "Failed to rename temp file"))?;
 
         Ok(WriteResult {
-            path: path.clone(),
+            path: path.to_path_buf(),
             bytes_written: content.len() as u64,
             backup_created: backup_path.is_some(),
             backup_path,
@@ -491,14 +481,14 @@ impl FileWriter for FileSystemRepository {
 
     async fn write_string(
         &self,
-        path: &PathBuf,
+        path: &Path,
         content: &str,
         create_backup: bool,
     ) -> DomainResult<WriteResult> {
         self.write(path, content.as_bytes(), create_backup).await
     }
 
-    async fn delete(&self, path: &PathBuf) -> DomainResult<()> {
+    async fn delete(&self, path: &Path) -> DomainResult<()> {
         let metadata = tokio::fs::metadata(path)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to get file metadata"))?;
@@ -520,20 +510,20 @@ impl FileWriter for FileSystemRepository {
 /// ISP-compliant: FileManager implementation (file management operations)
 #[async_trait]
 impl FileManager for FileSystemRepository {
-    async fn create_directory(&self, path: &PathBuf) -> DomainResult<()> {
+    async fn create_directory(&self, path: &Path) -> DomainResult<()> {
         tokio::fs::create_dir_all(path)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to create directory"))?;
         Ok(())
     }
 
-    async fn copy(&self, from: &PathBuf, to: &PathBuf) -> DomainResult<u64> {
+    async fn copy(&self, from: &Path, to: &Path) -> DomainResult<u64> {
         tokio::fs::copy(from, to)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to copy file"))
     }
 
-    async fn rename(&self, from: &PathBuf, to: &PathBuf) -> DomainResult<()> {
+    async fn rename(&self, from: &Path, to: &Path) -> DomainResult<()> {
         tokio::fs::rename(from, to)
             .await
             .map_err(|e| Self::io_to_domain_error(e, "Failed to rename file"))?;
@@ -617,10 +607,7 @@ mod tests {
             .await
             .unwrap();
 
-        let entries = repo
-            .list_directory(&temp_dir.path().to_path_buf())
-            .await
-            .unwrap();
+        let entries = repo.list_directory(temp_dir.path()).await.unwrap();
         assert_eq!(entries.len(), 2);
     }
 

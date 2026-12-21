@@ -1,9 +1,9 @@
-/// Property-based tests for decision capture completeness
-/// **Feature: ricecoder-learning, Property 1: Decision Capture Completeness**
-/// **Validates: Requirements 1.1**
-///
-/// Property: For any user decision made during code generation, the Learning System
-/// SHALL capture it with complete metadata (timestamp, context, decision type, input, output).
+//! Property-based tests for decision capture completeness
+//! **Feature: ricecoder-learning, Property 1: Decision Capture Completeness**
+//! **Validates: Requirements 1.1**
+//!
+//! Property: For any user decision made during code generation, the Learning System
+//! SHALL capture it with complete metadata (timestamp, context, decision type, input, output).
 
 #[cfg(test)]
 mod tests {

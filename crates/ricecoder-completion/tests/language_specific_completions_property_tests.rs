@@ -308,7 +308,7 @@ async fn prop_all_language_specific_completions_have_descriptions() {
         let completions = provider
             .generate_completions("", pos, &context)
             .await
-            .expect(&format!("Failed to generate completions for {}", lang));
+            .unwrap_or_else(|_| panic!("Failed to generate completions for {}", lang));
 
         // All language-specific completions should have descriptions
         for completion in &completions {
@@ -344,7 +344,7 @@ async fn prop_all_snippets_have_placeholders() {
         let completions = provider
             .generate_completions("", pos, &context)
             .await
-            .expect(&format!("Failed to generate completions for {}", lang));
+            .unwrap_or_else(|_| panic!("Failed to generate completions for {}", lang));
 
         // All snippets should have placeholder syntax
         for completion in &completions {
@@ -376,7 +376,7 @@ async fn prop_all_completions_have_valid_labels() {
         let completions = provider
             .generate_completions("", pos, &context)
             .await
-            .expect(&format!("Failed to generate completions for {}", lang));
+            .unwrap_or_else(|_| panic!("Failed to generate completions for {}", lang));
 
         for completion in &completions {
             assert!(!completion.label.is_empty(), "Empty label in {}", lang);
@@ -405,7 +405,7 @@ async fn prop_completions_have_reasonable_scores() {
         let completions = provider
             .generate_completions("", pos, &context)
             .await
-            .expect(&format!("Failed to generate completions for {}", lang));
+            .unwrap_or_else(|_| panic!("Failed to generate completions for {}", lang));
 
         for completion in &completions {
             assert!(completion.score >= 0.0, "Negative score in {}", lang);

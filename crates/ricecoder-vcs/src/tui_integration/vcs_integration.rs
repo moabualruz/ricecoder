@@ -15,7 +15,7 @@ use tokio::{sync::watch, time};
 use crate::{GitRepository, RepositoryQuery, RepositoryStatus, Result as VcsResult};
 
 /// VCS status information for display in status bar
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct VcsStatus {
     /// Current branch name
     pub branch: Option<String>,
@@ -33,21 +33,6 @@ pub struct VcsStatus {
     pub has_conflicts: bool,
     /// Ahead/behind counts relative to remote
     pub ahead_behind: Option<(usize, usize)>,
-}
-
-impl Default for VcsStatus {
-    fn default() -> Self {
-        Self {
-            branch: None,
-            status_summary: None,
-            has_changes: false,
-            staged_count: 0,
-            modified_count: 0,
-            untracked_count: 0,
-            has_conflicts: false,
-            ahead_behind: None,
-        }
-    }
 }
 
 impl VcsStatus {
@@ -305,9 +290,11 @@ mod tests {
 
     #[test]
     fn test_branch_display_with_changes() {
-        let mut status = VcsStatus::default();
-        status.branch = Some("main".to_string());
-        status.has_changes = true;
+        let status = VcsStatus {
+            branch: Some("main".to_string()),
+            has_changes: true,
+            ..Default::default()
+        };
 
         let integration = VcsIntegration::new();
         *integration.status.lock().unwrap() = status;
@@ -317,10 +304,12 @@ mod tests {
 
     #[test]
     fn test_file_counts() {
-        let mut status = VcsStatus::default();
-        status.staged_count = 1;
-        status.modified_count = 2;
-        status.untracked_count = 3;
+        let status = VcsStatus {
+            staged_count: 1,
+            modified_count: 2,
+            untracked_count: 3,
+            ..Default::default()
+        };
 
         let integration = VcsIntegration::new();
         *integration.status.lock().unwrap() = status;
@@ -365,9 +354,11 @@ mod tests {
 
     #[test]
     fn test_vcs_integration_ahead_behind() {
-        let mut status = VcsStatus::default();
-        status.branch = Some("feature".to_string());
-        status.ahead_behind = Some((2, 1));
+        let status = VcsStatus {
+            branch: Some("feature".to_string()),
+            ahead_behind: Some((2, 1)),
+            ..Default::default()
+        };
 
         let integration = VcsIntegration::new();
         *integration.status.lock().unwrap() = status;

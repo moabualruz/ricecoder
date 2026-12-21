@@ -360,9 +360,9 @@ impl ConfigConflictResolver {
         }
 
         // Merge Governance rules (add missing ones)
-        for rule in &source.Governance {
-            if !target.Governance.iter().any(|r| r.name == rule.name) {
-                target.Governance.push(rule.clone());
+        for rule in &source.governance {
+            if !target.governance.iter().any(|r| r.name == rule.name) {
+                target.governance.push(rule.clone());
             }
         }
 

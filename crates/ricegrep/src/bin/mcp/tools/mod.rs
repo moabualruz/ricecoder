@@ -7,6 +7,6 @@ mod edit;
 mod read;
 mod write;
 
-pub use edit::{apply_edit, apply_edit_inner};
+pub use edit::apply_edit;
 pub use read::{format_file_content_for_mcp, is_binary_file};
-pub use write::{apply_write, apply_write_inner};
+pub use write::apply_write;

@@ -228,7 +228,7 @@ impl LogStorage for FileStorage {
         }
 
         // Sort by timestamp (newest first)
-        results.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        results.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         Ok(results)
     }
@@ -309,6 +309,16 @@ impl DatabaseStorage {
             connection_string,
             retention_policy,
         }
+    }
+
+    /// Connection string this storage was configured with
+    pub fn connection_string(&self) -> &str {
+        &self.connection_string
+    }
+
+    /// Retention policy this storage was configured with
+    pub fn retention_policy(&self) -> &RetentionPolicy {
+        &self.retention_policy
     }
 }
 

@@ -7,10 +7,7 @@ use std::{
 use tantivy::{
     collector::TopDocs,
     query::QueryParser,
-    schema::{
-        document::{CompactDocValue, TantivyDocument},
-        Value,
-    },
+    schema::{document::TantivyDocument, Value},
     Term,
 };
 use tracing::{info, warn};
@@ -81,8 +78,7 @@ impl LexicalSearcher {
             let repository_id = retrieved
                 .get_first(self.handle.schema.repository_field)
                 .and_then(|value| value.as_i64())
-                .map(|raw| if raw < 0 { None } else { Some(raw as u32) })
-                .flatten();
+                .and_then(|raw| if raw < 0 { None } else { Some(raw as u32) });
             if !filters.matches(repository_id, &language, &file_path) {
                 continue;
             }
@@ -368,8 +364,10 @@ mod tests {
             .unwrap();
         let handle = writer.commit().unwrap();
         let searcher = LexicalSearcher::new(handle);
-        let mut filters = SearchFilters::default();
-        filters.repository_id = Some(7);
+        let filters = SearchFilters {
+            repository_id: Some(7),
+            ..Default::default()
+        };
         let hits = searcher
             .search_with_filters("lexical", &filters, 10)
             .unwrap();
@@ -400,8 +398,10 @@ mod tests {
             .unwrap();
         let handle = writer.commit().unwrap();
         let searcher = LexicalSearcher::new(handle);
-        let mut filters = SearchFilters::default();
-        filters.file_path_prefix = Some("file_1".into());
+        let filters = SearchFilters {
+            file_path_prefix: Some("file_1".into()),
+            ..Default::default()
+        };
         let hits = searcher.search_with_filters("omega", &filters, 10).unwrap();
         assert_eq!(hits.len(), 1);
         assert!(hits[0].file_path.contains("file_1"));

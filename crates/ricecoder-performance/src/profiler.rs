@@ -16,6 +16,12 @@ pub struct PerformanceProfiler {
     profile_start: Option<Instant>,
 }
 
+impl Default for PerformanceProfiler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl PerformanceProfiler {
     /// Create a new performance profiler
     pub fn new() -> Self {
@@ -139,7 +145,7 @@ impl ProfileResult {
 
     /// Generate a performance report
     pub fn generate_report(&self) -> String {
-        let mut report = format!("=== Performance Profile Report ===\n");
+        let mut report = "=== Performance Profile Report ===\n".to_string();
         report.push_str(&format!(
             "Total Duration: {:.2}s\n",
             self.total_duration.as_secs_f64()
@@ -149,7 +155,7 @@ impl ProfileResult {
 
         report.push_str("=== Path Performance ===\n");
         let mut sorted_paths: Vec<_> = self.metrics.iter().collect();
-        sorted_paths.sort_by(|a, b| b.1.p95_time_ns.cmp(&a.1.p95_time_ns));
+        sorted_paths.sort_by_key(|a| std::cmp::Reverse(a.1.p95_time_ns));
 
         for (path, metrics) in sorted_paths {
             report.push_str(&format!(

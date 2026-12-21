@@ -166,7 +166,7 @@ mod tests {
             .unwrap();
 
         let chunk_producer = ChunkProducer::builder().build();
-        let mut manager = LexicalShardManager::new(tempdir().unwrap().into_path(), 50_000_000);
+        let mut manager = LexicalShardManager::new(tempdir().unwrap().keep(), 50_000_000);
         let source = RepositorySource::with_repository_id(repo_dir.path(), 7);
         let shards = manager
             .ingest_repository(source, &chunk_producer)
@@ -189,15 +189,17 @@ mod tests {
         .unwrap();
 
         let chunk_producer = ChunkProducer::builder().build();
-        let mut manager = LexicalShardManager::new(tempdir().unwrap().into_path(), 50_000_000);
+        let mut manager = LexicalShardManager::new(tempdir().unwrap().keep(), 50_000_000);
         let source = RepositorySource::with_repository_id(repo_dir.path(), 3);
         let shards = manager
             .ingest_repository(source, &chunk_producer)
             .await
             .unwrap();
         let sharded_searcher = shards.into_searcher(LexicalConfig::default());
-        let mut filters = SearchFilters::default();
-        filters.language = Some("Python".into());
+        let filters = SearchFilters {
+            language: Some("Python".into()),
+            ..Default::default()
+        };
         let hits = sharded_searcher
             .search("python_alpha", &filters, 10)
             .unwrap();

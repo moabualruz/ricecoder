@@ -158,7 +158,7 @@ impl Session {
         // Emit domain events
         let event = SessionStarted::new(
             id.as_uuid(),
-            format!("Session for project {}", project_id.to_string()),
+            format!("Session for project {}", project_id),
             "default".into(),
         );
         let events: Vec<Box<dyn DomainEvent>> = vec![Box::new(event)];

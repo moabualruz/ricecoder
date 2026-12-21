@@ -1,7 +1,5 @@
 //! Performance validation utilities
 
-use std::path::Path;
-
 use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 

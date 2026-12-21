@@ -9,11 +9,9 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, Utc};
-use ricecoder_domain::value_objects::ValidUrl;
 use ricecoder_security::{
-    access_control::{AccessControl, Permission, Principal, ResourceType},
+    access_control::{AccessControl, Permission, Principal},
     audit::{AuditEvent, AuditEventType, AuditLogger},
-    compliance::DataType,
     encryption::{EncryptedData, KeyManager},
 };
 use serde::{Deserialize, Serialize};
@@ -161,15 +159,15 @@ impl ShareService {
                         ));
                     }
                 }
-                DataClassification::Confidential => {
-                    if !self
-                        .access_control
-                        .has_any_permission(creator, &[Permission::Admin, Permission::SessionShare])
-                    {
-                        return Err(SessionError::PermissionDenied(
-                            "Insufficient permissions for sharing confidential data".to_string(),
-                        ));
-                    }
+                DataClassification::Confidential
+                    if !self.access_control.has_any_permission(
+                        creator,
+                        &[Permission::Admin, Permission::SessionShare],
+                    ) =>
+                {
+                    return Err(SessionError::PermissionDenied(
+                        "Insufficient permissions for sharing confidential data".to_string(),
+                    ));
                 }
                 _ => {} // Public and Internal allow sharing with SessionShare permission
             }
@@ -485,7 +483,7 @@ impl ShareService {
             let share_id_clone = share_id.to_string();
             let event = AuditEvent {
                 event_type: AuditEventType::DataAccess,
-                user_id: revoker_user_id.or_else(|| share.creator_user_id),
+                user_id: revoker_user_id.or(share.creator_user_id),
                 session_id: Some(session_id_clone.clone()),
                 action: "share_revoked".to_string(),
                 resource: format!("share:{}", share_id),
@@ -710,16 +708,15 @@ impl ShareService {
                         ));
                     }
                 }
-                DataClassification::Confidential => {
+                DataClassification::Confidential
                     if !self.access_control.has_any_permission(
                         principal,
                         &[Permission::Admin, Permission::SessionShare],
-                    ) {
-                        return Err(SessionError::PermissionDenied(
-                            "Insufficient permissions for confidential data classification"
-                                .to_string(),
-                        ));
-                    }
+                    ) =>
+                {
+                    return Err(SessionError::PermissionDenied(
+                        "Insufficient permissions for confidential data classification".to_string(),
+                    ));
                 }
                 _ => {} // Allow lower classifications
             }
@@ -940,28 +937,12 @@ impl ShareAnalytics {
 
     fn record_url_accessed(
         &self,
-        share_id: &str,
+        _share_id: &str,
         session_id: &str,
         permissions: &SharePermissions,
     ) {
         self.total_url_accesses.fetch_add(1, Ordering::Relaxed);
         self.record_share_accessed(session_id, permissions);
-    }
-
-    fn record_compliance_event(&self) {
-        if let Ok(mut metrics) = self.enterprise_metrics.lock() {
-            if let Some(ref mut enterprise_metrics) = *metrics {
-                enterprise_metrics.compliance_events += 1;
-            }
-        }
-    }
-
-    fn record_policy_violation(&self) {
-        if let Ok(mut metrics) = self.enterprise_metrics.lock() {
-            if let Some(ref mut enterprise_metrics) = *metrics {
-                enterprise_metrics.policy_violations += 1;
-            }
-        }
     }
 
     fn record_activity(&self, activity: ShareActivity) {
@@ -991,7 +972,7 @@ impl ShareAnalytics {
             .map(|counts| {
                 let mut vec: Vec<(String, u64)> =
                     counts.iter().map(|(k, v)| (k.clone(), *v)).collect();
-                vec.sort_by(|a, b| b.1.cmp(&a.1));
+                vec.sort_by_key(|a| std::cmp::Reverse(a.1));
                 vec.truncate(10); // Top 10
                 vec
             })

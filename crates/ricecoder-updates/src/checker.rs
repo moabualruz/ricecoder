@@ -10,8 +10,8 @@ use tracing::{error, info, warn};
 
 use crate::{
     error::{Result, UpdateError},
-    models::{ReleaseChannel, ReleaseInfo, UpdateCheckResult},
-    policy::{PolicyResult, UpdatePolicy},
+    models::{ReleaseInfo, UpdateCheckResult},
+    policy::UpdatePolicy,
 };
 
 /// Update checker service
@@ -215,11 +215,7 @@ impl UpdateChecker {
         .map(|s| s.to_string())
         .collect::<Vec<_>>();
 
-        if !policy.compliance_requirements_met(&compliance_tags) {
-            return false;
-        }
-
-        true
+        policy.compliance_requirements_met(&compliance_tags)
     }
 
     /// Force an immediate update check
@@ -285,7 +281,7 @@ mod tests {
     use std::str::FromStr;
 
     use super::*;
-    use crate::models::{ReleaseChannel, SecurityRequirements, UpdatePolicyConfig};
+    use crate::models::UpdatePolicyConfig;
 
     #[tokio::test]
     async fn test_update_checker_creation() {

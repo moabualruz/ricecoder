@@ -96,18 +96,18 @@ impl ToolRegistryStorage for JsonToolRegistryStorage {
         let tools: Vec<ToolMetadata> = registry.list_tools().into_iter().cloned().collect();
 
         let json = serde_json::to_string_pretty(&tools)
-            .map_err(|e| crate::error::Error::SerializationError(e))?;
+            .map_err(crate::error::Error::SerializationError)?;
 
-        std::fs::write(path, json).map_err(|e| crate::error::Error::IoError(e))?;
+        std::fs::write(path, json).map_err(crate::error::Error::IoError)?;
 
         Ok(())
     }
 
     fn load_registry(&self, path: &Path) -> Result<ToolRegistry> {
-        let content = std::fs::read_to_string(path).map_err(|e| crate::error::Error::IoError(e))?;
+        let content = std::fs::read_to_string(path).map_err(crate::error::Error::IoError)?;
 
-        let tools: Vec<ToolMetadata> = serde_json::from_str(&content)
-            .map_err(|e| crate::error::Error::SerializationError(e))?;
+        let tools: Vec<ToolMetadata> =
+            serde_json::from_str(&content).map_err(crate::error::Error::SerializationError)?;
 
         let mut registry = ToolRegistry::new();
         for tool in tools {
@@ -118,19 +118,19 @@ impl ToolRegistryStorage for JsonToolRegistryStorage {
     }
 
     fn save_tool(&self, tool: &ToolMetadata, path: &Path) -> Result<()> {
-        let json = serde_json::to_string_pretty(tool)
-            .map_err(|e| crate::error::Error::SerializationError(e))?;
+        let json =
+            serde_json::to_string_pretty(tool).map_err(crate::error::Error::SerializationError)?;
 
-        std::fs::write(path, json).map_err(|e| crate::error::Error::IoError(e))?;
+        std::fs::write(path, json).map_err(crate::error::Error::IoError)?;
 
         Ok(())
     }
 
     fn load_tool(&self, path: &Path) -> Result<ToolMetadata> {
-        let content = std::fs::read_to_string(path).map_err(|e| crate::error::Error::IoError(e))?;
+        let content = std::fs::read_to_string(path).map_err(crate::error::Error::IoError)?;
 
-        let tool: ToolMetadata = serde_json::from_str(&content)
-            .map_err(|e| crate::error::Error::SerializationError(e))?;
+        let tool: ToolMetadata =
+            serde_json::from_str(&content).map_err(crate::error::Error::SerializationError)?;
 
         Ok(tool)
     }
@@ -142,11 +142,11 @@ impl ToolRegistryStorage for JsonToolRegistryStorage {
 
         let mut tools = Vec::new();
 
-        for entry in std::fs::read_dir(path).map_err(|e| crate::error::Error::IoError(e))? {
-            let entry = entry.map_err(|e| crate::error::Error::IoError(e))?;
+        for entry in std::fs::read_dir(path).map_err(crate::error::Error::IoError)? {
+            let entry = entry.map_err(crate::error::Error::IoError)?;
             let file_path = entry.path();
 
-            if file_path.extension().map_or(false, |ext| ext == "json") {
+            if file_path.extension().is_some_and(|ext| ext == "json") {
                 match self.load_tool(&file_path) {
                     Ok(tool) => tools.push(tool),
                     Err(e) => {
@@ -193,7 +193,7 @@ impl ToolRegistryPersistence {
     pub fn save_registry(&self, registry: &ToolRegistry) -> Result<()> {
         // Create parent directories if they don't exist
         if let Some(parent) = self.registry_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| crate::error::Error::IoError(e))?;
+            std::fs::create_dir_all(parent).map_err(crate::error::Error::IoError)?;
         }
 
         self.storage.save_registry(registry, &self.registry_path)?;
@@ -221,7 +221,7 @@ impl ToolRegistryPersistence {
     /// Saves a single tool to persistent storage
     pub fn save_tool(&self, tool: &ToolMetadata) -> Result<()> {
         // Create tools directory if it doesn't exist
-        std::fs::create_dir_all(&self.tools_dir).map_err(|e| crate::error::Error::IoError(e))?;
+        std::fs::create_dir_all(&self.tools_dir).map_err(crate::error::Error::IoError)?;
 
         let tool_path = self.tools_dir.join(format!("{}.json", tool.id));
         self.storage.save_tool(tool, &tool_path)?;
@@ -253,9 +253,9 @@ impl ToolRegistryPersistence {
                 let tools: Vec<ToolMetadata> = registry.list_tools().into_iter().cloned().collect();
 
                 let json = serde_json::to_string_pretty(&tools)
-                    .map_err(|e| crate::error::Error::SerializationError(e))?;
+                    .map_err(crate::error::Error::SerializationError)?;
 
-                std::fs::write(path, json).map_err(|e| crate::error::Error::IoError(e))?;
+                std::fs::write(path, json).map_err(crate::error::Error::IoError)?;
 
                 Ok(())
             }
@@ -265,7 +265,7 @@ impl ToolRegistryPersistence {
                 let yaml = serde_yaml::to_string(&tools)
                     .map_err(|e| crate::error::Error::ConfigError(e.to_string()))?;
 
-                std::fs::write(path, yaml).map_err(|e| crate::error::Error::IoError(e))?;
+                std::fs::write(path, yaml).map_err(crate::error::Error::IoError)?;
 
                 Ok(())
             }
@@ -281,10 +281,10 @@ impl ToolRegistryPersistence {
         match format {
             "json" => {
                 let content =
-                    std::fs::read_to_string(path).map_err(|e| crate::error::Error::IoError(e))?;
+                    std::fs::read_to_string(path).map_err(crate::error::Error::IoError)?;
 
                 let tools: Vec<ToolMetadata> = serde_json::from_str(&content)
-                    .map_err(|e| crate::error::Error::SerializationError(e))?;
+                    .map_err(crate::error::Error::SerializationError)?;
 
                 let mut registry = ToolRegistry::new();
                 for tool in tools {
@@ -295,7 +295,7 @@ impl ToolRegistryPersistence {
             }
             "yaml" => {
                 let content =
-                    std::fs::read_to_string(path).map_err(|e| crate::error::Error::IoError(e))?;
+                    std::fs::read_to_string(path).map_err(crate::error::Error::IoError)?;
 
                 let tools: Vec<ToolMetadata> = serde_yaml::from_str(&content)
                     .map_err(|e| crate::error::Error::ConfigError(e.to_string()))?;

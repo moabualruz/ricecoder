@@ -162,7 +162,7 @@ impl FileReadTool {
 
         // Check if file exists (Gap 11: File-not-found suggestions)
         if !path.exists() {
-            let error_msg = Self::generate_file_not_found_error(&path)?;
+            let error_msg = Self::generate_file_not_found_error(path)?;
             return Ok(FileReadOutput {
                 success: false,
                 content: None,
@@ -274,7 +274,8 @@ impl FileReadTool {
             let content_bytes = fs::read(&file_path)
                 .map_err(|e| ToolError::new("IO_ERROR", format!("Failed to read file: {}", e)))?;
 
-            let base64_content = base64::encode(&content_bytes);
+            let base64_content =
+                base64::Engine::encode(&base64::engine::general_purpose::STANDARD, &content_bytes);
             let mime = mime_type.unwrap_or_else(|| "application/octet-stream".to_string());
             let msg = if is_image {
                 "Image read successfully"
@@ -563,18 +564,16 @@ impl FileReadTool {
                 .map_err(|e| ToolError::new("IO_ERROR", format!("Cannot read directory: {}", e)))?;
 
             let mut suggestions = Vec::new();
-            for entry in entries {
-                if let Ok(entry) = entry {
-                    if let Some(entry_name) = entry.file_name().to_str() {
-                        let lower_entry = entry_name.to_lowercase();
-                        let lower_filename = filename.to_lowercase();
+            for entry in entries.flatten() {
+                if let Some(entry_name) = entry.file_name().to_str() {
+                    let lower_entry = entry_name.to_lowercase();
+                    let lower_filename = filename.to_lowercase();
 
-                        // Simple fuzzy match: contains or is contained
-                        if lower_entry.contains(&lower_filename)
-                            || lower_filename.contains(&lower_entry)
-                        {
-                            suggestions.push(entry.path());
-                        }
+                    // Simple fuzzy match: contains or is contained
+                    if lower_entry.contains(&lower_filename)
+                        || lower_filename.contains(&lower_entry)
+                    {
+                        suggestions.push(entry.path());
                     }
                 }
             }
@@ -645,31 +644,6 @@ impl FileReadTool {
                 "pdf" => Some("application/pdf".to_string()),
                 _ => None,
             })
-    }
-
-    /// Filter content to specific line range (legacy method for backward compatibility)
-    fn filter_lines(
-        content: &str,
-        start_line: Option<usize>,
-        end_line: Option<usize>,
-    ) -> Result<(String, usize, Option<usize>), ToolError> {
-        let lines: Vec<&str> = content.lines().collect();
-        let total_lines = lines.len();
-
-        let start_idx = start_line.map(|l| l.saturating_sub(1)).unwrap_or(0);
-        let end_idx = end_line
-            .map(|l| l.saturating_sub(1))
-            .unwrap_or(total_lines.saturating_sub(1));
-
-        if start_idx >= total_lines {
-            return Ok((String::new(), 0, Some(total_lines)));
-        }
-
-        let end_idx = end_idx.min(total_lines.saturating_sub(1));
-        let filtered_lines: Vec<&str> = lines[start_idx..=end_idx].iter().cloned().collect();
-        let filtered_content = filtered_lines.join("\n");
-
-        Ok((filtered_content, filtered_lines.len(), Some(total_lines)))
     }
 
     /// Filter content with pagination options

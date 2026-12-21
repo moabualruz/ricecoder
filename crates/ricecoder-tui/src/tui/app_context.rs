@@ -10,23 +10,21 @@
 //! Inspired by OpenCode's context provider architecture.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
-use ricecoder_agents::{AgentConfig, AgentMetadata, AgentRegistry};
+use ricecoder_agents::AgentRegistry;
 use ricecoder_config::{ConfigManager, TuiConfig};
 use ricecoder_mcp::{
-    HealthStatus, MCPToolExecutor, ServerManager, ServerState, ToolExecutionContext, ToolExecutor,
+    MCPToolExecutor, ServerManager, ServerState, ToolExecutionContext, ToolExecutor,
 };
 use ricecoder_providers::{
-    AnthropicProvider, ChatRequest, ChatResponse, Message as ProviderMessage, ModelInfo,
-    OllamaProvider, OpenAiProvider, Provider, ProviderManager, ProviderRegistry, ProviderStatus,
-    TokenUsage as ProviderTokenUsage, WordStream, ZenProvider,
+    AnthropicProvider, ChatRequest, Message as ProviderMessage, OllamaProvider, OpenAiProvider,
+    Provider, ProviderManager, ProviderRegistry, TokenUsage as ProviderTokenUsage, WordStream,
+    ZenProvider,
 };
 use ricecoder_sessions::{
     Message, MessageRole, Session, SessionContext, SessionManager, SessionMode, SessionStatus,
-    TuiSessionManager,
 };
 
 /// MCP Server status for display

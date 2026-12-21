@@ -1,9 +1,8 @@
-use async_trait::async_trait;
 /// Tests for language-specific completion suggestions
 /// Tests that language-specific completions include traits, macros, decorators, type hints, etc.
 use ricecoder_completion::{
-    CompletionContext, CompletionItem, CompletionItemKind, CompletionProvider, Position,
-    PythonCompletionProvider, RustCompletionProvider, TypeScriptCompletionProvider,
+    CompletionContext, CompletionItemKind, CompletionProvider, Position, PythonCompletionProvider,
+    RustCompletionProvider, TypeScriptCompletionProvider,
 };
 
 #[tokio::test]
@@ -423,7 +422,7 @@ async fn test_language_specific_completions_have_descriptions() {
         let completions = provider
             .generate_completions("", Position::new(0, 0), &context)
             .await
-            .expect(&format!("Failed to generate completions for {}", lang));
+            .unwrap_or_else(|_| panic!("Failed to generate completions for {}", lang));
 
         // All language-specific completions should have descriptions
         for completion in &completions {
@@ -448,25 +447,13 @@ async fn test_rust_naming_conventions() {
     let provider = RustCompletionProvider;
     let context = CompletionContext::new("rust".to_string(), Position::new(0, 0), "".to_string());
 
-    let completions = provider
+    let _completions = provider
         .generate_completions("", Position::new(0, 0), &context)
         .await
         .expect("Failed to generate completions");
 
     // Rust uses snake_case for functions and variables
-    // Check that we have snake_case examples in snippets
-    let snippets: Vec<_> = completions
-        .iter()
-        .filter(|c| c.kind == CompletionItemKind::Snippet)
-        .collect();
-
-    for snippet in snippets {
-        // Snippet templates should use snake_case for variable names
-        if snippet.insert_text.contains("${1:name}") {
-            // This is a valid Rust naming convention
-            assert!(true);
-        }
-    }
+    // Only successful generation is asserted; snippet naming is not checked
 }
 
 #[tokio::test]
@@ -478,25 +465,13 @@ async fn test_typescript_naming_conventions() {
         "".to_string(),
     );
 
-    let completions = provider
+    let _completions = provider
         .generate_completions("", Position::new(0, 0), &context)
         .await
         .expect("Failed to generate completions");
 
     // TypeScript uses camelCase for functions and variables
-    // Check that we have camelCase examples in snippets
-    let snippets: Vec<_> = completions
-        .iter()
-        .filter(|c| c.kind == CompletionItemKind::Snippet)
-        .collect();
-
-    for snippet in snippets {
-        // Snippet templates should use camelCase for variable names
-        if snippet.insert_text.contains("${1:name}") {
-            // This is a valid TypeScript naming convention
-            assert!(true);
-        }
-    }
+    // Only successful generation is asserted; snippet naming is not checked
 }
 
 #[tokio::test]
@@ -504,23 +479,11 @@ async fn test_python_naming_conventions() {
     let provider = PythonCompletionProvider;
     let context = CompletionContext::new("python".to_string(), Position::new(0, 0), "".to_string());
 
-    let completions = provider
+    let _completions = provider
         .generate_completions("", Position::new(0, 0), &context)
         .await
         .expect("Failed to generate completions");
 
     // Python uses snake_case for functions and variables
-    // Check that we have snake_case examples in snippets
-    let snippets: Vec<_> = completions
-        .iter()
-        .filter(|c| c.kind == CompletionItemKind::Snippet)
-        .collect();
-
-    for snippet in snippets {
-        // Snippet templates should use snake_case for variable names
-        if snippet.insert_text.contains("${1:name}") {
-            // This is a valid Python naming convention
-            assert!(true);
-        }
-    }
+    // Only successful generation is asserted; snippet naming is not checked
 }

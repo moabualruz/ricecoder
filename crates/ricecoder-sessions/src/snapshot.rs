@@ -147,7 +147,7 @@ impl SnapshotManager {
 
         // read-tree + checkout-index
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "--git-dir",
                 &self.git_dir.display().to_string(),
                 "--work-tree",
@@ -173,7 +173,7 @@ impl SnapshotManager {
         }
 
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "--git-dir",
                 &self.git_dir.display().to_string(),
                 "--work-tree",
@@ -225,7 +225,7 @@ impl SnapshotManager {
                 info!(file = %file.display(), hash = %patch.hash, "reverting file");
 
                 let output = Command::new("git")
-                    .args(&[
+                    .args([
                         "--git-dir",
                         &self.git_dir.display().to_string(),
                         "--work-tree",
@@ -246,7 +246,7 @@ impl SnapshotManager {
                     let relative_path =
                         file.strip_prefix(&self.work_tree).unwrap_or(file.as_path());
                     let ls_tree_output = Command::new("git")
-                        .args(&[
+                        .args([
                             "--git-dir",
                             &self.git_dir.display().to_string(),
                             "--work-tree",
@@ -295,7 +295,7 @@ impl SnapshotManager {
         self.git_add_all().await?;
 
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "-c",
                 "core.autocrlf=false",
                 "--git-dir",
@@ -347,7 +347,7 @@ impl SnapshotManager {
 
         // Get numstat output
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "-c",
                 "core.autocrlf=false",
                 "--git-dir",
@@ -443,7 +443,7 @@ impl SnapshotManager {
 
         // Configure git to not convert line endings on Windows
         let _ = Command::new("git")
-            .args(&[
+            .args([
                 "--git-dir",
                 &self.git_dir.display().to_string(),
                 "config",
@@ -459,7 +459,7 @@ impl SnapshotManager {
 
     async fn git_add_all(&self) -> Result<(), SessionError> {
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "--git-dir",
                 &self.git_dir.display().to_string(),
                 "--work-tree",
@@ -485,7 +485,7 @@ impl SnapshotManager {
 
     async fn git_write_tree(&self) -> Result<String, SessionError> {
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "--git-dir",
                 &self.git_dir.display().to_string(),
                 "--work-tree",
@@ -515,7 +515,7 @@ impl SnapshotManager {
 
     async fn git_diff_files(&self, hash: &str) -> Result<Vec<PathBuf>, SessionError> {
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "-c",
                 "core.autocrlf=false",
                 "--git-dir",
@@ -554,7 +554,7 @@ impl SnapshotManager {
 
     async fn git_show_file(&self, hash: &str, file: &Path) -> Result<String, SessionError> {
         let output = Command::new("git")
-            .args(&[
+            .args([
                 "-c",
                 "core.autocrlf=false",
                 "--git-dir",

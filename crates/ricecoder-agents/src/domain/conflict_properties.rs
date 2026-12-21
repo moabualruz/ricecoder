@@ -5,34 +5,7 @@
 
 #[cfg(test)]
 mod tests {
-    use proptest::prelude::*;
-
     use crate::domain::{ConflictDetector, ConflictType, Recommendation};
-
-    // Strategy for generating recommendations
-    fn recommendation_strategy() -> impl Strategy<Value = Recommendation> {
-        (
-            prop_oneof![Just("web"), Just("backend"), Just("devops")],
-            prop_oneof![
-                Just("framework"),
-                Just("database"),
-                Just("deployment"),
-                Just("testing")
-            ],
-            ".*",
-            prop::collection::vec(".*", 1..3),
-            ".*",
-        )
-            .prop_map(|(domain, category, content, technologies, rationale)| {
-                Recommendation {
-                    domain: domain.to_string(),
-                    category: category.to_string(),
-                    content,
-                    technologies,
-                    rationale,
-                }
-            })
-    }
 
     /// Property 8.1: Conflicting recommendations are detected
     ///
@@ -383,7 +356,7 @@ mod tests {
             .expect("detection failed");
 
         // Should detect multiple conflicts (React vs Angular, React vs Vue, Angular vs Vue)
-        assert!(conflicts.len() >= 1);
+        assert!(!conflicts.is_empty());
     }
 
     /// Property 8.10: Conflict report formatting is consistent

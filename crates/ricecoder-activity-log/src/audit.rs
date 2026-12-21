@@ -8,7 +8,7 @@ use tokio::sync::RwLock;
 use uuid::Uuid;
 
 use crate::{
-    error::{ActivityLogError, ActivityLogResult},
+    error::ActivityLogResult,
     events::{ActivityEvent, EventCategory, LogLevel},
 };
 
@@ -200,15 +200,15 @@ impl AuditLogger {
         let mut filtered: Vec<_> = trails
             .iter()
             .filter(|trail| {
-                actor.map_or(true, |a| trail.actor.contains(a))
-                    && action.map_or(true, |a| trail.action.contains(a))
-                    && resource.map_or(true, |r| trail.resource.contains(r))
+                actor.is_none_or(|a| trail.actor.contains(a))
+                    && action.is_none_or(|a| trail.action.contains(a))
+                    && resource.is_none_or(|r| trail.resource.contains(r))
             })
             .cloned()
             .collect();
 
         // Sort by timestamp (newest first)
-        filtered.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        filtered.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         // Apply limit
         if let Some(limit) = limit {
@@ -235,7 +235,7 @@ impl AuditLogger {
         };
 
         // Sort by timestamp (newest first)
-        filtered.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        filtered.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         filtered
     }

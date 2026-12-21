@@ -11,16 +11,16 @@ use std::{
 
 use async_trait::async_trait;
 // Import cache types
-use ricecoder_cache::{Cache, CacheBuilder, CacheConfig, CacheStorage, MemoryStorage};
+use ricecoder_cache::{Cache, CacheBuilder, CacheConfig, MemoryStorage};
 use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, warn};
 
 use crate::{
     error::{Error, Result, ToolError},
     metadata::{ParameterMetadata, ToolMetadata},
-    permissions::{MCPPermissionManager, PermissionLevelConfig},
-    transport::{MCPMessage, MCPRequest, MCPResponse, MCPTransport},
+    permissions::MCPPermissionManager,
+    transport::{MCPMessage, MCPRequest, MCPTransport},
 };
 
 /// Tool execution context
@@ -90,6 +90,11 @@ pub struct MCPToolExecutor {
 }
 
 impl MCPToolExecutor {
+    /// Default timeout configured for tool calls
+    pub fn default_timeout(&self) -> Duration {
+        self.default_timeout
+    }
+
     /// Create a new MCP tool executor
     pub fn new(
         server_id: String,
@@ -305,8 +310,8 @@ impl ToolExecutor for MCPToolExecutor {
                         &context.tool_name,
                         false,
                         "Permission denied by MCP permission manager",
-                        context.user_id.as_ref().map(|s| s.clone()),
-                        context.session_id.as_ref().map(|s| s.clone()),
+                        context.user_id.clone(),
+                        context.session_id.clone(),
                     )
                     .await;
             }
@@ -350,8 +355,8 @@ impl ToolExecutor for MCPToolExecutor {
                             &context.tool_name,
                             false,
                             "Access denied by RBAC",
-                            context.user_id.as_ref().map(|s| s.clone()),
-                            context.session_id.as_ref().map(|s| s.clone()),
+                            context.user_id.clone(),
+                            context.session_id.clone(),
                         )
                         .await;
                 }
@@ -369,8 +374,7 @@ impl ToolExecutor for MCPToolExecutor {
         let request = MCPRequest {
             id: request_id.clone(),
             method: format!("tools/{}", context.tool_name),
-            params: serde_json::to_value(&context.parameters)
-                .map_err(|e| Error::SerializationError(e))?,
+            params: serde_json::to_value(&context.parameters).map_err(Error::SerializationError)?,
         };
 
         let message = MCPMessage::Request(request);
@@ -601,7 +605,7 @@ impl ToolExecutor for MCPToolExecutor {
                 match parameters.get(&param_meta.name) {
                     Some(value) => {
                         // Basic type validation
-                        if let Err(e) = self.validate_parameter_value(&param_meta, value) {
+                        if let Err(e) = self.validate_parameter_value(param_meta, value) {
                             return Err(Error::ParameterValidationError(format!(
                                 "Parameter '{}' validation failed: {}",
                                 param_meta.name, e
@@ -623,7 +627,7 @@ impl ToolExecutor for MCPToolExecutor {
         Ok(())
     }
 
-    async fn get_tool_metadata(&self, tool_name: &str) -> Result<Option<ToolMetadata>> {
+    async fn get_tool_metadata(&self, _tool_name: &str) -> Result<Option<ToolMetadata>> {
         // This would typically query the MCP server for tool metadata
         // For now, return None (would be implemented with actual MCP server communication)
         warn!("get_tool_metadata not fully implemented - would query MCP server");
@@ -674,12 +678,10 @@ impl MCPToolExecutor {
                     ));
                 }
             }
-            "array" => {
-                if !value.is_array() {
-                    return Err(Error::ParameterValidationError(
-                        "Expected array".to_string(),
-                    ));
-                }
+            "array" if !value.is_array() => {
+                return Err(Error::ParameterValidationError(
+                    "Expected array".to_string(),
+                ));
             }
             _ => {
                 // Unknown type, accept any value

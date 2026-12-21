@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::errors::*;
 
@@ -133,10 +133,10 @@ impl<T: CacheReader + CacheWriter> CacheRepository for T {}
 #[async_trait]
 pub trait FileWatcher: Send + Sync {
     /// Start watching a path for changes
-    async fn watch(&self, path: &PathBuf) -> DomainResult<()>;
+    async fn watch(&self, path: &Path) -> DomainResult<()>;
 
     /// Stop watching a path
-    async fn unwatch(&self, path: &PathBuf) -> DomainResult<()>;
+    async fn unwatch(&self, path: &Path) -> DomainResult<()>;
 
     /// Check if any watched files have changed since last check
     async fn has_changes(&self) -> DomainResult<bool>;

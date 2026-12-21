@@ -190,9 +190,11 @@ async fn test_protect_branch_with_empty_name() {
 #[tokio::test]
 async fn test_protect_branch_with_custom_settings() {
     let manager = BranchManager::new("test_token", "owner", "repo");
-    let mut protection = BranchProtection::default();
-    protection.required_review_count = 2;
-    protection.require_code_owner_reviews = true;
+    let protection = BranchProtection {
+        required_review_count: 2,
+        require_code_owner_reviews: true,
+        ..Default::default()
+    };
 
     let result = manager.protect_branch("main", protection).await;
 

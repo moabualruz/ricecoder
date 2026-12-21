@@ -6,8 +6,6 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use async_trait::async_trait;
-
 use super::Command;
 use crate::{
     error::{CliError, CliResult},

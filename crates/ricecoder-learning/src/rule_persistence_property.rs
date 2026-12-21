@@ -1,6 +1,6 @@
-/// Property-based tests for rule persistence correctness
-/// **Feature: ricecoder-learning, Property 2: Rule Persistence Correctness**
-/// **Validates: Requirements 1.3**
+//! Property-based tests for rule persistence correctness
+//! **Feature: ricecoder-learning, Property 2: Rule Persistence Correctness**
+//! **Validates: Requirements 1.3**
 
 #[cfg(test)]
 mod tests {

@@ -2,7 +2,7 @@ use ricecoder_mcp::{error::Error, ToolMarshaler};
 use serde_json::{json, Value};
 
 fn m() -> ToolMarshaler {
-    ToolMarshaler::default()
+    ToolMarshaler
 }
 
 fn validation(r: ricecoder_mcp::Result<Value>) -> String {

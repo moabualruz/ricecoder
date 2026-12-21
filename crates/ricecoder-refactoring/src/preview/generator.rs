@@ -299,7 +299,7 @@ mod tests {
         let hunks = PreviewGenerator::compute_hunks(original, new);
 
         // Should have two hunks for the two separate changes
-        assert!(hunks.len() >= 1);
+        assert!(!hunks.is_empty());
     }
 
     #[test]

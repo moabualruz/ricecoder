@@ -50,6 +50,9 @@ fn registry_rejects_duplicates_and_filters() {
     assert_eq!(r.list_tools().len(), 3);
 }
 
+/// A mutation that should make metadata invalid, paired with the expected error text
+type InvalidCase = (Box<dyn Fn(&mut ToolMetadata)>, &'static str);
+
 #[test]
 fn metadata_documentation_and_validation() {
     let t = tool("a", "files", None);
@@ -70,7 +73,7 @@ fn metadata_documentation_and_validation() {
     assert!(!bare.get_documentation().contains("## Parameters"));
 
     assert!(t.validate().is_ok());
-    let cases: Vec<(Box<dyn Fn(&mut ToolMetadata)>, &str)> = vec![
+    let cases: Vec<InvalidCase> = vec![
         (Box::new(|t| t.id.clear()), "ID"),
         (Box::new(|t| t.name.clear()), "name cannot"),
         (Box::new(|t| t.description.clear()), "description cannot"),
@@ -97,7 +100,7 @@ fn metadata_documentation_and_validation() {
 #[test]
 fn json_storage_round_trips_registries_and_tools() {
     let dir = tempfile::tempdir().unwrap();
-    let s = JsonToolRegistryStorage::default();
+    let s = JsonToolRegistryStorage;
     let reg_path = dir.path().join("registry.json");
     s.save_registry(&registry(), &reg_path).unwrap();
     let loaded = s.load_registry(&reg_path).unwrap();

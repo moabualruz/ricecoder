@@ -22,13 +22,13 @@ pub trait CacheStrategy: Send + Sync {
     ) -> Result<bool>;
 
     /// Update strategy state after cache operation
-    async fn on_cache_hit(&self, key: &str) -> Result<()> {
+    async fn on_cache_hit(&self, _key: &str) -> Result<()> {
         // Default: no-op
         Ok(())
     }
 
     /// Update strategy state after cache miss
-    async fn on_cache_miss(&self, key: &str) -> Result<()> {
+    async fn on_cache_miss(&self, _key: &str) -> Result<()> {
         // Default: no-op
         Ok(())
     }
@@ -206,7 +206,7 @@ impl CacheStrategy for LruStrategy {
         &self,
         _key: &str,
         _created_at: SystemTime,
-        metadata: &HashMap<String, serde_json::Value>,
+        _metadata: &HashMap<String, serde_json::Value>,
     ) -> Result<bool> {
         // LRU strategy doesn't invalidate based on time/metadata
         // It provides eviction hints to the cache manager
@@ -290,6 +290,12 @@ impl CacheStrategy for SizeLimitStrategy {
 /// Composite strategy that combines multiple strategies
 pub struct CompositeStrategy {
     strategies: Vec<Box<dyn CacheStrategy>>,
+}
+
+impl Default for CompositeStrategy {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl CompositeStrategy {

@@ -62,21 +62,27 @@ impl Domain {
             Domain::Documentation => "documentation",
         }
     }
+}
 
-    /// Parse domain from string
-    pub fn from_str(s: &str) -> Option<Self> {
+impl std::str::FromStr for Domain {
+    type Err = crate::error::DomainAgentError;
+
+    /// Parse domain from string (case-insensitive)
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s.to_lowercase().as_str() {
-            "frontend" => Some(Domain::Frontend),
-            "backend" => Some(Domain::Backend),
-            "devops" => Some(Domain::DevOps),
-            "mobile" => Some(Domain::Mobile),
-            "data_science" | "datascience" => Some(Domain::DataScience),
-            "security" => Some(Domain::Security),
-            "database" => Some(Domain::Database),
-            "api" => Some(Domain::Api),
-            "testing" => Some(Domain::Testing),
-            "documentation" => Some(Domain::Documentation),
-            _ => None,
+            "frontend" => Ok(Domain::Frontend),
+            "backend" => Ok(Domain::Backend),
+            "devops" => Ok(Domain::DevOps),
+            "mobile" => Ok(Domain::Mobile),
+            "data_science" | "datascience" => Ok(Domain::DataScience),
+            "security" => Ok(Domain::Security),
+            "database" => Ok(Domain::Database),
+            "api" => Ok(Domain::Api),
+            "testing" => Ok(Domain::Testing),
+            "documentation" => Ok(Domain::Documentation),
+            _ => Err(crate::error::DomainAgentError::DomainNotFound(
+                s.to_string(),
+            )),
         }
     }
 }

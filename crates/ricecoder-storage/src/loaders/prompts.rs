@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use crate::error::{StorageError, StorageResult};
 
@@ -81,7 +81,7 @@ impl PromptLoader {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "txt") {
+            if path.extension().is_some_and(|ext| ext == "txt") {
                 if let Ok(content) = fs::read_to_string(&path) {
                     if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
                         prompts.insert(name.to_string(), content);
@@ -138,7 +138,7 @@ impl PromptLoader {
 
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().map_or(false, |ext| ext == "txt") {
+            if path.extension().is_some_and(|ext| ext == "txt") {
                 if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
                     names.push(name.to_string());
                 }

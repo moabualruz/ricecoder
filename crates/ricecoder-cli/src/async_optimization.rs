@@ -14,10 +14,10 @@ use std::{
 
 use futures::FutureExt;
 use tokio::{
-    sync::{mpsc, RwLock, Semaphore},
+    sync::{Mutex, RwLock, Semaphore},
     task::{self, JoinHandle},
 };
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 
 /// Task priority levels
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -60,7 +60,8 @@ impl PrioritizedTask {
 
 /// Async task scheduler with prioritization
 pub struct TaskScheduler {
-    task_queue: Arc<RwLock<HashMap<TaskPriority, VecDeque<PrioritizedTask>>>>,
+    // Mutex, not RwLock: queued task closures are Send but not Sync
+    task_queue: Arc<Mutex<HashMap<TaskPriority, VecDeque<PrioritizedTask>>>>,
     concurrency_limit: Arc<Semaphore>,
     active_tasks: Arc<RwLock<HashMap<String, JoinHandle<()>>>>,
     max_queue_size: usize,
@@ -81,7 +82,7 @@ impl TaskScheduler {
         }
 
         Self {
-            task_queue: Arc::new(RwLock::new(task_queue)),
+            task_queue: Arc::new(Mutex::new(task_queue)),
             concurrency_limit: Arc::new(Semaphore::new(max_concurrent)),
             active_tasks: Arc::new(RwLock::new(HashMap::new())),
             max_queue_size,
@@ -93,7 +94,7 @@ impl TaskScheduler {
     pub async fn schedule_task(&self, task: PrioritizedTask) -> Result<String, TaskSchedulerError> {
         let task_id = task.id.clone();
 
-        let mut queue = self.task_queue.write().await;
+        let mut queue = self.task_queue.lock().await;
 
         // Check queue size limits
         let total_queued = queue.values().map(|q| q.len()).sum::<usize>();
@@ -123,7 +124,7 @@ impl TaskScheduler {
         let permit = self.concurrency_limit.clone().acquire_owned().await;
 
         let task = {
-            let mut queue = self.task_queue.write().await;
+            let mut queue = self.task_queue.lock().await;
 
             // Find highest priority non-empty queue
             let mut found_task = None;
@@ -189,20 +190,39 @@ impl TaskScheduler {
             handle.await.map_err(|_| TaskSchedulerError::TaskPanic)?;
         } else {
             // Check if task is queued
-            let queued = self.task_queue.read().await;
-            let is_queued = queued.values().any(|q| q.iter().any(|t| t.id == task_id));
+            // Release the queue lock before waiting so the dispatcher can dequeue the task
+            let is_queued = {
+                let queued = self.task_queue.lock().await;
+                queued.values().any(|q| q.iter().any(|t| t.id == task_id))
+            };
 
             if !is_queued {
                 return Err(TaskSchedulerError::TaskNotFound);
             }
 
-            // Task is queued but not active, wait for it to become active
+            // Task is queued but not active, wait for it to become active. The handle is taken out of the map in its
+            // own scope: awaiting it under the active_tasks lock would deadlock with the task removing itself.
+            let mut misses = 0;
             loop {
                 tokio::time::sleep(Duration::from_millis(10)).await;
-                let mut active = self.active_tasks.write().await;
-                if let Some(handle) = active.remove(task_id) {
+                let handle = { self.active_tasks.write().await.remove(task_id) };
+                if let Some(handle) = handle {
                     handle.await.map_err(|_| TaskSchedulerError::TaskPanic)?;
                     break;
+                }
+                // Neither active nor queued: it ran and removed itself between two polls. The dispatcher dequeues a
+                // task before it records the handle, so a single miss may fall in that gap; two in a row mean done.
+                let still_queued = {
+                    let queued = self.task_queue.lock().await;
+                    queued.values().any(|q| q.iter().any(|t| t.id == task_id))
+                };
+                if still_queued {
+                    misses = 0;
+                } else {
+                    misses += 1;
+                    if misses >= 2 {
+                        break;
+                    }
                 }
             }
         }
@@ -213,7 +233,7 @@ impl TaskScheduler {
     /// Cancel a queued or running task
     pub async fn cancel_task(&self, task_id: &str) -> Result<bool, TaskSchedulerError> {
         // Try to remove from queue first
-        let mut queue = self.task_queue.write().await;
+        let mut queue = self.task_queue.lock().await;
         let mut removed_from_queue = false;
 
         for priority_queue in queue.values_mut() {
@@ -240,7 +260,7 @@ impl TaskScheduler {
 
     /// Get scheduler statistics
     pub async fn stats(&self) -> SchedulerStats {
-        let queue = self.task_queue.read().await;
+        let queue = self.task_queue.lock().await;
         let active = self.active_tasks.read().await;
 
         let queued_tasks = queue.values().map(|q| q.len()).sum::<usize>();
@@ -258,7 +278,7 @@ impl TaskScheduler {
         info!("Shutting down task scheduler...");
 
         // Cancel all queued tasks
-        let mut queue = self.task_queue.write().await;
+        let mut queue = self.task_queue.lock().await;
         for priority_queue in queue.values_mut() {
             priority_queue.clear();
         }
@@ -397,7 +417,6 @@ pub struct ResourceAwareSpawner {
 struct TaskResourceUsage {
     cpu_cores: usize,
     memory_mb: usize,
-    start_time: Instant,
 }
 
 impl ResourceAwareSpawner {
@@ -456,7 +475,6 @@ impl ResourceAwareSpawner {
                 TaskResourceUsage {
                     cpu_cores,
                     memory_mb,
-                    start_time: Instant::now(),
                 },
             );
         }
@@ -668,7 +686,7 @@ mod tests {
             async {
                 yield_until(|| {
                     s.task_queue
-                        .try_read()
+                        .try_lock()
                         .map(|q| q.values().map(|v| v.len()).sum::<usize>() == 1)
                         .unwrap_or(false)
                 })
@@ -681,6 +699,46 @@ mod tests {
         s.wait_for_task("first").await.ok();
         assert_eq!(s.stats().await.queued_tasks, 0);
         assert_eq!(ran.load(Ordering::SeqCst), 1, "cancelled task must not run");
+    }
+
+    #[tokio::test]
+    async fn waiting_for_a_queued_task_returns_once_it_has_run() {
+        let s = Arc::new(TaskScheduler::new(1, 10));
+        let first_gate = Arc::new(Notify::new());
+        let second_gate = Arc::new(Notify::new());
+        let ran = Arc::new(AtomicUsize::new(0));
+        s.schedule_task(gated_task("first", first_gate.clone(), ran.clone()))
+            .await
+            .unwrap();
+
+        // The second task is still running when the waiter takes its handle, so the waiter must not hold active_tasks
+        // while awaiting it: the task needs that lock to remove itself. Before the fix this hung until the timeout.
+        let outcome = tokio::time::timeout(Duration::from_secs(10), async {
+            tokio::join!(
+                s.schedule_task(gated_task("second", second_gate.clone(), ran.clone())),
+                async {
+                    yield_until(|| {
+                        s.task_queue
+                            .try_lock()
+                            .map(|q| q.values().map(|v| v.len()).sum::<usize>() == 1)
+                            .unwrap_or(false)
+                    })
+                    .await;
+                    let (waited, ()) = tokio::join!(s.wait_for_task("second"), async {
+                        first_gate.notify_one();
+                        // Long enough for the dispatcher to start the second task and the waiter to take its handle.
+                        tokio::time::sleep(Duration::from_millis(200)).await;
+                        second_gate.notify_one();
+                    });
+                    waited
+                }
+            )
+        })
+        .await;
+        let (scheduled, waited) = outcome.expect("wait_for_task on a queued task must return");
+        assert_eq!(scheduled.unwrap(), "second");
+        waited.unwrap();
+        assert_eq!(ran.load(Ordering::SeqCst), 2);
     }
 
     #[tokio::test]

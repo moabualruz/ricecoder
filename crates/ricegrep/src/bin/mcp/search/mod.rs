@@ -60,7 +60,7 @@ fn collect_local_matches(
     content_matcher: &ContentMatcher,
     limit: Option<usize>,
 ) -> Result<Vec<SearchResult>> {
-    let detector = LanguageDetector::default();
+    let detector = LanguageDetector;
     let mut results = Vec::new();
     let mut next_id: u64 = 1;
     for entry in WalkBuilder::new(root).build() {
@@ -130,7 +130,7 @@ fn append_matches_for_file(
             highlights: vec![query.to_string()],
         });
         *next_id = next_id.saturating_add(1);
-        if limit.map_or(false, |max| results.len() >= max) {
+        if limit.is_some_and(|max| results.len() >= max) {
             return Ok(true);
         }
     }

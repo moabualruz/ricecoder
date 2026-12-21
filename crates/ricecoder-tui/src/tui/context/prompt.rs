@@ -74,11 +74,7 @@ impl PromptRef {
 
     /// Get current prompt text
     pub async fn get_text(&self) -> Option<String> {
-        if let Some(ref p) = *self.inner.read().await {
-            Some(p.get_text())
-        } else {
-            None
-        }
+        (*self.inner.read().await).as_ref().map(|p| p.get_text())
     }
 
     /// Check if prompt is focused

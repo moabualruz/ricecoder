@@ -408,6 +408,12 @@ pub struct HoverWidget<'a> {
     language: Option<&'a str>,
 }
 
+impl Default for HoverWidget<'_> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<'a> HoverWidget<'a> {
     /// Create a new hover widget
     pub fn new() -> Self {

@@ -109,7 +109,7 @@ impl LogStorage for MemoryStorage {
             .collect();
 
         // Sort by timestamp (newest first)
-        filtered.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
+        filtered.sort_by_key(|a| std::cmp::Reverse(a.timestamp));
 
         // Apply limit
         if let Some(limit) = filter.limit {

@@ -25,14 +25,15 @@ mod tests {
     }
 
     fn create_output_with_findings(agent_id: &str, findings: Vec<Finding>) -> AgentOutput {
-        let mut output = AgentOutput::default();
-        output.findings = findings;
-        output.metadata = AgentMetadata {
-            agent_id: agent_id.to_string(),
-            execution_time_ms: 100,
-            tokens_used: 50,
-        };
-        output
+        AgentOutput {
+            findings,
+            metadata: AgentMetadata {
+                agent_id: agent_id.to_string(),
+                execution_time_ms: 100,
+                tokens_used: 50,
+            },
+            ..Default::default()
+        }
     }
 
     /// Property 4: Result Aggregation Correctness

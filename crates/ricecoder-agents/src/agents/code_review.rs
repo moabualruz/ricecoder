@@ -609,11 +609,7 @@ impl CodeReviewAgent {
 
         // Check for public enums without doc comments
         let pub_enum_count = code.matches("pub enum ").count();
-        if pub_enum_count > 0 && doc_count == 0 {
-            return true;
-        }
-
-        false
+        pub_enum_count > 0 && doc_count == 0
     }
 
     fn has_test_coverage_issues(&self, code: &str) -> bool {

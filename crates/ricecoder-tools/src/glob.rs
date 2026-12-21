@@ -161,7 +161,7 @@ impl GlobTool {
         }
 
         // Sort by mtime descending (newest first)
-        file_results.sort_by(|a, b| b.1.cmp(&a.1));
+        file_results.sort_by_key(|a| std::cmp::Reverse(a.1));
 
         // Extract paths
         let files: Vec<String> = file_results.into_iter().map(|(path, _)| path).collect();

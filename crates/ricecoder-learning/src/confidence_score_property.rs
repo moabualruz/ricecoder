@@ -1,6 +1,6 @@
-/// Property-based tests for confidence score accuracy
-/// **Feature: ricecoder-learning, Property 7: Confidence Score Accuracy**
-/// **Validates: Requirements 3.6**
+//! Property-based tests for confidence score accuracy
+//! **Feature: ricecoder-learning, Property 7: Confidence Score Accuracy**
+//! **Validates: Requirements 3.6**
 
 #[cfg(test)]
 mod tests {
@@ -220,11 +220,11 @@ mod tests {
                 .expect("Extraction failed");
 
             // Both should produce patterns
-            prop_assert!(patterns_double.len() > 0, "Double decision should produce patterns");
-            prop_assert!(patterns_triple.len() > 0, "Triple decision should produce patterns");
+            prop_assert!(!patterns_double.is_empty(), "Double decision should produce patterns");
+            prop_assert!(!patterns_triple.is_empty(), "Triple decision should produce patterns");
 
             // Triple should have more occurrences
-            if patterns_double.len() > 0 && patterns_triple.len() > 0 {
+            if !patterns_double.is_empty() && !patterns_triple.is_empty() {
                 let double_occurrences = patterns_double[0].occurrences;
                 let triple_occurrences = patterns_triple[0].occurrences;
 

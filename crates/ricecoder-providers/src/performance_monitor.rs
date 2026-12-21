@@ -2,14 +2,9 @@
 
 use std::{
     collections::HashMap,
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        Arc,
-    },
+    sync::Arc,
     time::{Duration, SystemTime},
 };
-
-use crate::{error::ProviderError, models::ModelInfo};
 
 /// Performance metrics for a provider
 #[derive(Debug, Clone)]
@@ -135,6 +130,11 @@ impl ProviderPerformanceMonitor {
             thresholds,
             time_window,
         }
+    }
+
+    /// Time window this monitor was configured with
+    pub fn time_window(&self) -> Duration {
+        self.time_window
     }
 
     /// Record a successful request

@@ -144,7 +144,7 @@ fn test_message_images_collection() {
 fn test_session_images_different_formats() {
     let mut manager = SessionImageManager::new("session_1".to_string());
 
-    let formats = vec![
+    let formats = [
         ImageFormat::Png,
         ImageFormat::Jpeg,
         ImageFormat::Gif,
@@ -171,7 +171,7 @@ fn test_session_images_different_formats() {
 fn test_session_images_different_sizes() {
     let mut manager = SessionImageManager::new("session_1".to_string());
 
-    let sizes = vec![1024, 1024 * 1024, 5 * 1024 * 1024, 10 * 1024 * 1024];
+    let sizes = [1024, 1024 * 1024, 5 * 1024 * 1024, 10 * 1024 * 1024];
 
     for (i, size) in sizes.iter().enumerate() {
         let metadata = ImageMetadata::new(
@@ -193,7 +193,7 @@ fn test_session_images_different_sizes() {
 fn test_session_images_different_dimensions() {
     let mut manager = SessionImageManager::new("session_1".to_string());
 
-    let dimensions = vec![(640, 480), (800, 600), (1024, 768), (1920, 1080)];
+    let dimensions = [(640, 480), (800, 600), (1024, 768), (1920, 1080)];
 
     for (i, (width, height)) in dimensions.iter().enumerate() {
         let metadata = ImageMetadata::new(

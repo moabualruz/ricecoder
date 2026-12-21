@@ -7,11 +7,9 @@
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     #[test]
     fn placeholder_test() {
         // Placeholder to ensure module compiles
-        assert!(true);
     }
 }

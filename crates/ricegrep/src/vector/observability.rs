@@ -1,25 +1,16 @@
 use std::{
-    collections::{HashMap, HashSet},
     fmt,
-    fs::File,
-    io,
-    path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
         Arc, Mutex,
     },
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use dashmap::DashMap;
 use prometheus::{Counter, CounterVec, Error, Gauge, Histogram, HistogramOpts, Opts, Registry};
 use serde::{Deserialize, Serialize};
-use serde_json;
-use thiserror::Error;
-use unicode_segmentation::UnicodeSegmentation;
 
-use crate::{chunking::Chunk, lexical::LexicalHit};
-use sysinfo::{Disks, NetworkData, Networks, System};
+use sysinfo::{Disks, Networks, System};
 
 fn now_millis() -> u64 {
     SystemTime::now()
@@ -334,6 +325,12 @@ impl SystemResourceSampler {
     }
 }
 
+impl Default for SystemResourceSampler {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct VectorTelemetry {
     embedding_count: AtomicU64,
@@ -426,11 +423,7 @@ impl VectorTelemetry {
                 Some(embedding_latency / embedding_total.max(1))
             },
             qdrant_calls: qdrant_total,
-            avg_qdrant_latency_ns: if qdrant_total == 0 {
-                None
-            } else {
-                Some(qdrant_latency / qdrant_total)
-            },
+            avg_qdrant_latency_ns: qdrant_latency.checked_div(qdrant_total),
             last_error,
             cache_hits,
             cache_misses,
@@ -635,7 +628,7 @@ mod tests {
     }
 
     fn has_metric(families: &[proto::MetricFamily], name: &str) -> bool {
-        families.iter().any(|mf| mf.get_name() == name)
+        families.iter().any(|mf| mf.name() == name)
     }
 
     #[test]

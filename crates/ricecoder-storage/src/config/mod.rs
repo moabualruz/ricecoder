@@ -34,7 +34,8 @@ pub struct Config {
     pub defaults: DefaultsConfig,
     /// Governance rules
     #[serde(default)]
-    pub Governance: Vec<GovernanceRule>,
+    #[serde(rename = "Governance")]
+    pub governance: Vec<GovernanceRule>,
     /// TUI-specific configuration
     #[serde(default)]
     pub tui: TuiConfig,
@@ -150,7 +151,7 @@ impl Default for Config {
                 temperature: None,
                 max_tokens: None,
             },
-            Governance: Vec::new(),
+            governance: Vec::new(),
             tui: TuiConfig::default(),
             custom: HashMap::new(),
         }

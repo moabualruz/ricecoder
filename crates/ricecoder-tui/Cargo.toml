@@ -76,6 +76,10 @@ walkdir = { workspace = true }
 nucleo = { workspace = true }
 tempfile = { workspace = true }
 
+[features]
+# Read images and text from the system clipboard in the prompt (off by default)
+clipboard = []
+
 [dev-dependencies]
 proptest = { workspace = true }
 tokio-test = { workspace = true }

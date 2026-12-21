@@ -1,7 +1,5 @@
 //! Benchmark results and statistics
 
-use std::collections::HashMap;
-
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -150,7 +148,7 @@ impl BenchmarkResults {
             self.model,
             self.total_exercises,
             self.completed_exercises,
-            self.pass_rates.get(0).copied().unwrap_or(0.0),
+            self.pass_rates.first().copied().unwrap_or(0.0),
             self.pass_rates.get(1).copied().unwrap_or(0.0),
             self.total_cost,
             self.average_duration_per_exercise,

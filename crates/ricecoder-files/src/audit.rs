@@ -152,7 +152,7 @@ impl AuditLogger {
         }
 
         // Sort by timestamp (oldest first)
-        entries.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
+        entries.sort_by_key(|a| a.timestamp);
 
         info!("Retrieved {} audit entries for {:?}", entries.len(), path);
         Ok(entries)
@@ -215,7 +215,7 @@ impl AuditLogger {
         }
 
         // Sort by timestamp (oldest first)
-        entries.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
+        entries.sort_by_key(|a| a.timestamp);
 
         info!("Retrieved {} total audit entries", entries.len());
         Ok(entries)

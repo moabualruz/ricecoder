@@ -1,6 +1,6 @@
-/// Property-based tests for scope configuration isolation
-/// **Feature: ricecoder-learning, Property 8: Scope Configuration Isolation**
-/// **Validates: Requirements 1.5, 1.6, 1.7**
+//! Property-based tests for scope configuration isolation
+//! **Feature: ricecoder-learning, Property 8: Scope Configuration Isolation**
+//! **Validates: Requirements 1.5, 1.6, 1.7**
 
 #[cfg(test)]
 mod tests {
@@ -10,15 +10,6 @@ mod tests {
         models::{Rule, RuleScope, RuleSource},
         scope_config::ScopeFilter,
     };
-
-    /// Strategy for generating random rule scopes
-    fn arb_rule_scope() -> impl Strategy<Value = RuleScope> {
-        prop_oneof![
-            Just(RuleScope::Global),
-            Just(RuleScope::Project),
-            Just(RuleScope::Session),
-        ]
-    }
 
     /// Strategy for generating random rules
     fn arb_rule(scope: RuleScope) -> impl Strategy<Value = Rule> {
@@ -32,12 +23,12 @@ mod tests {
         prop::collection::vec(arb_rule(scope), 0..20)
     }
 
-    /// Property 8: Scope Configuration Isolation
-    /// Test that rules in one scope don't affect other scopes
-    /// For any set of rules in different scopes, filtering by scope should return
-    /// only rules from that scope, and rules from one scope should not interfere
-    /// with rules from another scope unless they have the same pattern.
-    #[allow(unused_doc_comments)]
+    // Property 8: Scope Configuration Isolation
+    // Test that rules in one scope don't affect other scopes
+    // For any set of rules in different scopes, filtering by scope should return
+    // only rules from that scope, and rules from one scope should not interfere
+    // with rules from another scope unless they have the same pattern.
+
     proptest! {
         #[test]
         fn prop_scope_isolation_no_cross_scope_interference(

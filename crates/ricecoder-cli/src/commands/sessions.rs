@@ -1,22 +1,16 @@
 //! Sessions command - Manage ricecoder sessions
 
-use async_trait::async_trait;
-
 use crate::{
     commands::Command,
     error::{CliError, CliResult},
 };
 
+#[cfg(test)] // used by the commented-out session listing; kept with its test
 fn format_timestamp(ts: i64) -> String {
     use chrono::{DateTime, Utc};
-    let dt = DateTime::<Utc>::from_timestamp(ts, 0).unwrap_or_else(|| DateTime::<Utc>::UNIX_EPOCH);
+    let dt = DateTime::<Utc>::from_timestamp(ts, 0).unwrap_or(DateTime::<Utc>::UNIX_EPOCH);
     dt.format("%Y-%m-%d %H:%M:%S").to_string()
 }
-use std::sync::Arc;
-
-use ricecoder_agents::use_cases::{SessionLifecycleUseCase, SessionSharingUseCase};
-use ricecoder_sessions::{SessionContext, SessionMode, SharePermissions};
-use serde::{Deserialize, Serialize};
 
 /// Sessions command action
 #[derive(Debug, Clone)]
@@ -58,104 +52,6 @@ pub struct SessionsCommand {
     action: SessionsAction,
 }
 
-/// List all sessions
-async fn list_sessions() -> CliResult<()> {
-    println!("Listing sessions...");
-    // TODO: Implement session listing
-    Ok(())
-}
-
-/// Create a new session
-async fn create_session(name: &str) -> CliResult<()> {
-    println!("Creating session: {}", name);
-    // TODO: Implement session creation
-    Ok(())
-}
-
-/// Delete a session
-async fn delete_session(id: &str) -> CliResult<()> {
-    println!("Deleting session: {}", id);
-    // TODO: Implement session deletion
-    Ok(())
-}
-
-/// Rename a session
-async fn rename_session(id: &str, name: &str) -> CliResult<()> {
-    println!("Renaming session {} to {}", id, name);
-    // TODO: Implement session renaming
-    Ok(())
-}
-
-/// Switch to a session
-async fn switch_session(id: &str) -> CliResult<()> {
-    println!("Switching to session: {}", id);
-    // TODO: Implement session switching
-    Ok(())
-}
-
-/// Show session information
-async fn show_session_info(id: &str) -> CliResult<()> {
-    println!("Session info for: {}", id);
-    // TODO: Implement session info display
-    Ok(())
-}
-
-/// Share a session
-async fn share_session(
-    expires_in: Option<u64>,
-    no_history: bool,
-    no_context: bool,
-) -> CliResult<()> {
-    println!(
-        "Sharing session with expires_in: {:?}, no_history: {}, no_context: {}",
-        expires_in, no_history, no_context
-    );
-    // TODO: Implement session sharing
-    Ok(())
-}
-
-/// List all shares
-async fn list_shares() -> CliResult<()> {
-    println!("Listing shares...");
-    // TODO: Implement share listing
-    Ok(())
-}
-
-/// Revoke a share
-async fn revoke_share(share_id: &str) -> CliResult<()> {
-    println!("Revoking share: {}", share_id);
-    // TODO: Implement share revocation
-    Ok(())
-}
-
-/// Show share information
-async fn show_share_info(share_id: &str) -> CliResult<()> {
-    println!("Share info for: {}", share_id);
-    // TODO: Implement share info display
-    Ok(())
-}
-
-/// View a shared session
-async fn view_shared_session(share_id: &str) -> CliResult<()> {
-    println!("Viewing shared session: {}", share_id);
-    // TODO: Implement shared session viewing
-    Ok(())
-}
-
-/// Export a session to a file
-async fn export_session(id: &str, file: &str) -> CliResult<()> {
-    println!("Exporting session {} to file: {}", id, file);
-    // TODO: Implement session export
-    Ok(())
-}
-
-/// Import a session from a file
-async fn import_session(file: &str, name: Option<&str>) -> CliResult<()> {
-    println!("Importing session from file: {}, name: {:?}", file, name);
-    // TODO: Implement session import
-    Ok(())
-}
-
 impl SessionsCommand {
     /// Create a new sessions command
     pub fn new(action: SessionsAction) -> Self {
@@ -163,25 +59,16 @@ impl SessionsCommand {
     }
 
     /// Get session use cases from DI container
+    #[cfg(test)] // DI wiring is pending; only the test asserts the unavailable error
     fn get_use_cases(
         &self,
-    ) -> CliResult<(Arc<SessionLifecycleUseCase>, Arc<SessionSharingUseCase>)> {
-        // TODO: For now, return an error since session services are not fully implemented
-        // This prevents the command from hanging while trying to access non-existent services
+    ) -> CliResult<(
+        std::sync::Arc<ricecoder_agents::use_cases::SessionLifecycleUseCase>,
+        std::sync::Arc<ricecoder_agents::use_cases::SessionSharingUseCase>,
+    )> {
         Err(CliError::Internal(
             "Session services are not yet implemented".to_string(),
         ))
-
-        /*
-        // Get services from DI container
-        let session_lifecycle = crate::di::get_service::<SessionLifecycleUseCase>()
-            .ok_or_else(|| CliError::Internal("SessionLifecycleUseCase not available in DI container".to_string()))?;
-
-        let session_sharing = crate::di::get_service::<SessionSharingUseCase>()
-            .ok_or_else(|| CliError::Internal("SessionSharingUseCase not available in DI container".to_string()))?;
-
-        Ok((session_lifecycle, session_sharing))
-        */
     }
 
     /// List all sessions

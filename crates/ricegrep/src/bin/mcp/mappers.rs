@@ -9,7 +9,6 @@
 //! MCP Input → Mapper → Application Request → Use Case → Application Response → Mapper → MCP Output
 //! ```
 
-use anyhow::{Context, Result};
 use ricegrep::application::{
     use_cases::{EditFileRequest, WriteFileRequest},
     AppError, IoOperation,
@@ -24,7 +23,7 @@ pub fn map_edit_request(
     file_path: &str,
     old_string: &str,
     new_string: &str,
-    replace_all: bool,
+    _replace_all: bool,
 ) -> EditFileRequest {
     EditFileRequest {
         file_path: file_path.to_string(),
@@ -144,25 +143,6 @@ pub fn format_write_response(file_path: &str, bytes_written: usize, content: &st
         "Wrote {} ({} bytes, {} lines)",
         file_path, bytes_written, line_count
     )
-}
-
-// ============================================================================
-// Async Wrappers: Run sync use cases in async context
-// ============================================================================
-
-use tokio::task;
-
-/// Execute a sync operation in a blocking context
-/// This allows our sync application layer to work with async MCP handlers
-pub async fn run_blocking<F, T>(f: F) -> Result<T>
-where
-    F: FnOnce() -> Result<T, AppError> + Send + 'static,
-    T: Send + 'static,
-{
-    task::spawn_blocking(f)
-        .await
-        .context("Task panicked")?
-        .map_err(|e| anyhow::anyhow!(map_error_to_message(&e)))
 }
 
 #[cfg(test)]

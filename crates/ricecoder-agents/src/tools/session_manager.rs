@@ -22,12 +22,6 @@ use crate::tool_registry::ToolRegistry;
 /// Session data stored in memory
 #[derive(Debug)]
 struct SessionData {
-    /// Session ID
-    id: String,
-    /// Parent session ID (if any)
-    parent_id: Option<String>,
-    /// Session title
-    title: String,
     /// Chat context for this session
     context: ChatContext,
     /// Messages in JSON format for retrieval
@@ -84,9 +78,6 @@ impl SessionManager for DefaultSessionManager {
         let session_id = session_uuid.to_string();
 
         let session_data = SessionData {
-            id: session_id.clone(),
-            parent_id: Some(parent_id.to_string()),
-            title: title.to_string(),
             context: ChatContext::new(session_uuid, self.default_context_size),
             messages: Vec::new(),
         };
@@ -132,7 +123,7 @@ impl SessionManager for DefaultSessionManager {
         prompt: &str,
         agent: &str,
         model: &ModelConfig,
-        tools: &HashMap<String, bool>,
+        _tools: &HashMap<String, bool>,
         progress_tx: mpsc::UnboundedSender<TaskProgress>,
         mut abort_rx: tokio::sync::watch::Receiver<bool>,
     ) -> Result<String> {
@@ -171,7 +162,7 @@ impl SessionManager for DefaultSessionManager {
             "explore" => "You are a fast exploration agent. Focus on finding information quickly and reporting back concisely.",
             "librarian" => "You are a documentation specialist. Search external resources, repos, and documentation to find relevant information.",
             "oracle" => "You are an expert technical advisor. Provide deep analysis and architectural guidance.",
-            "general" | _ => "You are a general-purpose coding assistant. Execute the task autonomously and report results.",
+            _ => "You are a general-purpose coding assistant. Execute the task autonomously and report results.",
         };
 
         // Create a context for this execution
@@ -253,20 +244,5 @@ impl SessionManager for DefaultSessionManager {
             .ok_or_else(|| AgentError::SessionNotFound(session_id.to_string()))?;
 
         Ok(session.messages.clone())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    // Note: Full tests would require mocking the Provider trait
-    // For now, we just test the basic struct creation
-
-    #[test]
-    fn test_session_manager_creation() {
-        // This test verifies the struct can be created
-        // Full testing requires a mock provider
-        assert!(true); // Placeholder
     }
 }

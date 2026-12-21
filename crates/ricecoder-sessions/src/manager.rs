@@ -85,7 +85,7 @@ impl SessionManager {
         if let Some(ref store) = self.store {
             // Use blocking runtime for sync context
             let rt = match tokio::runtime::Handle::try_current() {
-                Ok(handle) => {
+                Ok(_handle) => {
                     // Already in async context, spawn blocking
                     let store_clone = store.clone();
                     let sessions = std::thread::spawn(move || {
@@ -649,7 +649,7 @@ impl SessionManager {
         // Track parent-child relationship
         self.session_children
             .entry(session_id.to_string())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(forked_session.id.clone());
 
         // Store forked session

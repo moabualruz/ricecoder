@@ -238,7 +238,7 @@ impl ProgrammingLanguage {
     /// Detect language from file extension
     pub fn from_extension(ext: &str) -> Option<Self> {
         let ext = ext.trim_start_matches('.');
-        for lang in [
+        [
             ProgrammingLanguage::Rust,
             ProgrammingLanguage::Python,
             ProgrammingLanguage::TypeScript,
@@ -253,12 +253,9 @@ impl ProgrammingLanguage {
             ProgrammingLanguage::Scala,
             ProgrammingLanguage::Ruby,
             ProgrammingLanguage::Php,
-        ] {
-            if lang.extensions().contains(&ext) {
-                return Some(lang);
-            }
-        }
-        None
+        ]
+        .into_iter()
+        .find(|&lang| lang.extensions().contains(&ext))
     }
 }
 

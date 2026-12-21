@@ -301,7 +301,7 @@ impl ReleaseManager {
     /// Get release history
     pub fn get_release_history(&self) -> Vec<ReleaseHistoryEntry> {
         let mut entries: Vec<_> = self.history.values().cloned().collect();
-        entries.sort_by(|a, b| b.date.cmp(&a.date));
+        entries.sort_by_key(|a| std::cmp::Reverse(a.date));
         entries
     }
 
@@ -315,7 +315,7 @@ impl ReleaseManager {
         let mut changelog = String::from("# Changelog\n\n");
 
         let mut entries: Vec<_> = self.history.values().cloned().collect();
-        entries.sort_by(|a, b| b.date.cmp(&a.date));
+        entries.sort_by_key(|a| std::cmp::Reverse(a.date));
 
         for entry in entries {
             changelog.push_str(&format!(
@@ -350,7 +350,7 @@ impl ReleaseManager {
     /// Get latest release
     pub fn get_latest_release(&self) -> Option<ReleaseHistoryEntry> {
         let mut entries: Vec<_> = self.history.values().cloned().collect();
-        entries.sort_by(|a, b| b.date.cmp(&a.date));
+        entries.sort_by_key(|a| std::cmp::Reverse(a.date));
         entries.first().cloned()
     }
 }

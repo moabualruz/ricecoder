@@ -130,7 +130,7 @@ impl Clipboard {
         let mut png_bytes = Vec::new();
         let mut cursor = std::io::Cursor::new(&mut png_bytes);
         img.write_to(&mut cursor, image::ImageFormat::Png)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e))?;
+            .map_err(std::io::Error::other)?;
 
         Ok(BASE64.encode(&png_bytes))
     }

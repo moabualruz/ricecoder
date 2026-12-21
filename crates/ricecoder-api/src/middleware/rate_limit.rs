@@ -8,8 +8,7 @@ use std::sync::{
 use axum::{
     extract::State,
     http::{Request, StatusCode},
-    middleware::Next,
-    response::{IntoResponse, Response},
+    response::Response,
 };
 
 use crate::state::AppState;
@@ -24,6 +23,7 @@ pub struct RateLimiter {
 }
 
 impl RateLimiter {
+    /// Create a limiter allowing `max_requests` per `window_duration`
     pub fn new(max_requests: u64, window_duration: std::time::Duration) -> Self {
         Self {
             requests: Arc::new(AtomicU64::new(0)),
@@ -33,6 +33,7 @@ impl RateLimiter {
         }
     }
 
+    /// Record a request and return whether it is within the limit
     pub fn check(&self) -> bool {
         let now = std::time::Instant::now();
 
@@ -55,7 +56,7 @@ pub async fn rate_limit_middleware(
     next: axum::middleware::Next,
 ) -> Result<Response, StatusCode> {
     // Extract client identifier (IP address for now)
-    let client_ip = request
+    let _client_ip = request
         .headers()
         .get("x-forwarded-for")
         .and_then(|h| h.to_str().ok())

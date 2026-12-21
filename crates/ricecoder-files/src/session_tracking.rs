@@ -5,10 +5,10 @@
 //! Matches OpenCode's FileTime module functionality.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use std::time::SystemTime;
-use tracing::{debug, warn};
+use tracing::debug;
 
 use crate::error::FileError;
 
@@ -44,16 +44,16 @@ impl SessionFileTracker {
     pub fn record_read(
         &self,
         session_id: &str,
-        path: &PathBuf,
+        path: &Path,
         mtime: SystemTime,
     ) -> Result<(), FileError> {
         let record = FileReadRecord {
-            path: path.clone(),
+            path: path.to_path_buf(),
             read_at: SystemTime::now(),
             mtime,
         };
 
-        let key = (session_id.to_string(), path.clone());
+        let key = (session_id.to_string(), path.to_path_buf());
         let mut records = self.records.write().map_err(|_| {
             FileError::LockError("Failed to acquire write lock for file records".to_string())
         })?;
@@ -73,10 +73,10 @@ impl SessionFileTracker {
     pub fn assert_can_write(
         &self,
         session_id: &str,
-        path: &PathBuf,
+        path: &Path,
         current_mtime: SystemTime,
     ) -> Result<(), FileError> {
-        let key = (session_id.to_string(), path.clone());
+        let key = (session_id.to_string(), path.to_path_buf());
         let records = self.records.read().map_err(|_| {
             FileError::LockError("Failed to acquire read lock for file records".to_string())
         })?;
@@ -93,7 +93,7 @@ impl SessionFileTracker {
         // Check if file was modified since read
         if current_mtime > record.mtime {
             return Err(FileError::ExternalModification {
-                path: path.clone(),
+                path: path.to_path_buf(),
                 read_at: record.read_at,
                 modified_at: current_mtime,
             });

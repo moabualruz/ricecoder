@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, RwLock};
-use tracing::{debug, info, warn};
+use tracing::{debug, info};
 use uuid::Uuid;
 
 use crate::{
@@ -130,6 +130,7 @@ pub trait SessionManager {
     ) -> Result<String>;
 
     /// Execute prompt in session
+    #[allow(clippy::too_many_arguments)] // public trait signature; implementors and callers would all change
     async fn execute_prompt(
         &self,
         session_id: &str,
@@ -360,7 +361,7 @@ When using the Task tool, you must specify a subagent_type parameter to select w
         let subagent_type = if command.subtask {
             // For subtask commands, use "general" agent
             "general".to_string()
-        } else if let Some(model_str) = &command.model {
+        } else if let Some(_model_str) = &command.model {
             // Try to extract agent name from model string
             // e.g., "opencode/glm-4.6" -> use "general" since it's just a model
             // For now, just use "general" for all model-specified commands
@@ -371,14 +372,10 @@ When using the Task tool, you must specify a subagent_type parameter to select w
 
         // Build model config from command's model field if present
         let model_override = command.model.as_ref().and_then(|m| {
-            if let Some(pos) = m.find('/') {
-                Some(ModelConfig {
-                    provider_id: m[..pos].to_string(),
-                    model_id: m[pos + 1..].to_string(),
-                })
-            } else {
-                None
-            }
+            m.find('/').map(|pos| ModelConfig {
+                provider_id: m[..pos].to_string(),
+                model_id: m[pos + 1..].to_string(),
+            })
         });
 
         // Execute as task
