@@ -159,14 +159,12 @@ mod tests {
             // All technologies should be web-related
             for tech in &practice.technologies {
                 assert!(
-                    vec![
-                        "React",
+                    ["React",
                         "Vue",
                         "Angular",
                         "CSS",
                         "Tailwind CSS",
-                        "styled-components"
-                    ]
+                        "styled-components"]
                     .contains(&tech.as_str()),
                     "Technology {} is not web-related",
                     tech
@@ -181,16 +179,14 @@ mod tests {
             assert_eq!(rec.domain, "web");
             // All technologies should be web-related
             assert!(
-                vec![
-                    "React",
+                ["React",
                     "Vue",
                     "Angular",
                     "Vite",
                     "Webpack",
                     "Jest",
                     "Vitest",
-                    "Playwright"
-                ]
+                    "Playwright"]
                 .contains(&rec.technology.as_str()),
                 "Technology {} is not web-related",
                 rec.technology
@@ -210,7 +206,7 @@ mod tests {
             // All technologies should be web-related
             for tech in &pattern.technologies {
                 assert!(
-                    vec!["React", "Vue", "Angular", "JavaScript"].contains(&tech.as_str()),
+                    ["React", "Vue", "Angular", "JavaScript"].contains(&tech.as_str()),
                     "Technology {} is not web-related",
                     tech
                 );
@@ -320,7 +316,7 @@ mod tests {
             // All technologies should be backend-related
             for tech in &practice.technologies {
                 assert!(
-                    vec!["REST", "GraphQL", "PostgreSQL", "MongoDB"].contains(&tech.as_str()),
+                    ["REST", "GraphQL", "PostgreSQL", "MongoDB"].contains(&tech.as_str()),
                     "Technology {} is not backend-related",
                     tech
                 );
@@ -334,16 +330,14 @@ mod tests {
             assert_eq!(rec.domain, "backend");
             // All technologies should be backend-related
             assert!(
-                vec![
-                    "REST",
+                ["REST",
                     "GraphQL",
                     "gRPC",
                     "PostgreSQL",
                     "MongoDB",
                     "Redis",
                     "OAuth 2.0",
-                    "JWT"
-                ]
+                    "JWT"]
                 .contains(&rec.technology.as_str()),
                 "Technology {} is not backend-related",
                 rec.technology
@@ -363,7 +357,7 @@ mod tests {
             // All technologies should be backend-related
             for tech in &pattern.technologies {
                 assert!(
-                    vec!["Django", "Rails", "Java", "C#"].contains(&tech.as_str()),
+                    ["Django", "Rails", "Java", "C#"].contains(&tech.as_str()),
                     "Technology {} is not backend-related",
                     tech
                 );
@@ -487,7 +481,7 @@ mod tests {
             // All technologies should be DevOps-related
             for tech in &practice.technologies {
                 assert!(
-                    vec!["Terraform", "CloudFormation", "Prometheus", "Grafana"]
+                    ["Terraform", "CloudFormation", "Prometheus", "Grafana"]
                         .contains(&tech.as_str()),
                     "Technology {} is not DevOps-related",
                     tech
@@ -502,8 +496,7 @@ mod tests {
             assert_eq!(rec.domain, "devops");
             // All technologies should be DevOps-related
             assert!(
-                vec![
-                    "GitHub Actions",
+                ["GitHub Actions",
                     "GitLab CI",
                     "Jenkins",
                     "Terraform",
@@ -512,8 +505,7 @@ mod tests {
                     "Docker",
                     "Kubernetes",
                     "Prometheus",
-                    "Grafana"
-                ]
+                    "Grafana"]
                 .contains(&rec.technology.as_str()),
                 "Technology {} is not DevOps-related",
                 rec.technology
@@ -533,7 +525,7 @@ mod tests {
             // All technologies should be DevOps-related
             for tech in &pattern.technologies {
                 assert!(
-                    vec!["Kubernetes", "Docker"].contains(&tech.as_str()),
+                    ["Kubernetes", "Docker"].contains(&tech.as_str()),
                     "Technology {} is not DevOps-related",
                     tech
                 );

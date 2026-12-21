@@ -119,9 +119,13 @@ impl ToolBackend for ExternalToolBackend {
 
 /// Tool execution result
 pub struct ToolExecutionResult {
+    /// Whether the tool call succeeded
     pub success: bool,
+    /// Tool output payload, if any
     pub data: Option<serde_json::Value>,
+    /// Error message when the call failed
     pub error: Option<String>,
+    /// Wall-clock execution time in milliseconds
     pub execution_time_ms: u64,
 }
 
@@ -141,8 +145,15 @@ pub trait ToolExecutor: Send + Sync {
 pub struct MockToolExecutor;
 
 impl MockToolExecutor {
+    /// Create a mock executor
     pub fn new() -> Self {
         Self
+    }
+}
+
+impl Default for MockToolExecutor {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -174,6 +185,7 @@ pub struct HTTPToolExecutor {
 }
 
 impl HTTPToolExecutor {
+    /// Create an executor that calls tools over HTTP at `base_url`
     pub fn new(base_url: String) -> Self {
         Self {
             base_url,
@@ -448,14 +460,23 @@ pub struct ExternalToolIntegrationService {
 /// Audit log entry for MCP operations
 #[derive(Clone, Debug)]
 pub struct AuditEntry {
+    /// Unix timestamp in seconds
     pub timestamp: u64,
+    /// Operation name
     pub operation: String,
+    /// MCP server name
     pub server: String,
+    /// Tool name, if the operation targeted a tool
     pub tool: Option<String>,
+    /// Acting user, if known
     pub user: Option<String>,
+    /// Session identifier, if any
     pub session_id: Option<String>,
+    /// Whether the operation succeeded
     pub success: bool,
+    /// Error message when the operation failed
     pub error_message: Option<String>,
+    /// Execution time in milliseconds, if measured
     pub execution_time_ms: Option<u64>,
 }
 
@@ -619,6 +640,7 @@ impl ExternalToolIntegrationService {
     }
 
     /// Log audit entry
+    #[allow(clippy::too_many_arguments)] // private helper taking one argument per AuditEntry field
     async fn log_audit(
         &self,
         operation: &str,

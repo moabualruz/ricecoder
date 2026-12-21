@@ -522,18 +522,15 @@ impl Agent for BackendAgent {
         let mut output = AgentOutput::default();
 
         // Add findings based on the task type
-        match input.task.task_type {
-            TaskType::CodeReview => {
-                output.findings.push(Finding {
-                    id: Uuid::new_v4().to_string(),
-                    severity: Severity::Info,
-                    category: "backend-best-practices".to_string(),
-                    message: "Backend development best practices applied".to_string(),
-                    location: None,
-                    suggestion: None,
-                });
-            }
-            _ => {}
+        if input.task.task_type == TaskType::CodeReview {
+            output.findings.push(Finding {
+                id: Uuid::new_v4().to_string(),
+                severity: Severity::Info,
+                category: "backend-best-practices".to_string(),
+                message: "Backend development best practices applied".to_string(),
+                location: None,
+                suggestion: None,
+            });
         }
 
         Ok(output)

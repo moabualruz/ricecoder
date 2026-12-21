@@ -5,14 +5,13 @@
 //!
 //! Ported from crustly's AgentService with adaptations for ricecoder's architecture.
 
-use std::collections::HashMap;
 use std::future::Future;
 use std::path::PathBuf;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use serde_json::Value;
-use tracing::{debug, error, info, trace, warn};
+use tracing::{debug, error, info, warn};
 use uuid::Uuid;
 
 use ricecoder_providers::provider::Provider;
@@ -20,9 +19,9 @@ use ricecoder_providers::provider::Provider;
 use super::context::ChatContext;
 use super::error::{ChatError, Result};
 use super::types::{
-    ChatMessage, ContentBlock, Role, StopReason, ToolApprovalInfo, ToolDefinition, Usage,
+    ChatMessage, ContentBlock, Role, StopReason, ToolApprovalInfo, Usage,
 };
-use crate::tool_registry::{ToolInvoker, ToolRegistry};
+use crate::tool_registry::ToolRegistry;
 
 /// Type alias for approval callback function
 /// Returns true if approved, false if denied

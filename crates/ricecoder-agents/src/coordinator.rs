@@ -82,7 +82,7 @@ impl AgentCoordinator {
         // Sort by severity
         aggregated
             .findings
-            .sort_by(|a, b| b.severity.cmp(&a.severity));
+            .sort_by_key(|finding| std::cmp::Reverse(finding.severity));
 
         Ok(aggregated)
     }
@@ -210,7 +210,7 @@ impl AgentCoordinator {
 
     /// Prioritize findings by severity
     pub fn prioritize(&self, findings: &mut [Finding]) {
-        findings.sort_by(|a, b| b.severity.cmp(&a.severity));
+        findings.sort_by_key(|finding| std::cmp::Reverse(finding.severity));
     }
 
     /// Get findings grouped by source agent
@@ -247,14 +247,15 @@ mod tests {
     }
 
     fn create_test_output_with_agent(agent_id: &str, findings: Vec<Finding>) -> AgentOutput {
-        let mut output = AgentOutput::default();
-        output.findings = findings;
-        output.metadata = AgentMetadata {
+        AgentOutput {
+            findings,
+            metadata: AgentMetadata {
             agent_id: agent_id.to_string(),
             execution_time_ms: 100,
             tokens_used: 50,
-        };
-        output
+        },
+            ..Default::default()
+        }
     }
 
     #[test]

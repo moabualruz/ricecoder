@@ -465,7 +465,7 @@ mod tests {
 
     #[test]
     fn test_scheduler_default() {
-        let _scheduler = AgentScheduler::default();
+        let _scheduler = AgentScheduler;
         // Just verify it can be created with default
     }
 }

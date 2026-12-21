@@ -379,7 +379,7 @@ impl ConflictDetector {
 
         analysis.push_str("=== CONFLICT ANALYSIS ===\n\n");
 
-        analysis.push_str(&format!("Conflict Type: "));
+        analysis.push_str("Conflict Type: ");
         match conflict.conflict_type {
             ConflictType::Incompatible => {
                 analysis.push_str("Incompatible\n");
@@ -504,18 +504,18 @@ mod tests {
         let detector = ConflictDetector::new();
 
         assert!(detector.are_technologies_incompatible(
-            &vec!["React".to_string()],
-            &vec!["Angular".to_string()]
+            &["React".to_string()],
+            &["Angular".to_string()]
         ));
 
         assert!(detector.are_technologies_incompatible(
-            &vec!["Webpack".to_string()],
-            &vec!["Vite".to_string()]
+            &["Webpack".to_string()],
+            &["Vite".to_string()]
         ));
 
         assert!(!detector.are_technologies_incompatible(
-            &vec!["React".to_string()],
-            &vec!["Node.js".to_string()]
+            &["React".to_string()],
+            &["Node.js".to_string()]
         ));
     }
 
@@ -558,7 +558,7 @@ mod tests {
 
     #[test]
     fn test_default_detector() {
-        let detector = ConflictDetector::default();
+        let detector = ConflictDetector;
         let recommendations = vec![create_test_recommendation("web", vec!["React"])];
 
         assert!(detector.detect_conflicts(recommendations).is_ok());
@@ -575,7 +575,7 @@ mod tests {
 
         let conflicts = detector.detect_conflicts(recommendations).unwrap();
         // React vs Angular, React vs Vue, Angular vs Vue = 3 conflicts
-        assert!(conflicts.len() >= 1);
+        assert!(!conflicts.is_empty());
     }
 
     #[test]
