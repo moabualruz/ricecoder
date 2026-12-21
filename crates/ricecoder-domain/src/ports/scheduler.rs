@@ -54,22 +54,17 @@ pub enum TaskStatus {
 }
 
 /// Task priority level
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Default)]
 pub enum TaskPriority {
     /// Lowest priority
     Low = 0,
     /// Normal priority (default)
+    #[default]
     Normal = 1,
     /// High priority
     High = 2,
     /// Critical priority - execute immediately
     Critical = 3,
-}
-
-impl Default for TaskPriority {
-    fn default() -> Self {
-        TaskPriority::Normal
-    }
 }
 
 /// Task execution schedule

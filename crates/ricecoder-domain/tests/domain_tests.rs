@@ -440,7 +440,7 @@ mod tests {
     // directly in the aggregate root entities (Project, Session).
 
     mod user_tests {
-        use super::*;
+
         use ricecoder_domain::entities::User;
 
         #[test]
@@ -481,7 +481,7 @@ mod tests {
     }
 
     mod security_tests {
-        use super::*;
+
         use ricecoder_domain::entities::{ConfidentialityLevel, IsolationLevel, SecurityContext};
         use ricecoder_domain::value_objects::{Permission, UserRole};
 
@@ -497,8 +497,10 @@ mod tests {
 
         #[test]
         fn test_security_context_has_permission() {
-            let mut ctx = SecurityContext::default();
-            ctx.permissions = vec![Permission::Read, Permission::Write];
+            let ctx = SecurityContext {
+                permissions: vec![Permission::Read, Permission::Write],
+                ..Default::default()
+            };
 
             assert!(ctx.has_permission(&Permission::Read));
             assert!(ctx.has_permission(&Permission::Write));
@@ -519,8 +521,10 @@ mod tests {
 
         #[test]
         fn test_security_context_has_role() {
-            let mut ctx = SecurityContext::default();
-            ctx.role = Some(UserRole::Developer);
+            let ctx = SecurityContext {
+                role: Some(UserRole::Developer),
+                ..Default::default()
+            };
 
             assert!(ctx.has_role(&UserRole::Developer));
             assert!(!ctx.has_role(&UserRole::Admin));
@@ -528,10 +532,11 @@ mod tests {
 
         #[test]
         fn test_security_context_confidentiality_access() {
-            let mut ctx = SecurityContext::default();
-
             // Guest can only access public
-            ctx.role = Some(UserRole::Guest);
+            let mut ctx = SecurityContext {
+                role: Some(UserRole::Guest),
+                ..Default::default()
+            };
             assert!(ctx.can_access_confidentiality(&ConfidentialityLevel::Public));
             assert!(!ctx.can_access_confidentiality(&ConfidentialityLevel::Internal));
 
@@ -547,7 +552,7 @@ mod tests {
     }
 
     mod compliance_tests {
-        use super::*;
+
         use chrono::{Duration, Utc};
         use ricecoder_domain::entities::{
             ComplianceFinding, ComplianceReport, ComplianceStatus, FindingSeverity, Soc2Principle,
@@ -615,7 +620,7 @@ mod tests {
     }
 
     mod gdpr_tests {
-        use super::*;
+
         use ricecoder_domain::entities::{ConsentType, GdprConsent};
 
         #[test]
@@ -680,7 +685,7 @@ mod tests {
     }
 
     mod performance_tests {
-        use super::*;
+
         use ricecoder_domain::entities::{MetricUnit, PerformanceBenchmark, PerformanceMetric};
 
         #[test]

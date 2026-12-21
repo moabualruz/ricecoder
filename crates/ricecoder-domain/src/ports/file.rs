@@ -6,7 +6,7 @@
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::errors::*;
 
@@ -54,19 +54,19 @@ pub struct WriteResult {
 #[async_trait]
 pub trait FileReader: Send + Sync {
     /// Read file contents as bytes
-    async fn read(&self, path: &PathBuf) -> DomainResult<Vec<u8>>;
+    async fn read(&self, path: &Path) -> DomainResult<Vec<u8>>;
 
     /// Read file contents as UTF-8 string
-    async fn read_string(&self, path: &PathBuf) -> DomainResult<String>;
+    async fn read_string(&self, path: &Path) -> DomainResult<String>;
 
     /// Check if a file or directory exists
-    async fn exists(&self, path: &PathBuf) -> DomainResult<bool>;
+    async fn exists(&self, path: &Path) -> DomainResult<bool>;
 
     /// Get file metadata
-    async fn metadata(&self, path: &PathBuf) -> DomainResult<FileMetadata>;
+    async fn metadata(&self, path: &Path) -> DomainResult<FileMetadata>;
 
     /// List files in a directory
-    async fn list_directory(&self, path: &PathBuf) -> DomainResult<Vec<FileMetadata>>;
+    async fn list_directory(&self, path: &Path) -> DomainResult<Vec<FileMetadata>>;
 }
 
 /// Write file operations (ISP: 3 methods)
@@ -82,7 +82,7 @@ pub trait FileWriter: Send + Sync {
     /// * `create_backup` - Whether to create a backup before overwriting
     async fn write(
         &self,
-        path: &PathBuf,
+        path: &Path,
         content: &[u8],
         create_backup: bool,
     ) -> DomainResult<WriteResult>;
@@ -90,13 +90,13 @@ pub trait FileWriter: Send + Sync {
     /// Write string content to a file
     async fn write_string(
         &self,
-        path: &PathBuf,
+        path: &Path,
         content: &str,
         create_backup: bool,
     ) -> DomainResult<WriteResult>;
 
     /// Delete a file or empty directory
-    async fn delete(&self, path: &PathBuf) -> DomainResult<()>;
+    async fn delete(&self, path: &Path) -> DomainResult<()>;
 }
 
 /// File management operations (ISP: 3 methods)
@@ -105,13 +105,13 @@ pub trait FileWriter: Send + Sync {
 #[async_trait]
 pub trait FileManager: Send + Sync {
     /// Create a directory (including parents)
-    async fn create_directory(&self, path: &PathBuf) -> DomainResult<()>;
+    async fn create_directory(&self, path: &Path) -> DomainResult<()>;
 
     /// Copy a file
-    async fn copy(&self, from: &PathBuf, to: &PathBuf) -> DomainResult<u64>;
+    async fn copy(&self, from: &Path, to: &Path) -> DomainResult<u64>;
 
     /// Move/rename a file
-    async fn rename(&self, from: &PathBuf, to: &PathBuf) -> DomainResult<()>;
+    async fn rename(&self, from: &Path, to: &Path) -> DomainResult<()>;
 }
 
 /// Combined file repository (Reader + Writer + Manager)

@@ -47,14 +47,14 @@ fn create_test_project(suffix: &str) -> Project {
 /// Create a test session for a project
 fn create_test_session(project_id: &ProjectId) -> Session {
     let (session, _events) =
-        Session::create(project_id.clone(), 100).expect("Failed to create test session");
+        Session::create(*project_id, 100).expect("Failed to create test session");
     session
 }
 
 /// Create a test specification for a project
 fn create_test_specification(project_id: &ProjectId, suffix: &str) -> Specification {
     let (spec, _events) = Specification::create(
-        project_id.clone(),
+        *project_id,
         format!("Test Spec {}", suffix),
         format!("Description for spec {}", suffix),
         "1.0.0".to_string(),
@@ -115,7 +115,7 @@ pub async fn run_project_repository_contracts<T: ProjectRepositoryContract>(harn
 
 async fn project_contract_save_find_roundtrip<T: ProjectRepositoryContract>(harness: &T) {
     let project = create_test_project("roundtrip");
-    let id = project.id().clone();
+    let id = project.id();
 
     harness
         .repo()
@@ -157,7 +157,7 @@ async fn project_contract_not_found_returns_none<T: ProjectRepositoryContract>(h
 
 async fn project_contract_save_exists_consistency<T: ProjectRepositoryContract>(harness: &T) {
     let project = create_test_project("exists");
-    let id = project.id().clone();
+    let id = project.id();
 
     // Before save, exists should be false
     let exists_before = harness
@@ -185,7 +185,7 @@ async fn project_contract_save_exists_consistency<T: ProjectRepositoryContract>(
 
 async fn project_contract_delete_exists_consistency<T: ProjectRepositoryContract>(harness: &T) {
     let project = create_test_project("delete");
-    let id = project.id().clone();
+    let id = project.id();
 
     harness.repo().save(&project).await.expect("save failed");
     assert!(
@@ -224,8 +224,8 @@ async fn project_contract_idempotent_delete<T: ProjectRepositoryContract>(harnes
 async fn project_contract_find_all_contains_saved<T: ProjectRepositoryContract>(harness: &T) {
     let p1 = create_test_project("all-1");
     let p2 = create_test_project("all-2");
-    let id1 = p1.id().clone();
-    let id2 = p2.id().clone();
+    let id1 = p1.id();
+    let id2 = p2.id();
 
     harness.repo().save(&p1).await.expect("save p1 failed");
     harness.repo().save(&p2).await.expect("save p2 failed");
@@ -248,7 +248,7 @@ async fn project_contract_find_all_contains_saved<T: ProjectRepositoryContract>(
 
 async fn project_contract_update_preserves_identity<T: ProjectRepositoryContract>(harness: &T) {
     let mut project = create_test_project("update");
-    let id = project.id().clone();
+    let id = project.id();
 
     harness.repo().save(&project).await.expect("save failed");
 
@@ -313,7 +313,7 @@ pub async fn run_session_repository_contracts<T: SessionRepositoryContract>(harn
 async fn session_contract_save_find_roundtrip<T: SessionRepositoryContract>(harness: &T) {
     let project_id = ProjectId::new();
     let session = create_test_session(&project_id);
-    let id = session.id().clone();
+    let id = session.id();
 
     harness
         .repo()
@@ -408,7 +408,7 @@ async fn session_contract_find_active<T: SessionRepositoryContract>(harness: &T)
 async fn session_contract_delete<T: SessionRepositoryContract>(harness: &T) {
     let project_id = ProjectId::new();
     let session = create_test_session(&project_id);
-    let id = session.id().clone();
+    let id = session.id();
 
     harness.repo().save(&session).await.expect("save failed");
     harness
@@ -463,7 +463,7 @@ pub async fn run_specification_repository_contracts<T: SpecificationRepositoryCo
 async fn spec_contract_save_find_roundtrip<T: SpecificationRepositoryContract>(harness: &T) {
     let project_id = ProjectId::new();
     let spec = create_test_specification(&project_id, "roundtrip");
-    let id = spec.id().clone();
+    let id = spec.id();
 
     harness
         .repo()
@@ -502,7 +502,7 @@ async fn spec_contract_not_found_returns_none<T: SpecificationRepositoryContract
 async fn spec_contract_exists<T: SpecificationRepositoryContract>(harness: &T) {
     let project_id = ProjectId::new();
     let spec = create_test_specification(&project_id, "exists");
-    let id = spec.id().clone();
+    let id = spec.id();
 
     let exists_before = harness
         .repo()
@@ -556,8 +556,8 @@ async fn spec_contract_find_all<T: SpecificationRepositoryContract>(harness: &T)
     let project_id = ProjectId::new();
     let s1 = create_test_specification(&project_id, "all-1");
     let s2 = create_test_specification(&project_id, "all-2");
-    let id1 = s1.id().clone();
-    let id2 = s2.id().clone();
+    let id1 = s1.id();
+    let id2 = s2.id();
 
     harness.repo().save(&s1).await.expect("save s1 failed");
     harness.repo().save(&s2).await.expect("save s2 failed");
@@ -581,7 +581,7 @@ async fn spec_contract_find_all<T: SpecificationRepositoryContract>(harness: &T)
 async fn spec_contract_delete<T: SpecificationRepositoryContract>(harness: &T) {
     let project_id = ProjectId::new();
     let spec = create_test_specification(&project_id, "delete");
-    let id = spec.id().clone();
+    let id = spec.id();
 
     harness.repo().save(&spec).await.expect("save failed");
     harness
@@ -628,7 +628,7 @@ mod tests {
             self.projects
                 .write()
                 .unwrap()
-                .insert(project.id().clone(), project.clone());
+                .insert(project.id(), project.clone());
             Ok(())
         }
 
@@ -692,7 +692,7 @@ mod tests {
             self.sessions
                 .write()
                 .unwrap()
-                .insert(session.id().clone(), session.clone());
+                .insert(session.id(), session.clone());
             Ok(())
         }
 
@@ -811,10 +811,7 @@ mod tests {
     #[async_trait]
     impl SpecificationWriter for InMemorySpecRepoStub {
         async fn save(&self, spec: &Specification) -> DomainResult<()> {
-            self.specs
-                .write()
-                .unwrap()
-                .insert(spec.id().clone(), spec.clone());
+            self.specs.write().unwrap().insert(spec.id(), spec.clone());
             Ok(())
         }
 

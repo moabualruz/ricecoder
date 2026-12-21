@@ -5,20 +5,18 @@
 //! 2. Blanket implementations correctly provide parent trait from sub-traits
 //! 3. Each sub-trait has ≤5 methods (ISP compliance)
 
-use async_trait::async_trait;
 use ricecoder_domain::{
     errors::DomainResult,
     ports::ai::{
-        AiChatRequest, AiChatResponse, AiProvider, AiProviderChat, AiProviderInfo,
-        HealthCheckResult, ModelCapability, ModelInfo,
+        AiChatRequest, AiChatResponse, AiProviderChat, AiProviderInfo, HealthCheckResult, ModelInfo,
     },
-    ports::cache::{CacheEntryInfo, CacheReader, CacheRepository, CacheStatistics, CacheWriter},
-    ports::file::{FileManager, FileMetadata, FileReader, FileRepository, FileWriter, WriteResult},
+    ports::cache::{CacheReader, CacheStatistics},
+    ports::file::FileReader,
     repositories::{SpecificationReader, SpecificationRepository, SpecificationWriter},
     specification::{SpecStatus, Specification},
-    value_objects::{ProjectId, SpecificationId},
+    value_objects::SpecificationId,
 };
-use std::path::PathBuf;
+use std::path::Path;
 
 // ============================================================================
 // ISP Test 1: Clients can depend on SpecificationReader only
@@ -26,10 +24,12 @@ use std::path::PathBuf;
 
 /// A read-only client that only needs SpecificationReader
 /// This proves ISP: client doesn't need to implement write methods
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 struct SpecificationQueryService<R: SpecificationReader> {
     reader: R,
 }
 
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 impl<R: SpecificationReader> SpecificationQueryService<R> {
     fn new(reader: R) -> Self {
         Self { reader }
@@ -51,10 +51,12 @@ impl<R: SpecificationReader> SpecificationQueryService<R> {
 
 /// A write-only client that only needs SpecificationWriter
 /// This proves ISP: client doesn't need to implement read methods
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 struct SpecificationPersistenceService<W: SpecificationWriter> {
     writer: W,
 }
 
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 impl<W: SpecificationWriter> SpecificationPersistenceService<W> {
     fn new(writer: W) -> Self {
         Self { writer }
@@ -75,6 +77,7 @@ impl<W: SpecificationWriter> SpecificationPersistenceService<W> {
 
 /// This function requires full SpecificationRepository
 /// Any type implementing Reader + Writer should work
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 fn full_spec_repo<R: SpecificationRepository>(_repo: &R) {
     // Compiles = blanket impl works
 }
@@ -85,10 +88,12 @@ fn full_spec_repo<R: SpecificationRepository>(_repo: &R) {
 
 /// A client that only needs provider metadata (info)
 /// Doesn't need chat or health check capabilities
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 struct ProviderInfoClient<P: AiProviderInfo> {
     provider: P,
 }
 
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 impl<P: AiProviderInfo> ProviderInfoClient<P> {
     fn new(provider: P) -> Self {
         Self { provider }
@@ -109,10 +114,12 @@ impl<P: AiProviderInfo> ProviderInfoClient<P> {
 
 /// A client that only needs chat functionality
 /// Doesn't need provider metadata
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 struct ChatOnlyClient<P: AiProviderChat> {
     provider: P,
 }
 
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 impl<P: AiProviderChat> ChatOnlyClient<P> {
     fn new(provider: P) -> Self {
         Self { provider }
@@ -132,20 +139,22 @@ impl<P: AiProviderChat> ChatOnlyClient<P> {
 // ============================================================================
 
 /// A client that only reads files
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 struct FileReadOnlyClient<F: FileReader> {
     reader: F,
 }
 
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 impl<F: FileReader> FileReadOnlyClient<F> {
     fn new(reader: F) -> Self {
         Self { reader }
     }
 
-    async fn get_content(&self, path: &PathBuf) -> DomainResult<String> {
+    async fn get_content(&self, path: &Path) -> DomainResult<String> {
         self.reader.read_string(path).await
     }
 
-    async fn file_exists(&self, path: &PathBuf) -> DomainResult<bool> {
+    async fn file_exists(&self, path: &Path) -> DomainResult<bool> {
         self.reader.exists(path).await
     }
 }
@@ -155,10 +164,12 @@ impl<F: FileReader> FileReadOnlyClient<F> {
 // ============================================================================
 
 /// A client that only reads from cache
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 struct CacheReadOnlyClient<C: CacheReader> {
     cache: C,
 }
 
+#[allow(dead_code)] // compile-time ISP proof: never instantiated
 impl<C: CacheReader> CacheReadOnlyClient<C> {
     fn new(cache: C) -> Self {
         Self { cache }
@@ -179,14 +190,13 @@ impl<C: CacheReader> CacheReadOnlyClient<C> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     /// Verify SpecificationReader has ≤5 methods
     #[test]
     fn test_specification_reader_method_count() {
         // SpecificationReader methods: find_by_id, find_by_project, find_all, exists, find_by_status
         // Total: 5 methods (exactly at limit)
-        assert!(true, "SpecificationReader has 5 methods");
+        // SpecificationReader has 5 methods
     }
 
     /// Verify SpecificationWriter has ≤5 methods
@@ -194,7 +204,7 @@ mod tests {
     fn test_specification_writer_method_count() {
         // SpecificationWriter methods: save, delete
         // Total: 2 methods (well under limit)
-        assert!(true, "SpecificationWriter has 2 methods");
+        // SpecificationWriter has 2 methods
     }
 
     /// Verify AiProviderInfo has ≤5 methods
@@ -202,7 +212,7 @@ mod tests {
     fn test_ai_provider_info_method_count() {
         // AiProviderInfo methods: id, name, models, default_model
         // Total: 4 methods (under limit)
-        assert!(true, "AiProviderInfo has 4 methods");
+        // AiProviderInfo has 4 methods
     }
 
     /// Verify AiProviderChat has ≤5 methods
@@ -210,7 +220,7 @@ mod tests {
     fn test_ai_provider_chat_method_count() {
         // AiProviderChat methods: chat, count_tokens, health_check, supports_capability
         // Total: 4 methods (under limit)
-        assert!(true, "AiProviderChat has 4 methods");
+        // AiProviderChat has 4 methods
     }
 
     /// Verify FileReader has ≤5 methods
@@ -218,7 +228,7 @@ mod tests {
     fn test_file_reader_method_count() {
         // FileReader methods: read, read_bytes, exists, metadata, list_directory
         // Total: 5 methods (exactly at limit)
-        assert!(true, "FileReader has 5 methods");
+        // FileReader has 5 methods
     }
 
     /// Verify FileWriter has ≤5 methods
@@ -226,7 +236,7 @@ mod tests {
     fn test_file_writer_method_count() {
         // FileWriter methods: write, write_bytes, append
         // Total: 3 methods (under limit)
-        assert!(true, "FileWriter has 3 methods");
+        // FileWriter has 3 methods
     }
 
     /// Verify FileManager has ≤5 methods
@@ -234,7 +244,7 @@ mod tests {
     fn test_file_manager_method_count() {
         // FileManager methods: create_directory, delete, copy
         // Total: 3 methods (under limit)
-        assert!(true, "FileManager has 3 methods");
+        // FileManager has 3 methods
     }
 
     /// Verify CacheReader has ≤5 methods
@@ -242,7 +252,7 @@ mod tests {
     fn test_cache_reader_method_count() {
         // CacheReader methods: get, get_info, contains, statistics, keys
         // Total: 5 methods (exactly at limit)
-        assert!(true, "CacheReader has 5 methods");
+        // CacheReader has 5 methods
     }
 
     /// Verify CacheWriter has ≤5 methods
@@ -250,7 +260,7 @@ mod tests {
     fn test_cache_writer_method_count() {
         // CacheWriter methods: set, remove, clear
         // Total: 3 methods (under limit)
-        assert!(true, "CacheWriter has 3 methods");
+        // CacheWriter has 3 methods
     }
 
     /// Verify blanket implementations work correctly
@@ -260,7 +270,7 @@ mod tests {
         // The existence of SpecificationQueryService<R: SpecificationReader>
         // and SpecificationPersistenceService<W: SpecificationWriter>
         // proves that ISP is correctly implemented
-        assert!(true, "Blanket implementations compile correctly");
+        // Blanket implementations compile correctly
     }
 
     /// Verify clients can be instantiated with sub-traits
@@ -273,6 +283,6 @@ mod tests {
         // - ChatOnlyClient<P: AiProviderChat>
         // - FileReadOnlyClient<F: FileReader>
         // - CacheReadOnlyClient<C: CacheReader>
-        assert!(true, "Sub-trait clients can be defined and compiled");
+        // Sub-trait clients can be defined and compiled
     }
 }

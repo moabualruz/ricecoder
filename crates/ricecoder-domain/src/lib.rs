@@ -26,9 +26,14 @@ pub mod session;
 pub mod specification;
 pub mod value_objects;
 
+// Project, ModelInfo, Session, TaskId and TaskStatus exist in more than one
+// module; picking the canonical root export is a domain decision, so the
+// colliding names stay reachable only through their module paths.
+#[allow(ambiguous_glob_reexports)]
 pub use entities::*;
 pub use errors::*;
 pub use events::*;
+#[allow(ambiguous_glob_reexports)]
 pub use ports::*;
 pub use project::*;
 pub use repositories::*;
