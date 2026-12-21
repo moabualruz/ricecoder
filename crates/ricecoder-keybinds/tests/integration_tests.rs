@@ -26,15 +26,6 @@ fn create_test_keybinds() -> Vec<Keybind> {
     ]
 }
 
-/// Helper to create JSON configuration
-fn create_json_config(keybinds: &[Keybind]) -> String {
-    serde_json::json!({
-        "version": "1.0",
-        "keybinds": keybinds
-    })
-    .to_string()
-}
-
 #[test]
 fn test_end_to_end_keybind_customization() {
     // Create engine

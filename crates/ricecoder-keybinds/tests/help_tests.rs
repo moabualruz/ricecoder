@@ -6,7 +6,7 @@ mod tests {
 
     #[test]
     fn test_display_all() {
-        let keybinds = vec![
+        let keybinds = [
             Keybind::new("editor.save", "Ctrl+S", "editing", "Save"),
             Keybind::new("editor.undo", "Ctrl+Z", "editing", "Undo"),
             Keybind::new("nav.next", "Tab", "navigation", "Next"),
@@ -23,7 +23,7 @@ mod tests {
 
     #[test]
     fn test_display_by_category() {
-        let keybinds = vec![
+        let keybinds = [
             Keybind::new("editor.save", "Ctrl+S", "editing", "Save"),
             Keybind::new("editor.undo", "Ctrl+Z", "editing", "Undo"),
             Keybind::new("nav.next", "Tab", "navigation", "Next"),
@@ -40,7 +40,7 @@ mod tests {
 
     #[test]
     fn test_search() {
-        let keybinds = vec![
+        let keybinds = [
             Keybind::new("editor.save", "Ctrl+S", "editing", "Save file"),
             Keybind::new("editor.undo", "Ctrl+Z", "editing", "Undo change"),
             Keybind::new("nav.next", "Tab", "navigation", "Next item"),
@@ -55,7 +55,7 @@ mod tests {
 
     #[test]
     fn test_search_by_key() {
-        let keybinds = vec![
+        let keybinds = [
             Keybind::new("editor.save", "Ctrl+S", "editing", "Save file"),
             Keybind::new("editor.undo", "Ctrl+Z", "editing", "Undo change"),
         ];
@@ -69,7 +69,7 @@ mod tests {
 
     #[test]
     fn test_paginate() {
-        let keybinds = vec![
+        let keybinds = [
             Keybind::new("editor.save", "Ctrl+S", "editing", "Save"),
             Keybind::new("editor.undo", "Ctrl+Z", "editing", "Undo"),
             Keybind::new("nav.next", "Tab", "navigation", "Next"),
@@ -86,7 +86,7 @@ mod tests {
 
     #[test]
     fn test_paginate_invalid_page() {
-        let keybinds = vec![
+        let keybinds = [
             Keybind::new("editor.save", "Ctrl+S", "editing", "Save"),
             Keybind::new("editor.undo", "Ctrl+Z", "editing", "Undo"),
         ];

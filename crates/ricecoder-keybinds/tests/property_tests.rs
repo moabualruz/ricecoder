@@ -268,7 +268,7 @@ proptest! {
                 let key_str = key_combo.to_string();
                 key_to_actions
                     .entry(key_str)
-                    .or_insert_with(HashSet::new)
+                    .or_default()
                     .insert(keybind.action_id.clone());
             }
         }
@@ -296,14 +296,13 @@ proptest! {
         for conflict in &conflicts {
             let key_str = conflict.key_combo.to_string();
             assert!(
-                key_to_actions.get(&key_str).map_or(false, |actions| actions.len() > 1),
+                key_to_actions.get(&key_str).is_some_and(|actions| actions.len() > 1),
                 "Detected conflict should have multiple actions"
             );
 
             // Verify all conflicting actions are reported
             let expected_actions: HashSet<String> = key_to_actions
-                .get(&key_str)
-                .map(|actions| actions.clone())
+                .get(&key_str).cloned()
                 .unwrap_or_default();
 
             let detected_actions: HashSet<String> = conflict.actions.iter().cloned().collect();
@@ -467,7 +466,7 @@ proptest! {
                     gkb.parse_key().ok() == Some(key_combo.clone())
                 });
 
-                if let Some(_) = conflicting_global {
+                if conflicting_global.is_some() {
                     // With context hierarchy, input context should find the input keybind
                     let input_action = engine.get_action_in_context(&key_combo, &Context::Input);
                     prop_assert_eq!(input_action, Some(input_kb.action_id.as_str()),
