@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Duration, SystemTime};
 
 use crate::error::{StorageError, StorageResult};
@@ -179,8 +179,8 @@ impl ModelLoader {
         Ok(Some(cache_entry.providers))
     }
 
-    /// Save models to cache
-    fn save_to_cache(&self, providers: &HashMap<String, Provider>) -> StorageResult<()> {
+    /// Save models (e.g. a fresh models.dev response) to the cache read by `load_with_cache`
+    pub fn save_to_cache(&self, providers: &HashMap<String, Provider>) -> StorageResult<()> {
         let cache_dir = match &self.cache_dir {
             Some(dir) => dir,
             None => return Ok(()), // No cache directory configured
