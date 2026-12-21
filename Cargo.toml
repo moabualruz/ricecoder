@@ -344,6 +344,18 @@ walkdir = "2.0"
 which = "6.0"
 wiremock = "0.6"
 [dev-dependencies]
+chrono = { workspace = true }
+criterion = { workspace = true }
 proptest = { workspace = true }
 serde_yaml = { workspace = true }
 tempfile = { workspace = true }
+uuid = { workspace = true }
+walkdir = { workspace = true }
+
+[[bench]]
+name = "cli_startup_benchmarks"
+harness = false
+
+[[bench]]
+name = "performance_validation"
+harness = false

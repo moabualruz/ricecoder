@@ -14,7 +14,7 @@ fn workflow_does_not_replace_pending_runs_with_concurrency_groups() {
     );
 
     let jobs = workflow
-        .get(&Value::String("jobs".to_string()))
+        .get(Value::String("jobs".to_string()))
         .and_then(Value::as_mapping)
         .expect("CI workflow defines jobs");
     for (name, job) in jobs {

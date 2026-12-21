@@ -1,13 +1,9 @@
 use std::{
     process::{Command, Stdio},
-    sync::Arc,
     time::Instant,
 };
 
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion};
-use tempfile;
-use tokio::sync::Semaphore;
-use walkdir;
+use criterion::{black_box, criterion_group, criterion_main, Criterion};
 
 // ============================================================================
 // Benchmark 6: Response Time Monitoring
@@ -21,7 +17,7 @@ fn benchmark_response_times(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -46,7 +42,7 @@ fn benchmark_response_times(c: &mut Criterion) {
         b.iter(|| {
             let start = Instant::now();
             let result = Command::new(&binary_path)
-                .args(&["config", "--list"])
+                .args(["config", "--list"])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
                 .status()
@@ -140,7 +136,7 @@ fn benchmark_enterprise_workload(c: &mut Criterion) {
             for i in 0..100 {
                 let file_path = temp_dir.path().join(format!("concurrent_file_{}.rs", i));
                 let content = format!("// Concurrent file {}\nfn func_{}() {{}}\n", i, i);
-                std::fs::write(&file_path, content).expect("Failed to write concurrent file");
+                std::fs::write(&file_path, &content).expect("Failed to write concurrent file");
                 resources.push(content);
             }
 
@@ -219,8 +215,8 @@ redis = "0.23"
                 content.push_str(&format!("/// Documentation for function {}\n", line_num));
                 content.push_str(&format!("pub fn enterprise_function_{}_{}() -> Result<(), Box<dyn std::error::Error>> {{\n",
                     crate_num, line_num));
-                content.push_str(&format!("    // Enterprise logic here\n"));
-                content.push_str(&format!("    Ok(())\n"));
+                content.push_str("    // Enterprise logic here\n");
+                content.push_str("    Ok(())\n");
                 content.push_str("}\n\n");
             }
 
@@ -243,7 +239,7 @@ fn analyze_enterprise_project(project_path: &std::path::Path) -> EnterpriseAnaly
                 total_lines += content.lines().count();
                 total_size += content.len();
 
-                if entry.path().extension().map_or(false, |ext| ext == "rs") {
+                if entry.path().extension().is_some_and(|ext| ext == "rs") {
                     rust_files += 1;
                 }
             }
@@ -259,6 +255,7 @@ fn analyze_enterprise_project(project_path: &std::path::Path) -> EnterpriseAnaly
 }
 
 #[derive(Debug)]
+#[allow(dead_code)] // consumed through black_box so the analysis work is not optimized away
 struct EnterpriseAnalysis {
     total_files: usize,
     total_lines: usize,
@@ -278,7 +275,7 @@ fn benchmark_memory_usage(c: &mut Criterion) {
 
     // Build the ricecoder binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder"])
+        .args(["build", "--release", "--bin", "ricecoder"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -396,8 +393,8 @@ fn benchmark_concurrent_sessions(c: &mut Criterion) {
                         // Simulate session operations
                         tokio::time::sleep(std::time::Duration::from_millis(50)).await;
                         // Simulate some work
-                        let work = (0..1000).map(|i| i * session_id).sum::<i32>();
-                        work
+                        
+                        (0..1000).map(|i| i * session_id).sum::<i32>()
                     });
                     tasks.push(task);
                 }
@@ -439,7 +436,7 @@ fn benchmark_aider_polyglot(c: &mut Criterion) {
 
     // Build the ricecoder-benchmark binary first
     let build_result = Command::new("cargo")
-        .args(&["build", "--release", "--bin", "ricecoder-benchmark"])
+        .args(["build", "--release", "--bin", "ricecoder-benchmark"])
         .current_dir(
             env!("CARGO_MANIFEST_DIR")
                 .rsplitn(2, "/crates/")
@@ -473,7 +470,7 @@ fn benchmark_aider_polyglot(c: &mut Criterion) {
 
             // Run benchmark with small subset
             let result = Command::new(&benchmark_binary)
-                .args(&[
+                .args([
                     "run",
                     "--model",
                     "test-model",
@@ -634,8 +631,8 @@ tokio = "1.0"
                     "pub fn large_function_{}_{}() -> Result<(), Box<dyn std::error::Error>> {{\n",
                     crate_num, line_num
                 ));
-                content.push_str(&format!("    // Large implementation here\n"));
-                content.push_str(&format!("    Ok(())\n"));
+                content.push_str("    // Large implementation here\n");
+                content.push_str("    Ok(())\n");
                 content.push_str("}\n\n");
             }
 
@@ -658,7 +655,7 @@ fn analyze_large_project(project_path: &std::path::Path) -> LargeProjectAnalysis
                 total_lines += content.lines().count();
                 total_size += content.len();
 
-                if entry.path().extension().map_or(false, |ext| ext == "rs") {
+                if entry.path().extension().is_some_and(|ext| ext == "rs") {
                     rust_files += 1;
                 }
             }
@@ -674,6 +671,7 @@ fn analyze_large_project(project_path: &std::path::Path) -> LargeProjectAnalysis
 }
 
 #[derive(Debug)]
+#[allow(dead_code)] // consumed through black_box so the analysis work is not optimized away
 struct LargeProjectAnalysis {
     total_files: usize,
     total_lines: usize,
