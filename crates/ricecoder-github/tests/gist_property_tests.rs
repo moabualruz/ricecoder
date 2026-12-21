@@ -175,7 +175,7 @@ proptest! {
     fn prop_gist_metadata_support(
         gist_id in gist_id_strategy(),
         tags in tags_strategy(),
-        category in r"[a-z]{1,20}".prop_map(|s| Some(s))
+        category in r"[a-z]{1,20}".prop_map(Some)
     ) {
         let manager = GistManager::new("test_token", "testuser");
 

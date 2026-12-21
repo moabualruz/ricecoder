@@ -12,18 +12,7 @@ fn issue_number_strategy() -> impl Strategy<Value = u32> {
 }
 
 // Strategy for generating valid GitHub URLs
-fn github_url_strategy(issue_num: u32) -> impl Strategy<Value = String> {
-    Just(format!(
-        "https://github.com/owner/repo/issues/{}",
-        issue_num
-    ))
-}
-
 // Strategy for generating hash format issue references
-fn hash_format_strategy(issue_num: u32) -> impl Strategy<Value = String> {
-    Just(format!("owner/repo#{}", issue_num))
-}
-
 // Strategy for generating simple requirement descriptions
 fn requirement_description_strategy() -> impl Strategy<Value = String> {
     "[a-zA-Z0-9 ]{10,100}"

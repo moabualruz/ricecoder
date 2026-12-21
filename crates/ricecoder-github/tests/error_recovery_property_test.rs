@@ -10,32 +10,32 @@ use ricecoder_github::errors::{GitHubError, Result};
 fn github_error_strategy() -> impl Strategy<Value = GitHubError> {
     prop_oneof![
         Just(GitHubError::RateLimitExceeded),
-        ".*".prop_map(|s| GitHubError::api_error(s)),
-        ".*".prop_map(|s| GitHubError::auth_error(s)),
-        ".*".prop_map(|s| GitHubError::not_found(s)),
-        ".*".prop_map(|s| GitHubError::config_error(s)),
-        ".*".prop_map(|s| GitHubError::invalid_input(s)),
-        ".*".prop_map(|s| GitHubError::network_error(s)),
-        ".*".prop_map(|s| GitHubError::storage_error(s)),
+        ".*".prop_map(GitHubError::api_error),
+        ".*".prop_map(GitHubError::auth_error),
+        ".*".prop_map(GitHubError::not_found),
+        ".*".prop_map(GitHubError::config_error),
+        ".*".prop_map(GitHubError::invalid_input),
+        ".*".prop_map(GitHubError::network_error),
+        ".*".prop_map(GitHubError::storage_error),
     ]
 }
 
-/// Property 61: Error Recovery
-///
-/// For any GitHub API error, the system SHALL handle it gracefully and provide actionable error messages.
-///
-/// This property verifies that:
-/// 1. All error types can be created and converted to strings
-/// 2. Error messages are non-empty and descriptive
-/// 3. Error types can be checked for specific conditions
-/// 4. Errors can be propagated through Result types
+// Property 61: Error Recovery
+//
+// For any GitHub API error, the system SHALL handle it gracefully and provide actionable error messages.
+//
+// This property verifies that:
+// 1. All error types can be created and converted to strings
+// 2. Error messages are non-empty and descriptive
+// 3. Error types can be checked for specific conditions
+// 4. Errors can be propagated through Result types
 proptest! {
     #[test]
     fn prop_error_recovery_all_errors_have_messages(error in github_error_strategy()) {
         // All errors should have a non-empty Display message
         let message = error.to_string();
         prop_assert!(!message.is_empty(), "Error message should not be empty");
-        prop_assert!(message.len() > 0, "Error message should have content");
+        prop_assert!(!message.is_empty(), "Error message should have content");
     }
 
     #[test]
@@ -159,6 +159,6 @@ proptest! {
         let debug_str = format!("{:?}", error);
         prop_assert!(!debug_str.is_empty(), "Debug output should not be empty");
         // Debug output should be a valid string representation
-        prop_assert!(debug_str.len() > 0);
+        prop_assert!(!debug_str.is_empty());
     }
 }

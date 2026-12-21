@@ -129,7 +129,7 @@ impl Changelog {
     /// Add an entry
     pub fn add_entry(&mut self, entry: ChangelogEntry) {
         self.entries.push(entry);
-        self.entries.sort_by(|a, b| b.date.cmp(&a.date));
+        self.entries.sort_by_key(|a| std::cmp::Reverse(a.date));
         self.last_updated = Utc::now();
     }
 

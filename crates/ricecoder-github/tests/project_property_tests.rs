@@ -2,12 +2,10 @@
 //!
 //! These tests verify correctness properties that should hold across all valid inputs
 
-use std::collections::HashMap;
-
 use proptest::prelude::*;
 use ricecoder_github::{
-    models::{Issue, IssueStatus, PrStatus, ProjectCard, PullRequest},
-    ColumnStatus, ProjectManager, ProjectOperations,
+    models::{Issue, IssueStatus, PrStatus, PullRequest},
+    ColumnStatus, ProjectManager,
 };
 
 // Strategy for generating valid project IDs
@@ -23,10 +21,6 @@ fn project_name_strategy() -> impl Strategy<Value = String> {
 }
 
 // Strategy for generating valid column IDs
-fn column_id_strategy() -> impl Strategy<Value = u64> {
-    100u64..10000
-}
-
 // Strategy for generating issues
 fn issue_strategy() -> impl Strategy<Value = Issue> {
     (
