@@ -10,16 +10,16 @@ use proptest::prelude::*;
 use ricecoder_tools::edit::{FileEditInput, FileEditTool};
 use tempfile::NamedTempFile;
 
-/// Property 4: File Edit Strategy Correctness
-/// Validates: Requirements 20.1, 20.2
-///
-/// Ensures that file edit strategies correctly apply changes and generate valid diffs.
+// Property 4: File Edit Strategy Correctness
+// Validates: Requirements 20.1, 20.2
+//
+// Ensures that file edit strategies correctly apply changes and generate valid diffs.
 proptest! {
     #[test]
     fn prop_file_edit_strategies_correctness(
         old_content in ".{1,1000}",
         new_content in ".{1,1000}",
-        file_name in "[a-zA-Z0-9_]{1,20}.txt"
+        _file_name in "[a-zA-Z0-9_]{1,20}.txt"
     ) {
         // Create a temporary file
         let temp_file = NamedTempFile::new().unwrap();
@@ -62,7 +62,7 @@ proptest! {
             prop_assert!(!output.strategies_attempted.is_empty());
 
             // The strategy used should be in the attempted list
-            prop_assert!(output.strategies_attempted.contains(&output.strategy_used.as_ref().unwrap()));
+            prop_assert!(output.strategies_attempted.contains(output.strategy_used.as_ref().unwrap()));
         } else {
             // If failed, should have error message
             prop_assert!(output.error.is_some() || output.closest_match.is_some());

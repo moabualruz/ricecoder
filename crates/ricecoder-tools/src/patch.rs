@@ -121,17 +121,12 @@ impl PatchTool {
         let mut hunks = Vec::new();
         let mut lines = patch_content.lines().peekable();
 
-        // Skip file headers (--- and +++ lines)
+        // Skip file headers (---, +++, diff, index and any other lines) up to the first hunk
         while let Some(line) = lines.peek() {
-            if line.starts_with("---") || line.starts_with("+++") {
-                lines.next();
-            } else if line.starts_with("@@") {
+            if line.starts_with("@@") {
                 break;
-            } else if line.is_empty() || line.starts_with("diff ") || line.starts_with("index ") {
-                lines.next();
-            } else {
-                lines.next();
             }
+            lines.next();
         }
 
         // Parse hunks
@@ -243,9 +238,8 @@ impl PatchTool {
         while temp_hunk_idx < hunk.lines.len() {
             let hunk_line = &hunk.lines[temp_hunk_idx];
 
-            if hunk_line.starts_with('-') {
+            if let Some(expected) = hunk_line.strip_prefix('-') {
                 // Line should be removed
-                let expected = &hunk_line[1..];
                 if temp_file_idx >= file_lines.len() {
                     return Err(FailedHunkInfo {
                         hunk_number,
@@ -268,12 +262,11 @@ impl PatchTool {
                     });
                 }
                 temp_file_idx += 1;
-            } else if hunk_line.starts_with('+') {
+            } else if let Some(added) = hunk_line.strip_prefix('+') {
                 // Line should be added
-                lines_to_add.push(hunk_line[1..].to_string());
-            } else if hunk_line.starts_with(' ') {
+                lines_to_add.push(added.to_string());
+            } else if let Some(expected) = hunk_line.strip_prefix(' ') {
                 // Context line should match
-                let expected = &hunk_line[1..];
                 if temp_file_idx >= file_lines.len() {
                     return Err(FailedHunkInfo {
                         hunk_number,
@@ -309,9 +302,9 @@ impl PatchTool {
                 if file_idx < file_lines.len() {
                     file_lines.remove(file_idx);
                 }
-            } else if hunk_line.starts_with('+') {
+            } else if let Some(added) = hunk_line.strip_prefix('+') {
                 // Add line
-                file_lines.insert(file_idx, hunk_line[1..].to_string());
+                file_lines.insert(file_idx, added.to_string());
                 file_idx += 1;
             } else if hunk_line.starts_with(' ') {
                 // Context line
@@ -624,11 +617,7 @@ impl PatchTool {
 
         // First pass: validate all files exist and create backups
         for file_patch in &file_patches {
-            let target_path = if file_patch.is_new_file {
-                &file_patch.new_path
-            } else {
-                &file_patch.new_path
-            };
+            let target_path = &file_patch.new_path;
 
             let full_path = base_path.join(target_path);
 
@@ -734,7 +723,7 @@ impl PatchTool {
             // Apply patch to existing file using single-file logic
             let single_input = PatchInput {
                 file_path: full_path_str.clone(),
-                patch_content: Self::reconstruct_single_file_patch(&file_patch),
+                patch_content: Self::reconstruct_single_file_patch(file_patch),
             };
 
             match Self::apply_patch(&single_input) {

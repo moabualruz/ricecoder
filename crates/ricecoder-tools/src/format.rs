@@ -11,8 +11,6 @@
 //! - TUI displays
 //! - CLI output
 
-use std::path::Path;
-
 // Re-export binary detection from filetype for backward compatibility
 pub use crate::filetype::{is_binary_content, is_binary_extension, is_binary_file};
 

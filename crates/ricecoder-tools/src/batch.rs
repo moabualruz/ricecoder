@@ -11,18 +11,15 @@
 use std::{
     collections::HashMap,
     sync::Arc,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 
-use async_trait::async_trait;
 use futures::future::join_all;
 use serde::{Deserialize, Serialize};
-use tracing::{debug, error, info, warn};
+use tracing::{error, info, warn};
 
 // Import from ricecoder-mcp for the executor types (temporary - should move these too)
-use ricecoder_mcp::{
-    Error, Result, ToolError, ToolExecutionContext, ToolExecutionResult, ToolExecutor,
-};
+use ricecoder_mcp::{Error, Result, ToolExecutionContext, ToolExecutor};
 
 /// Maximum number of concurrent tool executions (prevents resource exhaustion)
 /// OpenCode compatible: Max 10 calls, rest marked as errors
@@ -216,7 +213,7 @@ impl BatchTool {
         }
 
         // OpenCode compatible: Add discarded calls as errors
-        let now_ms = start_time.elapsed().as_millis() as u64;
+        let _now_ms = start_time.elapsed().as_millis() as u64;
         for (i, call) in discarded_calls.iter().enumerate() {
             all_results.push(InvocationResult {
                 index: valid_calls.len() + i,
@@ -384,7 +381,7 @@ impl BatchTool {
                                 .as_ref()
                                 .and_then(|v| v.get("attachments"))
                                 .and_then(|v| v.as_array())
-                                .map(|arr| arr.clone());
+                                .cloned();
 
                             InvocationResult {
                                 index: idx,
@@ -455,7 +452,8 @@ impl BatchTool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ricecoder_mcp::ToolMetadata;
+    use async_trait::async_trait;
+    use ricecoder_mcp::{ToolError, ToolExecutionResult, ToolMetadata};
     use std::time::SystemTime;
 
     /// Mock executor for testing

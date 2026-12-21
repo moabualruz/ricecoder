@@ -187,7 +187,7 @@ impl FileEditTool {
         }
 
         // Collect backup paths
-        for (original_path, backup_path) in backups {
+        for (_original_path, backup_path) in backups {
             backups_created.push(backup_path);
         }
 
