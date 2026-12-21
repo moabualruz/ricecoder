@@ -1,6 +1,6 @@
-/// Property-based tests for scope precedence enforcement
-/// **Feature: ricecoder-learning, Property 3: Scope Precedence Enforcement**
-/// **Validates: Requirements 2.1**
+//! Property-based tests for scope precedence enforcement
+//! **Feature: ricecoder-learning, Property 3: Scope Precedence Enforcement**
+//! **Validates: Requirements 2.1**
 
 #[cfg(test)]
 mod tests {

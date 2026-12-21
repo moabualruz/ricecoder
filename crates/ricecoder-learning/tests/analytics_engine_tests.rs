@@ -1,9 +1,7 @@
-use std::path::PathBuf;
-
 /// Integration tests for AnalyticsEngine and rule export/import functionality
 use ricecoder_learning::{
-    AnalyticsEngine, AnalyticsInsights, LearningManager, Rule, RuleExport, RuleExporter,
-    RuleImporter, RuleMetrics, RuleScope, RuleSource,
+    AnalyticsEngine, LearningManager, Rule, RuleExport, RuleExporter, RuleImporter, RuleScope,
+    RuleSource,
 };
 
 fn create_test_rule(id: &str) -> Rule {

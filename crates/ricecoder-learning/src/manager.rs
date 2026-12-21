@@ -753,7 +753,7 @@ impl LearningManager {
     /// Get patterns sorted by occurrences
     pub async fn get_patterns_by_occurrences(&self) -> Vec<LearnedPattern> {
         let mut patterns: Vec<_> = self.patterns.read().await.values().cloned().collect();
-        patterns.sort_by(|a, b| b.occurrences.cmp(&a.occurrences));
+        patterns.sort_by_key(|a| std::cmp::Reverse(a.occurrences));
         patterns
     }
 

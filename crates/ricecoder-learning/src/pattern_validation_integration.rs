@@ -1,5 +1,5 @@
-/// Integration tests for pattern validation workflow
-/// Tests the complete workflow from pattern extraction to validation to confidence updates
+//! Integration tests for pattern validation workflow
+//! Tests the complete workflow from pattern extraction to validation to confidence updates
 
 #[cfg(test)]
 mod tests {

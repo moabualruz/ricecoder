@@ -287,7 +287,7 @@ impl RuleApplicationEngine {
     /// Get matching rules sorted by usage
     pub fn get_matching_rules_by_usage(rules: &[Rule], context: &GenerationContext) -> Vec<Rule> {
         let mut matching = Self::get_matching_rules(rules, context);
-        matching.sort_by(|a, b| b.usage_count.cmp(&a.usage_count));
+        matching.sort_by_key(|a| std::cmp::Reverse(a.usage_count));
         matching
     }
 

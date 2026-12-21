@@ -325,7 +325,7 @@ impl RuleStorage {
     /// Get rules sorted by usage count (descending)
     pub async fn get_rules_by_usage(&self) -> Result<Vec<Rule>> {
         let mut rules = self.list_rules().await?;
-        rules.sort_by(|a, b| b.usage_count.cmp(&a.usage_count));
+        rules.sort_by_key(|a| std::cmp::Reverse(a.usage_count));
         Ok(rules)
     }
 
