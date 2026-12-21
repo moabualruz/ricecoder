@@ -16,7 +16,7 @@ fn create_permissions_services() -> Vec<ServiceEntry> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    
     use ricecoder_common::di::list_discovered_factories;
 
     #[test]
