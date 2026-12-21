@@ -8,7 +8,6 @@ use serde::Deserialize;
 
 use crate::{
     error::{ApiError, ApiResult},
-    models::{ExecuteToolRequest, ExecuteToolResponse},
     state::AppState,
 };
 

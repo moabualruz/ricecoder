@@ -1,6 +1,5 @@
 //! Session management API handlers
 
-use std::collections::HashMap;
 
 use axum::{
     extract::{Path, Query, State},

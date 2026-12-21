@@ -11,30 +11,39 @@ use thiserror::Error;
 /// API error types
 #[derive(Debug, Error)]
 pub enum ApiError {
+    /// Credentials were missing or invalid
     #[error("Authentication failed: {0}")]
     Authentication(String),
 
+    /// Caller lacks permission for the operation
     #[error("Authorization failed: {0}")]
     Authorization(String),
 
+    /// Requested session does not exist
     #[error("Session not found: {0}")]
     SessionNotFound(String),
 
+    /// Request was malformed
     #[error("Invalid request: {0}")]
     BadRequest(String),
 
+    /// Unexpected server-side failure
     #[error("Internal server error: {0}")]
     Internal(String),
 
+    /// Session subsystem error
     #[error("Session error: {0}")]
     Session(#[from] ricecoder_sessions::SessionError),
 
+    /// MCP subsystem error
     #[error("MCP error: {0}")]
     Mcp(#[from] ricecoder_mcp::error::Error),
 
+    /// Security subsystem error
     #[error("Security error: {0}")]
     Security(#[from] ricecoder_security::SecurityError),
 
+    /// JSON (de)serialization failure
     #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 }

@@ -1,7 +1,7 @@
 //! MCP tool execution API handlers
 
 use axum::{
-    extract::{Path, State},
+    extract::State,
     Json,
 };
 
@@ -114,7 +114,7 @@ pub async fn execute_tool(
         (status = 500, description = "Internal server error")
     )
 )]
-pub async fn list_tools(State(state): State<AppState>) -> ApiResult<Json<Vec<String>>> {
+pub async fn list_tools(State(_state): State<AppState>) -> ApiResult<Json<Vec<String>>> {
     // For now, return a static list. In a real implementation,
     // this would query the MCP servers for available tools.
     let tools = vec![
