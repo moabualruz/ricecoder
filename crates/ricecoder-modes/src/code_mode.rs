@@ -726,7 +726,7 @@ mod tests {
         let test_file = temp_dir.join("test.rs");
         std::fs::write(&test_file, "fn test() {}").unwrap();
 
-        let result = mode.run_tests(&[test_file.clone()]).await;
+        let result = mode.run_tests(std::slice::from_ref(&test_file)).await;
         assert!(result.is_ok());
         let (tests_run, tests_passed, failures) = result.unwrap();
         assert_eq!(tests_run, 1);
@@ -813,7 +813,9 @@ mod tests {
         let test_file = temp_dir.join("test.rs");
         std::fs::write(&test_file, "fn main() {}").unwrap();
 
-        let result = mode.validate_quality(&[test_file.clone()]).await;
+        let result = mode
+            .validate_quality(std::slice::from_ref(&test_file))
+            .await;
         assert!(result.is_ok());
         let issues = result.unwrap();
         assert!(issues.is_empty());
@@ -831,7 +833,9 @@ mod tests {
         let test_file = temp_dir.join("test.rs");
         std::fs::write(&test_file, "fn main() {\n    // TODO: implement\n}").unwrap();
 
-        let result = mode.validate_quality(&[test_file.clone()]).await;
+        let result = mode
+            .validate_quality(std::slice::from_ref(&test_file))
+            .await;
         assert!(result.is_ok());
         let issues = result.unwrap();
         assert!(!issues.is_empty());
@@ -850,7 +854,9 @@ mod tests {
         let test_file = temp_dir.join("test.rs");
         std::fs::write(&test_file, "fn main() {\n    let x = Some(1).unwrap();\n}").unwrap();
 
-        let result = mode.validate_quality(&[test_file.clone()]).await;
+        let result = mode
+            .validate_quality(std::slice::from_ref(&test_file))
+            .await;
         assert!(result.is_ok());
         let issues = result.unwrap();
         assert!(!issues.is_empty());
