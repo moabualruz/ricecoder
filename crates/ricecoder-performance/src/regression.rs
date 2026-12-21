@@ -155,7 +155,7 @@ impl RegressionDetector {
     /// Check for memory regression
     fn check_memory_regression(
         &mut self,
-        baseline: &BaselineData,
+        _baseline: &BaselineData,
         current: &PerformanceMetrics,
         now: DateTime<Utc>,
     ) -> Option<RegressionAlert> {

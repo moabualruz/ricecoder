@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use clap::{Parser, Subcommand};
 use ricecoder_performance::{
     create_default_pipeline, AlertConfig, AlertDestination, AlertSeverity, EnterpriseMonitor,
-    EnterpriseSimulator, OptimizationPipeline, PerformanceBaseline, PerformanceProfiler,
+    EnterpriseSimulator, PerformanceBaseline, PerformanceProfiler,
     PerformanceRegressionDetector, PerformanceValidator,
 };
 
@@ -276,7 +276,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             output,
         } => {
             let baseline_data = baseline
-                .map(|path| PerformanceBaseline::load_from_file(path))
+                .map(PerformanceBaseline::load_from_file)
                 .transpose()?;
 
             let mut pipeline = create_default_pipeline();
@@ -295,7 +295,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 .await;
 
             // Generate optimization report
-            let mut report = format!("=== Performance Optimization Report ===\n");
+            let mut report = "=== Performance Optimization Report ===\n".to_string();
             report.push_str(&format!(
                 "Total Duration: {:.2}s\n",
                 optimization_result
