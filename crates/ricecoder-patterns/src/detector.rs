@@ -131,7 +131,7 @@ impl PatternDetector {
     #[cfg(feature = "parsing")]
     pub async fn detect_in_file(&self, file_path: &Path) -> PatternResult<Vec<DetectedPattern>> {
         // Parse the file
-        let content = std::fs::read_to_string(file_path).map_err(|e| PatternError::Io(e))?;
+        let content = std::fs::read_to_string(file_path).map_err(PatternError::Io)?;
 
         let tree = self
             .parser
