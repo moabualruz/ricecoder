@@ -379,6 +379,85 @@ proptest! {
     }
 }
 
+/// Helper function to create a test completion engine
+fn create_test_engine() -> Arc<dyn CompletionEngine> {
+    let context_analyzer = Arc::new(GenericContextAnalyzer);
+    let generator = Arc::new(BasicCompletionGenerator);
+    let ranker = Arc::new(BasicCompletionRanker);
+    let provider_registry = ProviderRegistry::new();
+
+    Arc::new(GenericCompletionEngine::new(
+        context_analyzer,
+        generator,
+        ranker,
+        provider_registry,
+    ))
+}
+
+/// Basic completion generator for testing
+struct BasicCompletionGenerator;
+
+#[async_trait::async_trait]
+impl CompletionGenerator for BasicCompletionGenerator {
+    async fn generate_completions(
+        &self,
+        _code: &str,
+        _position: Position,
+        _context: &CompletionContext,
+    ) -> CompletionResult<Vec<CompletionItem>> {
+        // Generate basic completions
+        let completions = vec![
+            CompletionItem::new(
+                "let".to_string(),
+                CompletionItemKind::Keyword,
+                "let ".to_string(),
+            )
+            .with_score(0.9),
+            CompletionItem::new(
+                "loop".to_string(),
+                CompletionItemKind::Keyword,
+                "loop ".to_string(),
+            )
+            .with_score(0.8),
+            CompletionItem::new(
+                "match".to_string(),
+                CompletionItemKind::Keyword,
+                "match ".to_string(),
+            )
+            .with_score(0.7),
+        ];
+
+        Ok(completions)
+    }
+}
+
+/// Basic completion ranker for testing
+struct BasicCompletionRanker;
+
+impl CompletionRanker for BasicCompletionRanker {
+    fn rank_completions(
+        &self,
+        mut items: Vec<CompletionItem>,
+        _context: &CompletionContext,
+    ) -> Vec<CompletionItem> {
+        // Sort by score descending
+        items.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        items
+    }
+
+    fn score_relevance(&self, _item: &CompletionItem, _context: &CompletionContext) -> f32 {
+        0.5
+    }
+
+    fn score_frequency(&self, _item: &CompletionItem) -> f32 {
+        0.5
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -529,84 +608,5 @@ mod tests {
             assert_eq!(completions1[0].insert_text, completions2[0].insert_text);
             assert_eq!(completions1[0].score, completions2[0].score);
         }
-    }
-}
-
-/// Helper function to create a test completion engine
-fn create_test_engine() -> Arc<dyn CompletionEngine> {
-    let context_analyzer = Arc::new(GenericContextAnalyzer);
-    let generator = Arc::new(BasicCompletionGenerator);
-    let ranker = Arc::new(BasicCompletionRanker);
-    let provider_registry = ProviderRegistry::new();
-
-    Arc::new(GenericCompletionEngine::new(
-        context_analyzer,
-        generator,
-        ranker,
-        provider_registry,
-    ))
-}
-
-/// Basic completion generator for testing
-struct BasicCompletionGenerator;
-
-#[async_trait::async_trait]
-impl CompletionGenerator for BasicCompletionGenerator {
-    async fn generate_completions(
-        &self,
-        _code: &str,
-        _position: Position,
-        _context: &CompletionContext,
-    ) -> CompletionResult<Vec<CompletionItem>> {
-        // Generate basic completions
-        let completions = vec![
-            CompletionItem::new(
-                "let".to_string(),
-                CompletionItemKind::Keyword,
-                "let ".to_string(),
-            )
-            .with_score(0.9),
-            CompletionItem::new(
-                "loop".to_string(),
-                CompletionItemKind::Keyword,
-                "loop ".to_string(),
-            )
-            .with_score(0.8),
-            CompletionItem::new(
-                "match".to_string(),
-                CompletionItemKind::Keyword,
-                "match ".to_string(),
-            )
-            .with_score(0.7),
-        ];
-
-        Ok(completions)
-    }
-}
-
-/// Basic completion ranker for testing
-struct BasicCompletionRanker;
-
-impl CompletionRanker for BasicCompletionRanker {
-    fn rank_completions(
-        &self,
-        mut items: Vec<CompletionItem>,
-        _context: &CompletionContext,
-    ) -> Vec<CompletionItem> {
-        // Sort by score descending
-        items.sort_by(|a, b| {
-            b.score
-                .partial_cmp(&a.score)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        items
-    }
-
-    fn score_relevance(&self, _item: &CompletionItem, _context: &CompletionContext) -> f32 {
-        0.5
-    }
-
-    fn score_frequency(&self, _item: &CompletionItem) -> f32 {
-        0.5
     }
 }

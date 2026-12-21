@@ -1,79 +1,9 @@
-use std::sync::Arc;
-
-use async_trait::async_trait;
 /// Tests for snippet completion suggestions
 /// Tests that snippet completions include function templates, loop templates, and conditional templates
 use ricecoder_completion::{
-    CompletionContext, CompletionEngine, CompletionItem, CompletionItemKind, CompletionProvider,
-    GenericCompletionEngine, Position, ProviderRegistry, PythonCompletionProvider, Range,
-    RustCompletionProvider, Scope, ScopeKind, Symbol, SymbolKind, TypeScriptCompletionProvider,
+    CompletionContext, CompletionItemKind, CompletionProvider, Position, PythonCompletionProvider,
+    RustCompletionProvider, TypeScriptCompletionProvider,
 };
-
-/// Mock context analyzer for snippet tests
-struct SnippetTestContextAnalyzer;
-
-#[async_trait]
-impl ricecoder_completion::ContextAnalyzer for SnippetTestContextAnalyzer {
-    async fn analyze_context(
-        &self,
-        _code: &str,
-        position: Position,
-        language: &str,
-    ) -> ricecoder_completion::CompletionResult<CompletionContext> {
-        Ok(CompletionContext::new(
-            language.to_string(),
-            position,
-            "".to_string(),
-        ))
-    }
-
-    fn get_available_symbols(&self, context: &CompletionContext, _code: &str) -> Vec<Symbol> {
-        context.available_symbols.clone()
-    }
-
-    fn infer_expected_type(
-        &self,
-        _context: &CompletionContext,
-    ) -> Option<ricecoder_completion::Type> {
-        None
-    }
-}
-
-/// Mock completion generator
-struct SnippetTestCompletionGenerator;
-
-#[async_trait]
-impl ricecoder_completion::CompletionGenerator for SnippetTestCompletionGenerator {
-    async fn generate_completions(
-        &self,
-        _code: &str,
-        _position: Position,
-        _context: &CompletionContext,
-    ) -> ricecoder_completion::CompletionResult<Vec<CompletionItem>> {
-        Ok(Vec::new())
-    }
-}
-
-/// Mock completion ranker
-struct SnippetTestCompletionRanker;
-
-impl ricecoder_completion::CompletionRanker for SnippetTestCompletionRanker {
-    fn rank_completions(
-        &self,
-        items: Vec<CompletionItem>,
-        _context: &CompletionContext,
-    ) -> Vec<CompletionItem> {
-        items
-    }
-
-    fn score_relevance(&self, _item: &CompletionItem, _context: &CompletionContext) -> f32 {
-        0.5
-    }
-
-    fn score_frequency(&self, _item: &CompletionItem) -> f32 {
-        0.3
-    }
-}
 
 #[tokio::test]
 async fn test_rust_snippet_completions() {
