@@ -65,15 +65,12 @@ fn case_transform_template_strategy() -> impl Strategy<Value = (String, HashMap<
     (placeholder_name_strategy(), placeholder_value_strategy()).prop_map(|(name, value)| {
         let template = format!(
             "PascalCase: {{{{{}}}}}, lowercase: {{{{{}}}}}",
-            format!(
-                "{}",
-                name.chars()
-                    .next()
-                    .unwrap()
-                    .to_uppercase()
-                    .collect::<String>()
-                    + &name[1..]
-            ),
+            name.chars()
+                .next()
+                .unwrap()
+                .to_uppercase()
+                .collect::<String>()
+                + &name[1..],
             name
         );
         let mut values = HashMap::new();

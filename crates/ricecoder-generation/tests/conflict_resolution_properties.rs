@@ -9,7 +9,7 @@ use std::{fs, path::PathBuf};
 
 use proptest::prelude::*;
 use ricecoder_generation::{
-    conflict_detector::{DiffLine, FileConflictInfo, FileDiff},
+    conflict_detector::{FileConflictInfo, FileDiff},
     ConflictResolver, ConflictStrategy,
 };
 use tempfile::TempDir;

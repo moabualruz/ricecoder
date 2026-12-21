@@ -108,7 +108,7 @@ proptest! {
     #[test]
     fn prop_valid_code_passes_validation(file in valid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         prop_assert!(
             result.valid,
@@ -129,7 +129,7 @@ proptest! {
     #[test]
     fn prop_invalid_code_fails_validation(file in invalid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         // Only check languages that have bracket checking
         match file.language.as_str() {
@@ -175,7 +175,7 @@ proptest! {
     #[test]
     fn prop_validation_errors_include_file_paths(file in invalid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         for error in &result.errors {
             prop_assert_eq!(
@@ -193,7 +193,7 @@ proptest! {
     #[test]
     fn prop_validation_errors_include_line_numbers(file in invalid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         for error in &result.errors {
             prop_assert!(
@@ -211,7 +211,7 @@ proptest! {
     #[test]
     fn prop_validation_errors_include_messages(file in invalid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         for error in &result.errors {
             prop_assert!(
@@ -282,7 +282,7 @@ proptest! {
             warnings_as_errors: false,
         };
         let validator = CodeValidator::with_config(config);
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         prop_assert!(
             result.valid,
@@ -297,8 +297,8 @@ proptest! {
     #[test]
     fn prop_validation_is_deterministic(file in invalid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result1 = validator.validate(&[file.clone()]).expect("Validation failed");
-        let result2 = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result1 = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
+        let result2 = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         prop_assert_eq!(
             result1.valid, result2.valid,
@@ -317,7 +317,7 @@ proptest! {
     #[test]
     fn prop_validation_preserves_file_metadata(file in invalid_generated_file_strategy()) {
         let validator = CodeValidator::new();
-        let result = validator.validate(&[file.clone()]).expect("Validation failed");
+        let result = validator.validate(std::slice::from_ref(&file)).expect("Validation failed");
 
         // File metadata should be preserved in errors
         for error in &result.errors {

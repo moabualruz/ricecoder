@@ -160,7 +160,7 @@ proptest! {
         };
         let writer = OutputWriter::with_config(config);
 
-        let result = writer.write(&[file.clone()], temp_dir.path(), &[])
+        let result = writer.write(std::slice::from_ref(&file), temp_dir.path(), &[])
             .expect("Write failed");
 
         // If file was written, rollback info should include it
@@ -357,7 +357,7 @@ proptest! {
         };
         let writer = OutputWriter::with_config(config);
 
-        let result1 = writer.write(&[file.clone()], temp_dir.path(), &[])
+        let result1 = writer.write(std::slice::from_ref(&file), temp_dir.path(), &[])
             .expect("Write failed");
 
         // Restore original for second write
