@@ -368,9 +368,9 @@ impl PerformanceMonitor {
         let z_score = (stats.p95 - stats.mean) / stats.std_dev;
         // Convert z-score to confidence (simplified)
         let confidence = 1.0 - (-z_score.abs() / 3.0).exp();
-        // A zero std_dev yields NaN; keep the 50% floor for it as before
+        // A zero std_dev yields NaN; the old min(99.9).max(50.0) chain mapped it to 99.9, so keep that
         if confidence.is_nan() {
-            50.0
+            99.9
         } else {
             (confidence * 100.0).clamp(50.0, 99.9)
         }
