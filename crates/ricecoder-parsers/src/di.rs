@@ -14,7 +14,7 @@ fn create_parsers_services() -> Vec<ServiceEntry> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+
     use ricecoder_common::di::list_discovered_factories;
 
     #[test]

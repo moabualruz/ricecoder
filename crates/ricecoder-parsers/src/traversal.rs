@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::{
-    error::{ParserError, ParserResult},
+    error::ParserResult,
     types::{ASTNode, NodeType, Position, Range},
 };
 
@@ -59,9 +59,8 @@ impl<V: NodeVisitor> TreeWalker<V> {
         while let Some((node, post_visit_done)) = stack.pop() {
             if post_visit_done {
                 // Post-visit
-                match self.visitor.post_visit(node).await? {
-                    VisitAction::Stop => return Ok(()),
-                    _ => {}
+                if self.visitor.post_visit(node).await? == VisitAction::Stop {
+                    return Ok(());
                 }
             } else {
                 // Pre-visit
@@ -202,7 +201,7 @@ impl TraversalUtils {
     }
 }
 
-/// Common visitor implementations
+// Common visitor implementations
 
 /// Node counter visitor
 pub struct NodeCounter {
@@ -222,6 +221,12 @@ impl NodeCounter {
 
     pub fn into_counts(self) -> HashMap<NodeType, usize> {
         self.counts
+    }
+}
+
+impl Default for NodeCounter {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -329,7 +334,6 @@ impl NodeVisitor for PositionFinder {
 
 /// Tree structure analyzer
 pub struct TreeAnalyzer {
-    depth: usize,
     max_depth: usize,
     node_count: usize,
     leaf_count: usize,
@@ -340,7 +344,6 @@ pub struct TreeAnalyzer {
 impl TreeAnalyzer {
     pub fn new() -> Self {
         Self {
-            depth: 0,
             max_depth: 0,
             node_count: 0,
             leaf_count: 0,
@@ -384,6 +387,12 @@ impl TreeAnalyzer {
         for child in &node.children {
             self.analyze_node(child, current_depth + 1);
         }
+    }
+}
+
+impl Default for TreeAnalyzer {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

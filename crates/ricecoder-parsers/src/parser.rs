@@ -148,7 +148,7 @@ impl Parser {
         // Parse with timeout (simplified - actual timeout would require async parsing)
         let tree = support.parse(source, &self.config)?;
 
-        let mut tree = if let Some(path) = file_path {
+        let tree = if let Some(path) = file_path {
             tree.with_file_path(path.to_string())
         } else {
             tree
@@ -182,7 +182,7 @@ impl Parser {
         let file_path = file_path.as_ref();
         let source = tokio::fs::read_to_string(file_path)
             .await
-            .map_err(|e| ParserError::IoError(e))?;
+            .map_err(ParserError::IoError)?;
 
         let language =
             Language::from_path(file_path).ok_or_else(|| ParserError::UnsupportedLanguage {
@@ -218,11 +218,7 @@ impl Parser {
     pub async fn stats(&self) -> ParserStats {
         let supported_languages = self.supported_languages().await;
 
-        let cache_stats = if let Some(cache) = &self.cache {
-            Some(cache.stats())
-        } else {
-            None
-        };
+        let cache_stats = self.cache.as_ref().map(|cache| cache.stats());
 
         ParserStats {
             supported_languages,
@@ -234,10 +230,7 @@ impl Parser {
     /// Clear parse cache
     pub async fn clear_cache(&self) -> ParserResult<()> {
         if let Some(cache) = &self.cache {
-            cache
-                .clear()
-                .await
-                .map_err(|e| ParserError::CacheError(e))?;
+            cache.clear().await.map_err(ParserError::CacheError)?;
         }
         Ok(())
     }
@@ -318,7 +311,7 @@ impl Default for Parser {
 
 /// Tree-sitter based language support implementation
 pub mod tree_sitter_support {
-    use tree_sitter::{Language as TSLanguage, Parser as TSParser, Tree};
+    use tree_sitter::{Language as TSLanguage, Parser as TSParser};
 
     use super::*;
 
@@ -391,7 +384,7 @@ pub mod tree_sitter_support {
             &self.config
         }
 
-        fn parse(&self, source: &str, config: &ParserConfig) -> ParserResult<SyntaxTree> {
+        fn parse(&self, source: &str, _config: &ParserConfig) -> ParserResult<SyntaxTree> {
             let mut parser = TSParser::new();
             parser
                 .set_language(&self.ts_language)
@@ -425,37 +418,29 @@ pub mod tree_sitter_support {
 
 /// Create tree-sitter supports for supported languages
 pub fn create_supports() -> Vec<Box<dyn LanguageSupport + 'static>> {
-    let mut supports = Vec::new();
+    fn support(language: Language, grammar: tree_sitter::Language) -> Box<dyn LanguageSupport> {
+        Box::new(tree_sitter_support::TreeSitterSupport::new(
+            language, grammar,
+        ))
+    }
 
-    // Rust support
-    supports.push(Box::new(tree_sitter_support::TreeSitterSupport::new(
-        Language::Rust,
-        tree_sitter_rust::LANGUAGE.into(),
-    )) as Box<dyn LanguageSupport + 'static>);
-
-    // Python support
-    supports.push(Box::new(tree_sitter_support::TreeSitterSupport::new(
-        Language::Python,
-        tree_sitter_python::LANGUAGE.into(),
-    )) as Box<dyn LanguageSupport + 'static>);
-
-    // TypeScript/JavaScript support
-    supports.push(Box::new(tree_sitter_support::TreeSitterSupport::new(
-        Language::TypeScript,
-        tree_sitter_typescript::LANGUAGE_TSX.into(),
-    )) as Box<dyn LanguageSupport + 'static>);
-    supports.push(Box::new(tree_sitter_support::TreeSitterSupport::new(
-        Language::JavaScript,
-        tree_sitter_typescript::LANGUAGE_TSX.into(),
-    )) as Box<dyn LanguageSupport + 'static>);
-
-    // Go support
-    supports.push(Box::new(tree_sitter_support::TreeSitterSupport::new(
-        Language::Go,
-        tree_sitter_go::LANGUAGE.into(),
-    )) as Box<dyn LanguageSupport + 'static>);
-
-    supports
+    vec![
+        // Rust support
+        support(Language::Rust, tree_sitter_rust::LANGUAGE.into()),
+        // Python support
+        support(Language::Python, tree_sitter_python::LANGUAGE.into()),
+        // TypeScript/JavaScript support
+        support(
+            Language::TypeScript,
+            tree_sitter_typescript::LANGUAGE_TSX.into(),
+        ),
+        support(
+            Language::JavaScript,
+            tree_sitter_typescript::LANGUAGE_TSX.into(),
+        ),
+        // Go support
+        support(Language::Go, tree_sitter_go::LANGUAGE.into()),
+    ]
 }
 
 #[cfg(test)]
@@ -482,7 +467,7 @@ mod tests {
 
     #[tokio::test]
     async fn test_language_detection() {
-        let parser = Parser::new();
+        let _parser = Parser::new();
 
         // Test extension detection
         assert_eq!(Language::from_extension("rs"), Some(Language::Rust));
