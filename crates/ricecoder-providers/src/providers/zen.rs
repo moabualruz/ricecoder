@@ -414,9 +414,7 @@ impl ZenProvider {
             .collect();
 
         let stream = stream::iter(lines.into_iter().filter_map(move |line| {
-            if line.starts_with("data: ") {
-                let data = &line[6..];
-
+            if let Some(data) = line.strip_prefix("data: ") {
                 // Check for stream end marker
                 if data == "[DONE]" {
                     return None;

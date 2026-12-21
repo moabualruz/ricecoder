@@ -7,7 +7,7 @@ use tokio::sync::RwLock;
 use super::{Provider, ProviderRegistry};
 use crate::{
     community::{CommunityProviderRegistry, ProviderUsage},
-    curation::{CurationConfig, ProviderCurator, SelectionConstraints},
+    curation::{ProviderCurator, SelectionConstraints},
     error::ProviderError,
     evaluation::{ContinuousEvaluator, ProviderEvaluator},
     health_check::HealthCheckCache,

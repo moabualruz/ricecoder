@@ -26,7 +26,7 @@ use tracing::{debug, error, trace, warn};
 
 use crate::{
     error::ProviderError,
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
+    models::{ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
     provider::Provider,
     token_counter::TokenCounter,
 };
@@ -166,7 +166,8 @@ impl QwenProvider {
         format!("Bearer {}", self.api_key)
     }
 
-    /// Extract thinking content from Qwen3 response
+    /// Extract thinking content from Qwen3 response (only exercised by tests today)
+    #[cfg(test)]
     fn extract_thinking(&self, text: &str) -> (Option<String>, String) {
         if !self.thinking_config.enabled {
             return (None, text.to_string());
@@ -460,7 +461,7 @@ impl Provider for QwenProvider {
         // For local deployments, just check if the endpoint is reachable
         let mut request_builder = self
             .client
-            .get(&self.base_url.replace("/chat/completions", "/models"));
+            .get(self.base_url.replace("/chat/completions", "/models"));
 
         if self.api_key != "not-needed" {
             request_builder = request_builder.header("Authorization", self.get_auth_header());
@@ -552,6 +553,7 @@ struct QwenDelta {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::Capability;
 
     fn test_models() -> Vec<ModelInfo> {
         vec![

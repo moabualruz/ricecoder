@@ -87,7 +87,6 @@ impl ModelRegistry {
     #[cfg(feature = "models-api")]
     fn load_models_with_api(&self) -> Result<HashMap<String, Vec<ModelInfo>>, ProviderError> {
         use crate::models_dev::ModelsFetcher;
-        use ricecoder_storage::loaders::ModelLoader;
 
         // Load local models first
         let local_models = self.load_models()?;
@@ -148,7 +147,7 @@ impl ModelRegistry {
         for model in merged {
             models_by_provider
                 .entry(model.provider.clone())
-                .or_insert_with(Vec::new)
+                .or_default()
                 .push(model);
         }
 

@@ -8,17 +8,12 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    sync::Arc,
     time::{Duration, SystemTime},
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    curation::{QualityScore, ReliabilityStatus},
-    error::ProviderError,
-    models::{ModelInfo, Pricing},
-};
+use crate::{error::ProviderError, models::ModelInfo};
 
 /// Community contribution status
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -229,6 +224,12 @@ pub struct CommunityProviderRegistry {
     trusted_contributors: HashSet<String>,
 }
 
+impl Default for CommunityProviderRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl CommunityProviderRegistry {
     /// Create a new community registry
     pub fn new() -> Self {
@@ -282,7 +283,7 @@ impl CommunityProviderRegistry {
 
         self.reviews
             .entry(review.contribution_id.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(review.clone());
 
         // Auto-approve if from trusted contributor and meets criteria
@@ -389,7 +390,7 @@ impl CommunityProviderRegistry {
     pub fn add_update(&mut self, update: ProviderUpdate) {
         self.updates
             .entry(update.provider_id.clone())
-            .or_insert_with(Vec::new)
+            .or_default()
             .push(update);
     }
 
@@ -455,7 +456,7 @@ impl CommunityProviderRegistry {
             .map(|(id, analytics)| (id.clone(), analytics.total_requests))
             .collect();
 
-        providers.sort_by(|a, b| b.1.cmp(&a.1));
+        providers.sort_by_key(|a| std::cmp::Reverse(a.1));
         providers.into_iter().take(limit).collect()
     }
 

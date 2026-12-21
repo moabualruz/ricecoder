@@ -13,7 +13,7 @@ use tracing::{debug, error, trace, warn};
 
 use crate::{
     error::ProviderError,
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
+    models::{ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
     provider::Provider,
     token_counter::TokenCounter,
 };
@@ -436,6 +436,7 @@ struct OpenAiStreamChunk {
 #[derive(Debug, Deserialize)]
 struct OpenAiStreamChoice {
     delta: Option<OpenAiDelta>,
+    #[allow(dead_code)] // wire-format field: parsed for strictness, not read
     finish_reason: Option<String>,
 }
 
@@ -445,5 +446,6 @@ struct OpenAiDelta {
     #[serde(default)]
     content: Option<String>,
     #[serde(default)]
+    #[allow(dead_code)] // wire-format field: parsed for strictness, not read
     role: Option<String>,
 }

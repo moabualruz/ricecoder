@@ -11,9 +11,8 @@ use tracing::{debug, error};
 
 use crate::{
     error::ProviderError,
-    models::{Capability, ChatRequest, ChatResponse, FinishReason, ModelInfo, Pricing, TokenUsage},
+    models::{ChatRequest, ChatResponse, FinishReason, ModelInfo, TokenUsage},
     provider::Provider,
-    token_counter::TokenCounter,
 };
 
 /// Replicate provider implementation
@@ -21,7 +20,6 @@ pub struct ReplicateProvider {
     api_key: String,
     client: Arc<Client>,
     base_url: String,
-    token_counter: Arc<TokenCounter>,
     models: Vec<ModelInfo>,
 }
 
@@ -55,7 +53,6 @@ impl ReplicateProvider {
             api_key,
             client,
             base_url: "https://api.replicate.com/v1".to_string(),
-            token_counter: Arc::new(TokenCounter::new()),
             models,
         })
     }
@@ -80,7 +77,7 @@ impl ReplicateProvider {
             .output
             .as_ref()
             .and_then(|output| output.first())
-            .and_then(|s| Some(s.as_str()))
+            .map(|s| s.as_str())
             .ok_or_else(|| {
                 ProviderError::ProviderError("No content in Replicate response".to_string())
             })?

@@ -10,8 +10,7 @@ use std::{
 };
 
 use crate::{
-    error::ProviderError,
-    models::{ModelInfo, TokenUsage},
+    models::ModelInfo,
     performance_monitor::{PerformanceThresholds, ProviderMetrics, ProviderPerformanceMonitor},
 };
 
@@ -111,6 +110,11 @@ impl ReliabilityTracker {
             last_failure: None,
             status: ReliabilityStatus::Good,
         }
+    }
+
+    /// Provider this tracker reports on
+    pub fn provider_id(&self) -> &str {
+        &self.provider_id
     }
 
     /// Record a successful request

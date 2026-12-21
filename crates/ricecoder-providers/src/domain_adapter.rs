@@ -12,8 +12,7 @@ use async_trait::async_trait;
 use ricecoder_domain::{
     ports::{
         AiChatRequest, AiChatResponse, AiProviderChat, AiProviderInfo, ChatMessage, ChatRole,
-        FinishReason, HealthCheckResult, ModelCapability, ModelInfo, ProviderHealthStatus,
-        TokenUsage,
+        FinishReason, HealthCheckResult, ModelCapability, ModelInfo, TokenUsage,
     },
     DomainError, DomainResult,
 };
@@ -378,6 +377,7 @@ mod tests {
     use crate::models::{
         Capability, ChatResponse, FinishReason as InfraFinishReason, TokenUsage as InfraTokenUsage,
     };
+    use ricecoder_domain::ports::ProviderHealthStatus;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     /// Mock provider for testing

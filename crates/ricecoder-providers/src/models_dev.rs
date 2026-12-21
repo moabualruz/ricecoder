@@ -10,7 +10,7 @@
 //! - Merge strategy: local config overrides API models
 //! - Graceful fallback on network failures
 
-use crate::{error::ProviderError, models::Capability, models::ModelInfo, models::Pricing};
+use crate::{error::ProviderError, models::Capability, models::ModelInfo};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
@@ -313,6 +313,7 @@ fn convert_model(model: ModelsDevModel) -> ModelInfo {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::models::Pricing;
     use std::time::Duration as StdDuration;
 
     #[test]

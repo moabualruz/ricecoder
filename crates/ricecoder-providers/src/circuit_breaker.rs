@@ -5,7 +5,6 @@
 //! This module implements the circuit breaker pattern to prevent repeated calls
 //! to failing providers, allowing them time to recover.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

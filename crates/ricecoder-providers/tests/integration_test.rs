@@ -3,7 +3,6 @@
 //! Tests provider manager, registry, and cross-module functionality.
 //! Per R2: Tests should be in tests/ directory.
 
-use std::sync::Arc;
 use std::time::Duration;
 
 use ricecoder_providers::{
