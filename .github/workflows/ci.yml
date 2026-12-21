@@ -35,9 +35,9 @@ jobs:
         run: cargo install cargo-audit --locked
       - name: cargo fmt
         run: cargo fmt --all -- --check
-      # Same scope as before this split. Widening it to the whole workspace needs the lint fixes first.
+      # The whole workspace, its tests and every feature, the same scope cargo test builds.
       - name: cargo clippy
-        run: cargo clippy -- -D warnings
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
       - name: cargo audit
         run: cargo audit
 
@@ -76,6 +76,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: coverage
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Install cargo-tarpaulin
         run: cargo install cargo-tarpaulin --locked
       - name: cargo tarpaulin
