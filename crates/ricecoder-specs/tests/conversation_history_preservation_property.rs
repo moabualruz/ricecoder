@@ -187,7 +187,7 @@ proptest! {
         let message = arb_conversation_message(message_id, spec_id, role, content);
 
         // Property 8.9: Role should be one of the valid roles
-        let valid_roles = vec![MessageRole::User, MessageRole::Assistant, MessageRole::System];
+        let valid_roles = [MessageRole::User, MessageRole::Assistant, MessageRole::System];
         prop_assert!(
             valid_roles.contains(&message.role),
             "Role should be one of the valid roles"

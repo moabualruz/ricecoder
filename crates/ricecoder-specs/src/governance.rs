@@ -74,16 +74,16 @@ impl GovernanceLoader {
                 // Check if it's a YAML or Markdown file
                 if file_name.ends_with(".yaml") || file_name.ends_with(".yml") {
                     let content = fs::read_to_string(&path).map_err(SpecError::IoError)?;
-                    let Governance = Self::parse_yaml(&content, &path)?;
-                    rules.extend(Governance.rules);
-                    standards.extend(Governance.standards);
-                    templates.extend(Governance.templates);
+                    let governance = Self::parse_yaml(&content, &path)?;
+                    rules.extend(governance.rules);
+                    standards.extend(governance.standards);
+                    templates.extend(governance.templates);
                 } else if file_name.ends_with(".md") {
                     let content = fs::read_to_string(&path).map_err(SpecError::IoError)?;
-                    let Governance = Self::parse_markdown(&content, &path)?;
-                    rules.extend(Governance.rules);
-                    standards.extend(Governance.standards);
-                    templates.extend(Governance.templates);
+                    let governance = Self::parse_markdown(&content, &path)?;
+                    rules.extend(governance.rules);
+                    standards.extend(governance.standards);
+                    templates.extend(governance.templates);
                 }
             }
         }
@@ -186,17 +186,17 @@ impl GovernanceLoader {
     /// - Templates have non-empty paths
     ///
     /// # Arguments
-    /// * `Governance` - Governance document to validate
+    /// * `governance` - Governance document to validate
     ///
     /// # Returns
     /// * `Ok(())` - If Governance is valid
     /// * `Err(SpecError)` - If validation fails
-    pub fn validate(Governance: &Governance) -> Result<(), SpecError> {
+    pub fn validate(governance: &Governance) -> Result<(), SpecError> {
         let mut errors = vec![];
 
         // Check for duplicate rule IDs
         let mut rule_ids = std::collections::HashSet::new();
-        for (idx, rule) in Governance.rules.iter().enumerate() {
+        for (idx, rule) in governance.rules.iter().enumerate() {
             if !rule_ids.insert(&rule.id) {
                 errors.push(ValidationError {
                     path: "Governance".to_string(),
@@ -232,7 +232,7 @@ impl GovernanceLoader {
 
         // Check for duplicate standard IDs
         let mut standard_ids = std::collections::HashSet::new();
-        for (idx, standard) in Governance.standards.iter().enumerate() {
+        for (idx, standard) in governance.standards.iter().enumerate() {
             if !standard_ids.insert(&standard.id) {
                 errors.push(ValidationError {
                     path: "Governance".to_string(),
@@ -257,7 +257,7 @@ impl GovernanceLoader {
 
         // Check for duplicate template IDs
         let mut template_ids = std::collections::HashSet::new();
-        for (idx, template) in Governance.templates.iter().enumerate() {
+        for (idx, template) in governance.templates.iter().enumerate() {
             if !template_ids.insert(&template.id) {
                 errors.push(ValidationError {
                     path: "Governance".to_string(),
@@ -305,10 +305,10 @@ mod tests {
         let temp_dir = TempDir::new().unwrap();
         let result = GovernanceLoader::load(temp_dir.path());
         assert!(result.is_ok());
-        let Governance = result.unwrap();
-        assert!(Governance.rules.is_empty());
-        assert!(Governance.standards.is_empty());
-        assert!(Governance.templates.is_empty());
+        let governance = result.unwrap();
+        assert!(governance.rules.is_empty());
+        assert!(governance.standards.is_empty());
+        assert!(governance.templates.is_empty());
     }
 
     #[test]
@@ -316,8 +316,8 @@ mod tests {
         let path = Path::new("/nonexistent/Governance/path");
         let result = GovernanceLoader::load(path);
         assert!(result.is_ok());
-        let Governance = result.unwrap();
-        assert!(Governance.rules.is_empty());
+        let governance = result.unwrap();
+        assert!(governance.rules.is_empty());
     }
 
     #[test]
@@ -343,13 +343,13 @@ templates:
 
         let result = GovernanceLoader::load(temp_dir.path());
         assert!(result.is_ok());
-        let Governance = result.unwrap();
-        assert_eq!(Governance.rules.len(), 1);
-        assert_eq!(Governance.standards.len(), 1);
-        assert_eq!(Governance.templates.len(), 1);
-        assert_eq!(Governance.rules[0].id, "rule-1");
-        assert_eq!(Governance.standards[0].id, "std-1");
-        assert_eq!(Governance.templates[0].id, "tpl-1");
+        let governance = result.unwrap();
+        assert_eq!(governance.rules.len(), 1);
+        assert_eq!(governance.standards.len(), 1);
+        assert_eq!(governance.templates.len(), 1);
+        assert_eq!(governance.rules[0].id, "rule-1");
+        assert_eq!(governance.standards[0].id, "std-1");
+        assert_eq!(governance.templates[0].id, "tpl-1");
     }
 
     #[test]
@@ -459,7 +459,7 @@ templates:
 
     #[test]
     fn test_governance_validate_valid() {
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![GovernanceRule {
                 id: "rule-1".to_string(),
                 description: "Valid rule".to_string(),
@@ -476,13 +476,13 @@ templates:
             }],
         };
 
-        let result = GovernanceLoader::validate(&Governance);
+        let result = GovernanceLoader::validate(&governance);
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_governance_validate_duplicate_rule_ids() {
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![
                 GovernanceRule {
                     id: "rule-1".to_string(),
@@ -501,13 +501,13 @@ templates:
             templates: vec![],
         };
 
-        let result = GovernanceLoader::validate(&Governance);
+        let result = GovernanceLoader::validate(&governance);
         assert!(result.is_err());
     }
 
     #[test]
     fn test_governance_validate_empty_rule_description() {
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![GovernanceRule {
                 id: "rule-1".to_string(),
                 description: String::new(),
@@ -518,14 +518,14 @@ templates:
             templates: vec![],
         };
 
-        let result = GovernanceLoader::validate(&Governance);
+        let result = GovernanceLoader::validate(&governance);
         // Should succeed but with warnings
         assert!(result.is_ok());
     }
 
     #[test]
     fn test_governance_validate_empty_template_path() {
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![],
             standards: vec![],
             templates: vec![TemplateRef {
@@ -534,7 +534,7 @@ templates:
             }],
         };
 
-        let result = GovernanceLoader::validate(&Governance);
+        let result = GovernanceLoader::validate(&governance);
         // Should succeed but with warnings
         assert!(result.is_ok());
     }

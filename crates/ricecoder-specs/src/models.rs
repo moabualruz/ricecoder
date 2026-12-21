@@ -791,7 +791,7 @@ mod tests {
 
     #[test]
     fn test_governance_serialization() {
-        let Governance = Governance {
+        let governance = Governance {
             rules: vec![GovernanceRule {
                 id: "rule-1".to_string(),
                 description: "Use snake_case".to_string(),
@@ -808,12 +808,12 @@ mod tests {
             }],
         };
 
-        let json = serde_json::to_string(&Governance).unwrap();
+        let json = serde_json::to_string(&governance).unwrap();
         let deserialized: Governance = serde_json::from_str(&json).unwrap();
 
-        assert_eq!(Governance.rules.len(), deserialized.rules.len());
-        assert_eq!(Governance.standards.len(), deserialized.standards.len());
-        assert_eq!(Governance.templates.len(), deserialized.templates.len());
+        assert_eq!(governance.rules.len(), deserialized.rules.len());
+        assert_eq!(governance.standards.len(), deserialized.standards.len());
+        assert_eq!(governance.templates.len(), deserialized.templates.len());
     }
 
     // ============================================================================
