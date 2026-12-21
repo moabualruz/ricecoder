@@ -8023,6 +8023,7 @@ dependencies = [
  "inventory",
  "proptest",
  "ricecoder-common",
+ "ricecoder-mcp",
  "ricecoder-sessions",
  "serde",
  "serde_json",
