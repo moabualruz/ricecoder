@@ -13,12 +13,3 @@ pub use evaluator::*;
 pub use exercise::*;
 pub use results::*;
 pub use runner::*;
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn placeholder() {
-        // Placeholder test
-        assert!(true);
-    }
-}

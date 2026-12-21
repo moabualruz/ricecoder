@@ -1,7 +1,6 @@
 //! Benchmark runner that orchestrates the evaluation
 
 use std::{
-    collections::HashSet,
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -12,7 +11,7 @@ use walkdir::WalkDir;
 
 use crate::{
     error::BenchmarkError,
-    evaluator::{Evaluator, TestResult},
+    evaluator::Evaluator,
     exercise::Exercise,
     results::{BenchmarkResults, ExerciseResult},
 };
@@ -157,7 +156,7 @@ impl BenchmarkRunner {
 
             if !passed && attempts < max_attempts {
                 // Add error feedback for next attempt
-                let error_instructions = format!(
+                let _error_instructions = format!(
                     "The tests failed with the following output:\n\n{}\n\nPlease fix the implementation.",
                     test_result.output
                 );
@@ -205,7 +204,7 @@ impl BenchmarkRunner {
     }
 
     fn apply_llm_response(
-        response: &str,
+        _response: &str,
         exercise_dir: &Path,
         exercise: &Exercise,
     ) -> Result<(), BenchmarkError> {
