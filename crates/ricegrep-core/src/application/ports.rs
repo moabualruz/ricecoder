@@ -1,6 +1,6 @@
 //! Application Ports (Repository Traits)
 
-use crate::application::errors::{AppError, AppResult, IoOperation};
+use crate::application::errors::AppResult;
 use crate::domain::{DomainEvent, FilePath, SearchQuery, SearchResult};
 
 /// Repository trait for file operations

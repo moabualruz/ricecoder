@@ -60,7 +60,7 @@ mod tests {
 
     #[test]
     fn test_domain_event_types() {
-        let events = vec![
+        let events = [
             DomainEvent::FileEditValidated {
                 file_path: "test.rs".to_string(),
                 pattern: "hello".to_string(),

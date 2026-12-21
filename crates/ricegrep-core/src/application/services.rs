@@ -158,13 +158,13 @@ mod tests {
     // Test implementations
     #[derive(Clone)]
     struct MockFileRepo {
-        files: std::sync::Arc<RefCell<HashMap<String, String>>>,
+        files: std::rc::Rc<RefCell<HashMap<String, String>>>,
     }
 
     impl MockFileRepo {
         fn new() -> Self {
             MockFileRepo {
-                files: std::sync::Arc::new(RefCell::new(HashMap::new())),
+                files: std::rc::Rc::new(RefCell::new(HashMap::new())),
             }
         }
 
@@ -234,13 +234,13 @@ mod tests {
 
     #[derive(Clone)]
     struct MockEventPublisher {
-        events: std::sync::Arc<RefCell<Vec<DomainEvent>>>,
+        events: std::rc::Rc<RefCell<Vec<DomainEvent>>>,
     }
 
     impl MockEventPublisher {
         fn new() -> Self {
             MockEventPublisher {
-                events: std::sync::Arc::new(RefCell::new(Vec::new())),
+                events: std::rc::Rc::new(RefCell::new(Vec::new())),
             }
         }
 
