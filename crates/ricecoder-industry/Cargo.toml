@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "Enterprise integrations and OAuth authentication for RiceCoder"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 keywords = ["enterprise", "oauth", "authentication", "integrations", "security"]
 

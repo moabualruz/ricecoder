@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "Structured activity logging and audit trails for RiceCoder"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 keywords = ["logging", "audit", "activity", "monitoring", "compliance"]
 

@@ -13,7 +13,7 @@ use std::{
 };
 
 use tokio::{
-    sync::{RwLock, Semaphore},
+    sync::{watch, RwLock, Semaphore},
     task,
 };
 use tracing::{debug, info};
@@ -91,27 +91,28 @@ impl EnterpriseSimulator {
             errors: 0,
         }));
 
-        // Start background tasks
-        // Keep the receiver alive so the spawned tasks do not see a closed channel.
-        let (shutdown_tx, _shutdown_rx) = tokio::sync::mpsc::channel::<()>(1);
+        // Start background tasks with a shared shutdown signal.
+        let (shutdown_tx, shutdown_rx) = watch::channel(false);
 
         // User session simulator
         let session_simulator =
-            self.spawn_session_simulator(simulation_state.clone(), shutdown_tx.clone());
+            self.spawn_session_simulator(simulation_state.clone(), shutdown_rx.clone());
 
         // MCP tool load generator
         let mcp_load_generator =
-            self.spawn_mcp_load_generator(simulation_state.clone(), shutdown_tx.clone());
+            self.spawn_mcp_load_generator(simulation_state.clone(), shutdown_rx.clone());
 
         // Memory pressure simulator
         let memory_pressure_simulator =
-            self.spawn_memory_pressure_simulator(simulation_state.clone(), shutdown_tx.clone());
+            self.spawn_memory_pressure_simulator(simulation_state.clone(), shutdown_rx.clone());
 
         // Large codebase analysis simulator
-        let codebase_analyzer =
-            self.spawn_codebase_analyzer(simulation_state.clone(), shutdown_tx.clone());
+        let codebase_analyzer = self.spawn_codebase_analyzer(simulation_state.clone(), shutdown_rx);
 
-        // Wait for all tasks
+        tokio::time::sleep(duration).await;
+        let _ = shutdown_tx.send(true);
+
+        // Wait for all tasks to exit after shutdown is signaled.
         let (session_result, mcp_result, memory_result, codebase_result) = tokio::join!(
             session_simulator,
             mcp_load_generator,
@@ -155,7 +156,7 @@ impl EnterpriseSimulator {
     fn spawn_session_simulator(
         &self,
         state: Arc<RwLock<SimulationState>>,
-        shutdown_tx: tokio::sync::mpsc::Sender<()>,
+        mut shutdown_rx: watch::Receiver<bool>,
     ) -> tokio::task::JoinHandle<Result<(), Box<dyn std::error::Error + Send + Sync>>> {
         let max_users = self.max_concurrent_users;
         let session_range = self.session_duration_range;
@@ -166,8 +167,7 @@ impl EnterpriseSimulator {
             let mut handles = Vec::new();
 
             loop {
-                // Check if we should shutdown
-                if shutdown_tx.is_closed() {
+                if *shutdown_rx.borrow() {
                     break;
                 }
 
@@ -176,15 +176,24 @@ impl EnterpriseSimulator {
                     Ok(permit) => permit,
                     Err(_) => {
                         // Max concurrent users reached, wait a bit
-                        tokio::time::sleep(Duration::from_millis(100)).await;
+                        if wait_or_shutdown(Duration::from_millis(100), &mut shutdown_rx).await {
+                            break;
+                        }
                         continue;
                     }
                 };
 
                 // Spawn user session
                 let state_clone = state.clone();
+                let session_shutdown = shutdown_rx.clone();
                 let handle = task::spawn(async move {
-                    simulate_user_session(state_clone, session_range, request_rate).await;
+                    simulate_user_session(
+                        state_clone,
+                        session_range,
+                        request_rate,
+                        session_shutdown,
+                    )
+                    .await;
                     drop(permit); // Release permit
                 });
 
@@ -194,7 +203,9 @@ impl EnterpriseSimulator {
                 handles.retain(|h| !h.is_finished());
 
                 // Small delay between session starts
-                tokio::time::sleep(Duration::from_millis(50)).await;
+                if wait_or_shutdown(Duration::from_millis(50), &mut shutdown_rx).await {
+                    break;
+                }
             }
 
             // Wait for all sessions to complete
@@ -210,12 +221,16 @@ impl EnterpriseSimulator {
     fn spawn_mcp_load_generator(
         &self,
         state: Arc<RwLock<SimulationState>>,
-        _shutdown_tx: tokio::sync::mpsc::Sender<()>,
+        mut shutdown_rx: watch::Receiver<bool>,
     ) -> tokio::task::JoinHandle<Result<(), Box<dyn std::error::Error + Send + Sync>>> {
         let frequency = self.mcp_tool_frequency;
 
         task::spawn(async move {
             loop {
+                if *shutdown_rx.borrow() {
+                    break;
+                }
+
                 // Simulate MCP tool calls based on frequency
                 let should_call_tool = rand::random::<f64>() < frequency;
 
@@ -228,11 +243,17 @@ impl EnterpriseSimulator {
                     let execution_time = Duration::from_millis(50 + (rand::random::<u64>() % 150));
                     drop(state_lock);
 
-                    tokio::time::sleep(execution_time).await;
+                    if wait_or_shutdown(execution_time, &mut shutdown_rx).await {
+                        break;
+                    }
                 }
 
-                tokio::time::sleep(Duration::from_millis(100)).await;
+                if wait_or_shutdown(Duration::from_millis(100), &mut shutdown_rx).await {
+                    break;
+                }
             }
+
+            Ok(())
         })
     }
 
@@ -240,12 +261,16 @@ impl EnterpriseSimulator {
     fn spawn_memory_pressure_simulator(
         &self,
         state: Arc<RwLock<SimulationState>>,
-        _shutdown_tx: tokio::sync::mpsc::Sender<()>,
+        mut shutdown_rx: watch::Receiver<bool>,
     ) -> tokio::task::JoinHandle<Result<(), Box<dyn std::error::Error + Send + Sync>>> {
         let multiplier = self.memory_pressure_multiplier;
 
         task::spawn(async move {
             loop {
+                if *shutdown_rx.borrow() {
+                    break;
+                }
+
                 // Simulate memory allocation patterns
                 let mut allocations = Vec::new();
 
@@ -261,9 +286,9 @@ impl EnterpriseSimulator {
 
                 // Hold allocations for a random period
                 let hold_time = Duration::from_millis(100 + (rand::random::<u64>() % 900));
-                tokio::time::sleep(hold_time).await;
+                let stopped = wait_or_shutdown(hold_time, &mut shutdown_rx).await;
 
-                // Free allocations
+                // Free allocations and restore tracked pressure even when stopped early.
                 drop(allocations);
 
                 {
@@ -271,8 +296,12 @@ impl EnterpriseSimulator {
                     state_lock.memory_pressure -= alloc_size as f64 / (1024.0 * 1024.0);
                 }
 
-                tokio::time::sleep(Duration::from_millis(200)).await;
+                if stopped || wait_or_shutdown(Duration::from_millis(200), &mut shutdown_rx).await {
+                    break;
+                }
             }
+
+            Ok(())
         })
     }
 
@@ -280,21 +309,29 @@ impl EnterpriseSimulator {
     fn spawn_codebase_analyzer(
         &self,
         state: Arc<RwLock<SimulationState>>,
-        _shutdown_tx: tokio::sync::mpsc::Sender<()>,
+        mut shutdown_rx: watch::Receiver<bool>,
     ) -> tokio::task::JoinHandle<Result<(), Box<dyn std::error::Error + Send + Sync>>> {
         let file_count = self.large_codebase_files;
 
         task::spawn(async move {
             loop {
+                if *shutdown_rx.borrow() {
+                    break;
+                }
+
                 // Simulate large codebase analysis
                 let analysis_start = Instant::now();
 
                 // Simulate analyzing files (100 files per "batch")
                 let batches = file_count / 100;
+                let mut stopped = false;
                 for _ in 0..batches {
                     // Simulate file processing time
                     let processing_time = Duration::from_millis(10 + (rand::random::<u64>() % 20));
-                    tokio::time::sleep(processing_time).await;
+                    if wait_or_shutdown(processing_time, &mut shutdown_rx).await {
+                        stopped = true;
+                        break;
+                    }
 
                     // Occasionally simulate errors
                     if rand::random::<f64>() < 0.02 {
@@ -304,6 +341,10 @@ impl EnterpriseSimulator {
                     }
                 }
 
+                if stopped {
+                    break;
+                }
+
                 let analysis_duration = analysis_start.elapsed();
                 debug!(
                     "Completed codebase analysis simulation in {:?}",
@@ -311,9 +352,24 @@ impl EnterpriseSimulator {
                 );
 
                 // Wait before next analysis cycle
-                tokio::time::sleep(Duration::from_secs(30)).await;
+                if wait_or_shutdown(Duration::from_secs(30), &mut shutdown_rx).await {
+                    break;
+                }
             }
+
+            Ok(())
         })
+    }
+}
+
+/// Sleep for `duration`, returning `true` if shutdown was signaled or the sender dropped.
+async fn wait_or_shutdown(duration: Duration, shutdown_rx: &mut watch::Receiver<bool>) -> bool {
+    if *shutdown_rx.borrow() {
+        return true;
+    }
+    tokio::select! {
+        _ = tokio::time::sleep(duration) => *shutdown_rx.borrow(),
+        changed = shutdown_rx.changed() => changed.is_err() || *shutdown_rx.borrow(),
     }
 }
 
@@ -322,6 +378,7 @@ async fn simulate_user_session(
     state: Arc<RwLock<SimulationState>>,
     duration_range: (u64, u64),
     request_rate: f64,
+    mut shutdown_rx: watch::Receiver<bool>,
 ) {
     let session_duration =
         duration_range.0 + (rand::random::<u64>() % (duration_range.1 - duration_range.0 + 1));
@@ -334,10 +391,12 @@ async fn simulate_user_session(
 
     debug!("Started user session for {} seconds", session_duration);
 
-    while Instant::now() < session_end {
+    while Instant::now() < session_end && !*shutdown_rx.borrow() {
         // Generate requests based on rate
         let request_interval = Duration::from_secs_f64(1.0 / request_rate);
-        tokio::time::sleep(request_interval).await;
+        if wait_or_shutdown(request_interval, &mut shutdown_rx).await {
+            break;
+        }
 
         let mut state_lock = state.write().await;
         state_lock.total_requests += 1;
@@ -452,5 +511,73 @@ impl SimulationResult {
             .unwrap_or(true);
 
         memory_ok && error_rate_ok && response_time_ok
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn run_simulation_stops_after_duration_and_cleans_up() {
+        let simulator = EnterpriseSimulator::new();
+        let result = tokio::time::timeout(
+            Duration::from_secs(5),
+            simulator.run_simulation(Duration::from_millis(250)),
+        )
+        .await
+        .expect("simulation did not finish before timeout")
+        .expect("simulation returned error");
+
+        assert!(result.duration >= Duration::from_millis(200));
+        assert_eq!(result.final_state.active_sessions, 0);
+        assert!(result.final_state.memory_pressure.abs() < 0.01);
+        assert!(matches!(
+            result.task_results.session_simulator,
+            Some(Ok(()))
+        ));
+        assert!(matches!(
+            result.task_results.mcp_load_generator,
+            Some(Ok(()))
+        ));
+        assert!(matches!(
+            result.task_results.memory_pressure_simulator,
+            Some(Ok(()))
+        ));
+        assert!(matches!(
+            result.task_results.codebase_analyzer,
+            Some(Ok(()))
+        ));
+    }
+
+    #[tokio::test]
+    async fn run_simulation_zero_duration_exits_promptly() {
+        let simulator = EnterpriseSimulator::new();
+        let result = tokio::time::timeout(
+            Duration::from_secs(5),
+            simulator.run_simulation(Duration::ZERO),
+        )
+        .await
+        .expect("zero-duration simulation did not finish before timeout")
+        .expect("simulation returned error");
+
+        assert_eq!(result.final_state.active_sessions, 0);
+        assert!(result.final_state.memory_pressure.abs() < 0.01);
+        assert!(matches!(
+            result.task_results.session_simulator,
+            Some(Ok(()))
+        ));
+        assert!(matches!(
+            result.task_results.mcp_load_generator,
+            Some(Ok(()))
+        ));
+        assert!(matches!(
+            result.task_results.memory_pressure_simulator,
+            Some(Ok(()))
+        ));
+        assert!(matches!(
+            result.task_results.codebase_analyzer,
+            Some(Ok(()))
+        ));
     }
 }
