@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "Local model management for RiceCoder (Ollama integration)"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 
 [lib]

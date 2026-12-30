@@ -5,7 +5,6 @@ edition.workspace = true
 authors.workspace = true
 license.workspace = true
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 description = "RESTful API for RiceCoder with session management and MCP tool execution"
 keywords = ["api", "rest", "axum", "ricecoder", "mcp"]

@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "Enhanced tools for RiceCoder: webfetch, patch, todo, and web search"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 
 [lib]

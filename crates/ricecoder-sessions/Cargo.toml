@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "Multi-session support with persistence, sharing, and background agents for RiceCoder"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 
 [lib]

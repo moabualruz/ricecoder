@@ -6,7 +6,6 @@ description = "Beta testing infrastructure for RiceCoder enterprise validation"
 authors.workspace = true
 license.workspace = true
 repository.workspace = true
-homepage.workspace = true
 documentation.workspace = true
 keywords.workspace = true
 categories.workspace = true
