@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "VCS integration for RiceCoder TUI"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 
 [lib]

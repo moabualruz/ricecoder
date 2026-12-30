@@ -115,7 +115,6 @@ edition = "2021"
 authors = ["RiceCoder Contributors"]
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 keywords = ["ai", "coding", "assistant", "cli", "spec-driven"]
 categories = ["command-line-utilities", "development-tools"]
@@ -236,7 +235,6 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "nat
 resvg = "0.37"
 ricecoder-activity-log = { path = "crates/ricecoder-activity-log", version = "0.1" }
 ricecoder-agents = { path = "crates/ricecoder-agents", version = "0.1" }
-ricecoder-beta = { path = "crates/ricecoder-beta", version = "0.1" }
 ricecoder-cache = { path = "crates/ricecoder-cache", version = "0.1" }
 ricecoder-common = { path = "crates/ricecoder-common", version = "0.1" }
 ricecoder-commands = { path = "crates/ricecoder-commands", version = "0.1" }
@@ -265,7 +263,6 @@ ricecoder-monitoring = { path = "crates/ricecoder-monitoring", version = "0.1" }
 ricecoder-orchestration = { path = "crates/ricecoder-orchestration", version = "0.1" }
 ricecoder-parsers = { path = "crates/ricecoder-parsers", version = "0.1" }
 ricecoder-patterns = { path = "crates/ricecoder-patterns", version = "0.1" }
-ricecoder-persistence = { path = "crates/ricecoder-persistence", version = "0.1" }
 ricecoder-permissions = { path = "crates/ricecoder-permissions", version = "0.1" }
 ricecoder-providers = { path = "crates/ricecoder-providers", version = "0.1" }
 ricecoder-refactoring = { path = "crates/ricecoder-refactoring", version = "0.1" }
@@ -284,8 +281,6 @@ ricecoder-vcs = { path = "crates/ricecoder-vcs", version = "0.1" }
 ricecoder-workflows = { path = "crates/ricecoder-workflows", version = "0.1" }
 rmcp = { version = "3.13.0" }
 schemars = "1.1"
-rustls = { git = "https://github.com/rustls/rustls", tag = "v/0.23.31", default-features = false, features = ["ring"] }
-rustls-webpki = { git = "https://github.com/rustls/webpki", tag = "v/0.103.4", default-features = false, features = ["ring"] }
 rustyline = "14.0"
 semver = "1.0"
 sentry = { version = "0.34" }

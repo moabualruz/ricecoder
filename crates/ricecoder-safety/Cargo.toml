@@ -6,7 +6,6 @@ authors = ["RiceCoder Contributors"]
 description = "Enterprise-grade security constraints and risk analysis for RiceCoder"
 license = "MIT"
 repository = "https://github.com/moabualruz/ricecoder"
-homepage = "https://github.com/moabualruz/ricecoder"
 documentation = "https://github.com/moabualruz/ricecoder/wiki"
 keywords = ["security", "safety", "risk", "constraints", "validation", "enterprise"]
 
