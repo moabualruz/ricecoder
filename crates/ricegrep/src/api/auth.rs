@@ -5,65 +5,6 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use tokio::sync::Mutex;
 
-#[cfg(test)]
-mod tests {
-    use std::collections::HashMap;
-
-    use super::*;
-    #[tokio::test]
-    async fn api_key_rate_limit_blocked() {
-        let config = AuthConfig {
-            api_keys: vec!["key".into()],
-            oauth_providers: Vec::new(),
-            jwt_secret: None,
-            rate_limit: RateLimitConfig {
-                requests_per_minute: 2,
-                window_seconds: 60,
-                endpoint_limits: HashMap::new(),
-            },
-        };
-        let manager = AuthManager::new(config, AuthMethod::ApiKey);
-        let credentials = AuthCredentials::with_api_key("key");
-
-        assert!(manager
-            .authenticate("search", credentials.clone())
-            .await
-            .is_ok());
-        assert!(manager
-            .authenticate("search", credentials.clone())
-            .await
-            .is_ok());
-        let blocked = manager.authenticate("search", credentials).await;
-        assert_eq!(
-            blocked.unwrap_err(),
-            AuthError::RateLimited {
-                endpoint: "search".into()
-            }
-        );
-    }
-
-    #[tokio::test]
-    async fn invalid_and_missing_key_are_typed() {
-        let config = AuthConfig {
-            api_keys: vec!["key".into()],
-            oauth_providers: Vec::new(),
-            jwt_secret: None,
-            rate_limit: RateLimitConfig::default(),
-        };
-        let manager = AuthManager::new(config, AuthMethod::ApiKey);
-
-        let invalid = manager
-            .authenticate("search", AuthCredentials::with_api_key("nope"))
-            .await;
-        assert_eq!(invalid.unwrap_err(), AuthError::InvalidKey);
-
-        let missing = manager
-            .authenticate("search", AuthCredentials::from_headers(&HeaderMap::new()))
-            .await;
-        assert_eq!(missing.unwrap_err(), AuthError::MissingKey);
-    }
-}
-
 /// Reasons authentication can fail.
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum AuthError {
@@ -236,5 +177,64 @@ impl AuthManager {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+
+    use super::*;
+    #[tokio::test]
+    async fn api_key_rate_limit_blocked() {
+        let config = AuthConfig {
+            api_keys: vec!["key".into()],
+            oauth_providers: Vec::new(),
+            jwt_secret: None,
+            rate_limit: RateLimitConfig {
+                requests_per_minute: 2,
+                window_seconds: 60,
+                endpoint_limits: HashMap::new(),
+            },
+        };
+        let manager = AuthManager::new(config, AuthMethod::ApiKey);
+        let credentials = AuthCredentials::with_api_key("key");
+
+        assert!(manager
+            .authenticate("search", credentials.clone())
+            .await
+            .is_ok());
+        assert!(manager
+            .authenticate("search", credentials.clone())
+            .await
+            .is_ok());
+        let blocked = manager.authenticate("search", credentials).await;
+        assert_eq!(
+            blocked.unwrap_err(),
+            AuthError::RateLimited {
+                endpoint: "search".into()
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn invalid_and_missing_key_are_typed() {
+        let config = AuthConfig {
+            api_keys: vec!["key".into()],
+            oauth_providers: Vec::new(),
+            jwt_secret: None,
+            rate_limit: RateLimitConfig::default(),
+        };
+        let manager = AuthManager::new(config, AuthMethod::ApiKey);
+
+        let invalid = manager
+            .authenticate("search", AuthCredentials::with_api_key("nope"))
+            .await;
+        assert_eq!(invalid.unwrap_err(), AuthError::InvalidKey);
+
+        let missing = manager
+            .authenticate("search", AuthCredentials::from_headers(&HeaderMap::new()))
+            .await;
+        assert_eq!(missing.unwrap_err(), AuthError::MissingKey);
     }
 }
